@@ -94,7 +94,7 @@ Earlier exploratory/probe screenshots were removed so the evidence folder contai
 | `renders/bench/e2e_check.txt` | Full E2E log; ends `E2E_RESULT PASS`. 17 staff actors, busy scenario over 180 s: 10 completed, 22 guest actors, no misplaced actors, no errors. |
 | `renders/bench/ui_check.txt` | Full UI control log; ends with `errors []` (tabs, scenario, play/pause, +5 s, speed, reset, views, labels/cutaway, quality, top view, cast, Esc collapse). |
 
-The web numbers are **SwiftShader software** measurements and do not validate the GTX/RTX performance target. The host RTX 4080 protocol is in `docs/PERFORMANCE.md` §5.
+The web numbers are **SwiftShader software** measurements and do not validate the RTX performance target. The host RTX 4080 protocol is in `docs/PERFORMANCE.md` §5.
 
 ---
 
