@@ -15,6 +15,7 @@
     <div id="app" class="app">
       <div id="scene" class="scene"></div>
       <div id="labels" class="labels" aria-hidden="true"></div>
+      <div id="shift-hud" class="shift-hud" aria-hidden="true"></div>
 
       <header class="brand glass" aria-label="Project identity">
         <div class="brand-mark" aria-hidden="true"><span></span></div>
@@ -41,6 +42,13 @@
               Cast <span class="tab-count">17</span>
             </button>
           </nav>
+          <button class="tab-help" id="btn-sound" type="button" aria-label="Bunyian hidup/mati" title="Bunyian (mute/unmute)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" stroke="none"/>
+              <g id="sound-on-waves"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></g>
+              <g id="sound-off-x" style="display:none"><path d="M16 9l6 6M22 9l-6 6"/></g>
+            </svg>
+          </button>
           <button class="tab-help" id="btn-help" type="button" aria-label="Cara guna / How to use" title="Cara guna (?)">?</button>
         </div>
 
@@ -48,8 +56,8 @@
           <!-- Shift game ---------------------------------------------------------->
           <section class="tabpane" id="pane-shift" role="tabpanel" aria-labelledby="tab-btn-shift" hidden>
             <div class="section-head">
-              <span>Shift challenge</span>
-              <span class="section-meta">2-minute synthetic game</span>
+              <span>Cabaran Syif</span>
+              <span class="section-meta">Permainan mini 2 minit</span>
             </div>
 
             <div class="shift-status">
@@ -66,31 +74,47 @@
               <div id="shift-progress-fill"></div>
             </div>
 
-            <p class="shift-intro" id="shift-intro-copy">
-              Pilih tahap, kemudian tekan <b>Mula Syif</b>. Dua kaunter mesti sentiasa ada seorang <b>pegawai</b>
-              dan seorang <b>kerani</b>; tenaga terendah sepanjang syif menentukan kelulusan.
-            </p>
-            <div class="shift-difficulty" id="shift-difficulty" role="group" aria-label="Kesukaran syif"></div>
-            <div class="shift-difficulty-note" id="shift-difficulty-note">Piawai: sasaran 9 pelanggan · tenaga min ≥35% · 3 pertukaran · 2 minit</div>
-            <div class="shift-record" id="shift-record">Rekod terbaik Piawai: belum ada</div>
+            <div class="shift-objectives" id="shift-objectives" aria-label="Matlamat syif">
+              <div class="shift-obj" data-obj="served">
+                <span class="shift-obj-name">Layani</span>
+                <strong class="shift-obj-value" data-field="obj-served">0/9</strong>
+                <span class="shift-obj-track"><span class="shift-obj-fill" data-field="obj-served-fill"></span></span>
+              </div>
+              <div class="shift-obj" data-obj="energy">
+                <span class="shift-obj-name">Tenaga min</span>
+                <strong class="shift-obj-value" data-field="obj-energy">100%</strong>
+                <span class="shift-obj-track"><span class="shift-obj-fill" data-field="obj-energy-fill"></span></span>
+              </div>
+              <div class="shift-obj" data-obj="walkout">
+                <span class="shift-obj-name">Beredar marah</span>
+                <strong class="shift-obj-value" data-field="obj-walkouts">0/2</strong>
+                <span class="shift-obj-track"><span class="shift-obj-fill" data-field="obj-walkouts-fill"></span></span>
+              </div>
+              <div class="shift-obj shift-obj-score" data-obj="score" data-status="ok">
+                <span class="shift-obj-name">Skor</span>
+                <strong class="shift-obj-value" data-field="obj-score">0</strong>
+              </div>
+            </div>
 
-            <div class="shift-brief" id="shift-brief">
-              <div class="shift-brief-row">
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Sasaran</strong><small id="shift-rule-target">Selesaikan 9 pelanggan dan pastikan tenaga terendah mana-mana staf kaunter sepanjang syif tidak jatuh bawah 35%.</small></div>
-              </div>
-              <div class="shift-brief-row">
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Tenaga</strong><small id="shift-rule-energy">Di kaunter: −0.85% sesaat. Di meja: +1.5% sesaat. Bawah 45% → perkhidmatan 12% lebih perlahan; bawah 20% → 28% lebih perlahan.</small></div>
-              </div>
-              <div class="shift-brief-row">
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Pertukaran</strong><small id="shift-rule-turns">Anda ada 3 pertukaran. Pilih pengganti yang layak dan tekan <b>Ganti</b>. Kaunter mesti kekal 1 pegawai + 1 kerani.</small></div>
-              </div>
-              <div class="shift-brief-row">
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Bintang</strong><small id="shift-rule-stars">1 bintang untuk lulus; +1 jika purata menunggu ≤45 s; +1 jika tenaga terendah sepanjang syif ≥45%.</small></div>
-              </div>
+            <p class="shift-intro" id="shift-intro-copy" aria-live="polite">
+              Tekan <b>Mula Syif</b>. Tukar staf sebelum bar tenaga jatuh ke garis had.
+            </p>
+
+            <div class="shift-howto" id="shift-howto">
+              <p class="shift-howto-lead">Anda ialah <b>penyelaras kaunter</b>. Pelanggan dilayan automatik — tugas anda menjaga <b>manusia</b> dan <b>giliran</b>.</p>
+              <ol class="shift-howto-steps">
+                <li><span class="shift-step-no">1</span><div><b>Tekan Mula Syif.</b> Tiga matlamat di atas menentukan lulus atau tidak — matanya sentiasa kelihatan.</div></li>
+                <li><span class="shift-step-no">2</span><div><b>Tukar staf sebelum bar tenaga jatuh ke garis had.</b> Staf yang keluar berehat dan pulih — bawa mereka masuk semula kemudian. Kitaran inilah kunci syif.</div></li>
+                <li><span class="shift-step-no">3</span><div><b>Padankan kepakaran.</b> Setiap staf pakar dalam kes berbeza (F&nbsp;=&nbsp;Faedah, M&nbsp;=&nbsp;Majikan, P&nbsp;=&nbsp;Penguatkuasaan). Kes di luar kepakaran lebih lambat — staf terpaksa merujuk rakan.</div></li>
+                <li><span class="shift-step-no">4</span><div><b>Urus pelanggan marah.</b> Bar kesabaran setiap pelanggan menyusut semasa menunggu. Yang merah akan beredar marah — gunakan <b>Utamakan</b> untuk memanggil mereka dahulu. Utamakan tetamu berkeperluan khas&nbsp;(&#9829;) untuk mata bonus.</div></li>
+              </ol>
+              <p class="shift-howto-note">Garis menegak pada bar tenaga = had lulus tahap ini. Jeda menghentikan jam sementara.</p>
+            </div>
+
+            <div class="shift-setup" id="shift-setup">
+              <div class="shift-difficulty" id="shift-difficulty" role="group" aria-label="Kesukaran syif"></div>
+              <div class="shift-difficulty-note" id="shift-difficulty-note">Piawai: sasaran 9 pelanggan · tenaga min ≥35% · 3 pertukaran · 2 minit</div>
+              <div class="shift-record" id="shift-record">Rekod terbaik Piawai: belum ada</div>
             </div>
 
             <div class="shift-controls">
@@ -105,19 +129,58 @@
             <div class="shift-message" id="shift-message" role="status" aria-live="polite"></div>
             <div class="shift-result" id="shift-result" hidden></div>
 
-            <div class="shift-metrics">
-              <div><span>Target</span><strong id="shift-target">9</strong></div>
-              <div><span>Selesai</span><strong id="shift-served">0</strong></div>
-              <div><span>Purata tunggu</span><strong id="shift-avg-wait">–</strong></div>
-              <div id="shift-min-metric"><span>Tenaga min</span><strong id="shift-min-energy">100%</strong></div>
-              <div><span>Pertukaran</span><strong id="shift-turns">3</strong></div>
+            <div class="section-head compact">
+              <span>Giliran menunggu</span>
+              <span class="section-meta" id="shift-priority-budget">Keutamaan mesra: 3</span>
+            </div>
+            <div class="shift-queue" id="shift-queue" aria-live="polite">
+              <p class="shift-queue-empty" id="shift-queue-empty">Tiada pelanggan menunggu buat masa ini.</p>
+              <div id="shift-queue-list"></div>
             </div>
 
             <div class="section-head compact">
-              <span>Counter coverage</span>
-              <span class="section-meta" id="shift-counter-meta">1 officer + 1 clerk</span>
+              <span>Liputan kaunter</span>
+              <span class="section-meta" id="shift-counter-meta">1 pegawai + 1 kerani</span>
             </div>
             <div class="shift-counters" id="shift-counters"></div>
+
+            <div class="shift-metrics">
+              <div><span>Sasaran</span><strong id="shift-target">9</strong></div>
+              <div><span>Selesai</span><strong id="shift-served">0</strong></div>
+              <div><span>Purata tunggu</span><strong id="shift-avg-wait">–</strong></div>
+              <div id="shift-min-metric"><span>Tenaga min</span><strong id="shift-min-energy">100%</strong></div>
+              <div><span>Pertukaran tinggal</span><strong id="shift-turns">3</strong></div>
+            </div>
+
+            <details class="shift-brief" id="shift-brief">
+              <summary>Peraturan penuh</summary>
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Sasaran</strong><small id="shift-rule-target">Selesaikan 9 pelanggan, pastikan tenaga terendah mana-mana staf kaunter sepanjang syif tidak jatuh bawah 35%, dan jangan biarkan lebih 2 pelanggan beredar marah.</small></div>
+              </div>
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Tenaga</strong><small id="shift-rule-energy">Di kaunter: −1.1% sesaat. Di meja: +2.2% sesaat. Bawah 45% → perkhidmatan 30% lebih perlahan; bawah 20% → 70% lebih perlahan.</small></div>
+              </div>
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Kesabaran pelanggan</strong><small id="shift-rule-patience">Setiap pelanggan ada bar kesabaran yang menyusut semasa menunggu. Bawah 60 → resah (kuning); bawah 30 → marah (merah); habis → beredar marah dan anda hilang mata. Melayan pelanggan semasa kesabaran masih tinggi memberi bonus mata.</small></div>
+              </div>
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Kepakaran</strong><small id="shift-rule-expertise">Kes di luar kepakaran staf dilayan 30% lebih perlahan, dan sesetengahnya menjadi rujukan penuh yang lebih lama. Padankan huruf kepakaran staf dengan jenis kes dalam giliran.</small></div>
+              </div>
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Keutamaan mesra</strong><small id="shift-rule-priority">Anda ada beberapa tindakan Utamakan untuk memanggil pelanggan menunggu terus ke barisan hadapan. Tetamu berkeperluan khas (&#9829;) yang dilayan semasa kesabaran masih sihat memberi bonus; jika mereka beredar marah, penaltinya lebih berat.</small></div>
+              </div>
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Skor &amp; pingat</strong><small id="shift-rule-stars">Skor = 100 mata setiap pelanggan selesai + baki kesabaran mereka − 150 setiap walkout. 1 bintang untuk lulus; +1 jika purata menunggu ≤45 s; +1 jika tenaga terendah ≥45%. Pingat: Mesra Pelanggan, KPI Pantas, Tenaga Terjaga, Syif Sempurna.</small></div>
+              </div>
+            </details>
+
+
 
             <div class="footnote">
               Shift challenge ialah permainan mini sintetik untuk prototaip latihan. Peraturan tenaga, tempo
@@ -299,14 +362,16 @@
           <div class="intro-kicker">PERKESO Keningau · Prototaip Fasa 0 · Fiksyen</div>
           <h2 id="intro-title">Selamat datang ke pejabat latihan</h2>
           <p class="intro-lead" id="intro-lead">
-            Ini <strong>prototaip fiksyen dengan satu permainan mini</strong>. Cuba Shift Challenge untuk mengurus
-            kaunter dan pelanggan, atau teroka pejabat 3D dan tonton simulasi giliran. Pilih cara untuk mula:
+            Ini <strong>prototaip fiksyen dengan satu permainan mini</strong>. Dalam Shift Challenge anda ialah
+            <strong>penyelaras kaunter</strong>: pelanggan dilayan automatik, tetapi kesabaran mereka menyusut — urus
+            <strong>tenaga staf</strong>, <strong>kepakaran</strong> dan <strong>pelanggan marah</strong> sebelum mereka beredar.
+            Atau teroka pejabat 3D dan tonton simulasi giliran. Pilih cara untuk mula:
           </p>
           <div class="intro-choices">
             <button class="intro-choice intro-choice-primary" id="intro-shift-choice" type="button" data-autofocus>
               <span class="intro-choice-tag">Permainan mini · 2 minit · 3 tahap</span>
-              <strong>Main Shift Challenge</strong>
-              <small>Jadi Floor Coordinator: pilih Latihan, Piawai atau Puncak, pastikan dua kaunter sentiasa ada 1 pegawai + 1 kerani, tukar staf sebelum tenaga terendah jatuh, dan capai sasaran pelanggan.</small>
+              <strong>Cuba Shift Challenge</strong>
+              <small>Jaga tiga matlamat: layani cukup pelanggan, rehatkan staf sebelum tenaga jatuh, dan <b>Utamakan</b> pelanggan yang hampir beredar marah. Tutorial ringkas memandu syif pertama anda.</small>
               <span class="intro-choice-cta">Mula syif →</span>
             </button>
             <button class="intro-choice" id="intro-queue-choice" type="button">

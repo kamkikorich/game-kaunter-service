@@ -8,6 +8,8 @@ export interface CameraViewDef {
   fov: number;
   cutaway?: boolean;
   top?: boolean;
+  /** Hidden from the Explore viewpoint list; used only by the Shift game. */
+  gameOnly?: boolean;
 }
 
 /**
@@ -41,6 +43,16 @@ export const CAMERA_VIEWS: CameraViewDef[] = [
     cam: [0.75, 1.72, 7.05],
     target: [0.45, 1.16, 1.75],
     fov: 48,
+  },
+  {
+    id: 'shift',
+    name: 'Shift counters',
+    short: 'Shift',
+    description: 'Both service counters framed for the Shift Challenge, with the queue lane in front and room for the game panel on the right.',
+    cam: [0.9, 1.75, 8.9],
+    target: [0.9, 1.15, 1.6],
+    fov: 52,
+    gameOnly: true,
   },
   {
     id: 'staff',

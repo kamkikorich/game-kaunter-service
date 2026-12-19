@@ -12,6 +12,7 @@ import {
   STAFF_ROSTER,
   STAFF_SUMMARY,
   assertRosterInvariants,
+  shiftExpertiseFor,
 } from './data/roster';
 import { OFFICE_LAYOUT, ORDERED_SEAT_IDS } from './data/layout';
 import {
@@ -32,6 +33,7 @@ import {
   type ShiftRecord,
   type ShiftRecordTable,
 } from './game/shiftRecords';
+import { SoundSystem } from './audio';
 import {
   COUNTER_ROLE_LABEL,
   COUNTER_STAFF_CONFIG,
@@ -73,6 +75,7 @@ interface OfficeDebugApi {
   getShiftState: () => ReturnType<ShiftGame['getState']> | null;
   startShift: () => void;
   rotateShift: (counterId: string, staffId: string) => { ok: boolean; message: string };
+  prioritizeShift: (ticketId: string) => { ok: boolean; message: string };
   setShiftDifficulty: (id: string) => void;
   getEvents: (limit?: number) => SimEvent[];
   getStats: () => Record<string, unknown>;
@@ -114,6 +117,8 @@ let shiftGame: ShiftGame | null = null;
 let shiftRecords: ShiftRecordTable = {};
 let shiftRotating = false;
 let shiftMessageText = '';
+const sounds = new SoundSystem();
+let lastHeardEventId = 0;
 let queueDirty = true;
 let ready = false;
 let fatalError: string | null = null;
@@ -127,7 +132,11 @@ let benchmark: { active: boolean; start: number; intervals: number[] } | null = 
 let debugApi: OfficeDebugApi | null = null;
 let overlayReturnFocus: HTMLElement | null = null;
 
-const SHIFT_ELIGIBILITY = { officer: SHIFT_ELIGIBLE_OFFICERS, clerk: SHIFT_ELIGIBLE_CLERKS };
+function withExpertise(members: typeof SHIFT_ELIGIBLE_OFFICERS) {
+  return members.map((m) => ({ ...m, expertise: shiftExpertiseFor(m) }));
+}
+
+const SHIFT_ELIGIBILITY = { officer: withExpertise(SHIFT_ELIGIBLE_OFFICERS), clerk: withExpertise(SHIFT_ELIGIBLE_CLERKS) };
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -173,6 +182,12 @@ function validateConfigAgainstRoster(): void {
   }
 }
 
+/** Lead time (simulated seconds) before the pass threshold at which a counter card starts warning the player. */
+const RELIEF_WARN_LEAD_SECONDS = 25;
+/** Camera preset used while playing the Shift game (kept out of the Explore viewpoint list). */
+const SHIFT_VIEW_ID = 'shift';
+let viewBeforeShift: string | null = null;
+
 const simConfig: QueueSimConfig = {
   counters: COUNTER_STAFF_CONFIG.map((c) => ({ ...c })),
   seatIds: [...ORDERED_SEAT_IDS],
@@ -191,6 +206,7 @@ function buildViewButtons(): void {
     btn.dataset.view = v.id;
     btn.title = v.description;
     btn.innerHTML = `<span class="view-dot" aria-hidden="true"></span><span>${esc(v.short)}</span>`;
+    if (v.gameOnly) btn.hidden = true;
     btn.addEventListener('click', () => {
       if (!scene) return;
       officeSetView(v.id);
@@ -334,9 +350,40 @@ function updateLabels(): void {
   }
 }
 
+/** World anchors (Three.js coords) for the two floating counter chips shown during the Shift game. */
+const SHIFT_HUD_ANCHORS: Record<string, [number, number, number]> = {
+  counter_1: [-2.42, 1.72, 1.95],
+  counter_2: [2.42, 1.72, 1.95],
+};
+
+function updateShiftHud(): void {
+  const layer = document.getElementById('shift-hud');
+  if (!layer) return;
+  const on = activeTab === 'shift' && Boolean(shiftGame) && Boolean(scene);
+  layer.classList.toggle('is-on', on);
+  if (!on || !scene) return;
+  const panelGuard = window.innerWidth > 900 ? 420 : 0;
+  layer.querySelectorAll<HTMLElement>('.shift-hud-chip').forEach((chip) => {
+    const anchor = SHIFT_HUD_ANCHORS[chip.dataset.hudCounter ?? ''];
+    if (!anchor) return;
+    const p = scene!.project(new THREE.Vector3(anchor[0], anchor[1], anchor[2]));
+    const clipped = !p.visible || p.x > window.innerWidth - panelGuard || p.x < 70 || p.y < 90 || p.y > window.innerHeight - 70;
+    chip.style.opacity = clipped ? '0' : '1';
+    chip.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+  });
+}
+
 // ----------------------------------------------------------------------------- tabs & controls
 function setTab(tab: TabId): void {
+  if (tab === 'shift' && activeTab !== 'shift' && scene && activeViewId !== SHIFT_VIEW_ID) {
+    viewBeforeShift = activeViewId;
+    officeSetView(SHIFT_VIEW_ID);
+  } else if (tab !== 'shift' && activeTab === 'shift' && scene && activeViewId === SHIFT_VIEW_ID) {
+    officeSetView(viewBeforeShift ?? 'entrance');
+    viewBeforeShift = null;
+  }
   activeTab = tab;
+  document.body.dataset.tab = tab;
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('is-active', on);
@@ -432,6 +479,22 @@ function startShiftFromIntro(): void {
 
 function bindOnboarding(): void {
   $('btn-help').addEventListener('click', () => openOverlay('help'));
+  const soundBtn = document.getElementById('btn-sound') as HTMLButtonElement | null;
+  const syncSoundBtn = (): void => {
+    if (!soundBtn) return;
+    soundBtn.classList.toggle('is-muted', sounds.muted);
+    const waves = soundBtn.querySelector('#sound-on-waves') as SVGGElement | null;
+    const x = soundBtn.querySelector('#sound-off-x') as SVGGElement | null;
+    if (waves) waves.style.display = sounds.muted ? 'none' : '';
+    if (x) x.style.display = sounds.muted ? '' : 'none';
+  };
+  soundBtn?.addEventListener('click', () => {
+    sounds.unlock();
+    sounds.setMuted(!sounds.muted);
+    syncSoundBtn();
+    if (!sounds.muted) sounds.play('click');
+  });
+  syncSoundBtn();
   $('help-close').addEventListener('click', () => hideOverlay('help'));
   $('help-close-2').addEventListener('click', () => hideOverlay('help'));
   $('help-open-queue').addEventListener('click', () => {
@@ -510,17 +573,24 @@ function syncShiftDifficultyButtons(def: ShiftDifficultyDefinition): void {
 function applyShiftConfigTexts(def: ShiftDifficultyDefinition): void {
   const cfg = def.config;
   const minutes = cfg.durationSeconds / 60;
-  $('shift-rule-target').textContent = `Selesaikan ${cfg.targetServed} pelanggan dan pastikan tenaga terendah mana-mana staf kaunter sepanjang syif tidak jatuh bawah ${cfg.minEnergyToPass}%.`;
-  $('shift-rule-energy').textContent = `Di kaunter: −${cfg.counterDrainPerSecond}% sesaat. Di meja: +${cfg.offCounterRecoveryPerSecond}% sesaat. Bawah ${cfg.fatigueSoftAt}% → perkhidmatan ${Math.round((cfg.fatigueSoftPace - 1) * 100)}% lebih perlahan; bawah ${cfg.fatigueHardAt}% → ${Math.round((cfg.fatigueHardPace - 1) * 100)}% lebih perlahan.`;
-  $('shift-rule-turns').textContent = `Anda ada ${cfg.maxRotations} pertukaran. Pilih pengganti yang layak dan tekan Ganti. Kaunter mesti kekal 1 pegawai + 1 kerani.`;
-  $('shift-rule-stars').textContent = `1 bintang untuk lulus; +1 jika purata menunggu ≤${cfg.calmWaitTarget} s; +1 jika tenaga terendah sepanjang syif ≥${cfg.calmEnergyTarget}%.`;
+  $('shift-rule-target').textContent = `Selesaikan ${cfg.targetServed} pelanggan, pastikan tenaga terendah mana-mana staf kaunter sepanjang syif tidak jatuh bawah ${cfg.minEnergyToPass}%, dan jangan biarkan lebih ${cfg.maxWalkouts} pelanggan beredar marah.`;
+  $('shift-rule-energy').textContent = `Di kaunter: −${cfg.counterDrainPerSecond}% sesaat. Di meja: +${cfg.offCounterRecoveryPerSecond}% sesaat. Bawah ${cfg.fatigueSoftAt}% → perkhidmatan ${Math.round((cfg.fatigueSoftPace - 1) * 100)}% lebih perlahan; bawah ${cfg.fatigueHardAt}% → ${Math.round((cfg.fatigueHardPace - 1) * 100)}% lebih perlahan. Anda ada ${cfg.maxRotations} pertukaran — staf yang keluar berehat dan pulih, bawa masuk semula kemudian.`;
+  const patienceRule = document.getElementById('shift-rule-patience');
+  if (patienceRule) {
+    patienceRule.textContent = `Setiap pelanggan ada bar kesabaran yang menyusut semasa menunggu. Bawah 60 → resah (kuning); bawah 30 → marah (merah); habis → beredar marah, anda hilang ${cfg.walkoutPenalty} mata dan satu matlamat terancam. Melayan pelanggan semasa kesabaran masih tinggi memberi bonus mata.`;
+  }
+  const priorityRule = document.getElementById('shift-rule-priority');
+  if (priorityRule) {
+    priorityRule.textContent = `Anda ada ${cfg.priorityBudget} tindakan Utamakan untuk memanggil pelanggan menunggu terus ke barisan hadapan. Tetamu berkeperluan khas (♥) yang dilayan semasa kesabaran masih sihat memberi bonus; jika mereka beredar marah, penaltinya lebih berat.`;
+  }
+  $('shift-rule-stars').textContent = `Skor = ${cfg.serveScore} mata setiap pelanggan selesai + baki kesabaran mereka − ${cfg.walkoutPenalty} setiap walkout. 1 bintang untuk lulus; +1 jika purata menunggu ≤${cfg.calmWaitTarget} s; +1 jika tenaga terendah ≥${cfg.calmEnergyTarget}%. Pingat: Mesra Pelanggan, KPI Pantas, Tenaga Terjaga, Syif Sempurna.`;
   $('shift-target').textContent = String(cfg.targetServed);
-  $('shift-difficulty-note').textContent = `${def.label}: sasaran ${cfg.targetServed} pelanggan · tenaga min ≥${cfg.minEnergyToPass}% · ${cfg.maxRotations} pertukaran · ${minutes} minit`;
+  $('shift-difficulty-note').textContent = `${def.label}: sasaran ${cfg.targetServed} pelanggan · tenaga min ≥${cfg.minEnergyToPass}% · ≤${cfg.maxWalkouts} beredar marah · ${minutes} minit`;
   $('shift-progress').setAttribute('aria-valuemax', String(cfg.durationSeconds));
   syncShiftDifficultyButtons(def);
   const helpCopy = document.getElementById('help-shift-copy');
   if (helpCopy) {
-    helpCopy.innerHTML = `Tab Shift (tahap <b>${esc(def.label)}</b>): tekan <b>Mula Syif</b>. Anda ada ${minutes} minit untuk menyelesaikan <b>${cfg.targetServed} pelanggan</b> dan memastikan tenaga terendah mana-mana staf kaunter sepanjang syif <b>≥${cfg.minEnergyToPass}%</b>. Tenaga turun semasa di kaunter dan pulih di meja; di bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Anda ada <b>${cfg.maxRotations} pertukaran</b> — pilih pengganti dan tekan <b>Ganti</b>. Kaunter sentiasa 1 pegawai + 1 kerani. Bintang: 1 untuk lulus, +1 jika purata menunggu ≤${cfg.calmWaitTarget} s, +1 jika tenaga terendah sepanjang syif ≥${cfg.calmEnergyTarget}%. Pilih tahap Latihan, Piawai atau Puncak sebelum syif bermula. Rekod terbaik setiap tahap disimpan secara setempat dalam pelayar ini sahaja.`;
+    helpCopy.innerHTML = `Tab Shift (tahap <b>${esc(def.label)}</b>): tekan <b>Mula Syif</b>. Anda ada ${minutes} minit untuk menyelesaikan <b>${cfg.targetServed} pelanggan</b>, memastikan tenaga terendah mana-mana staf kaunter sepanjang syif <b>≥${cfg.minEnergyToPass}%</b>, dan tidak melebihi <b>${cfg.maxWalkouts} pelanggan beredar marah</b>. Tiga perkara penting: (1) <b>kitaran rehat</b> — tukar staf sebelum bar tenaga jatuh ke garis had, staf yang keluar pulih di meja dan boleh masuk semula; anda ada ${cfg.maxRotations} pertukaran. (2) <b>Kepakaran</b> — kes di luar kepakaran staf dilayan lebih perlahan; padankan huruf F/M/P staf dengan jenis kes. (3) <b>Kesabaran pelanggan</b> — bar kesabaran menyusut semasa menunggu; pelanggan marah akan beredar dan menelan mata. Gunakan <b>Utamakan</b> (${cfg.priorityBudget} kali) untuk menyelamatkan pelanggan yang hampir beredar; tetamu ♥ memberi bonus. Skor tinggi dan pingat menanti syif yang cekap. Rekod terbaik setiap tahap disimpan secara setempat dalam pelayar ini sahaja.`;
   }
 }
 
@@ -597,6 +667,10 @@ function startShift(): void {
   shiftRotating = false;
   shiftMessageText = '';
   paused = false;
+  if (scene && activeViewId !== SHIFT_VIEW_ID) {
+    viewBeforeShift = activeViewId;
+    officeSetView(SHIFT_VIEW_ID);
+  }
   document.getElementById('scene-wipe')?.classList.remove('is-on');
   snapshot = sim.getSnapshot();
   syncSceneToSim(true);
@@ -604,10 +678,16 @@ function startShift(): void {
   updatePlayUi();
   renderQueueUI();
   renderShiftUI();
+  if (!tutorialSeen() && !tutorialActive) {
+    paused = true;
+    updatePlayUi();
+    startTutorial();
+  }
 }
 
 function toggleShiftPause(): void {
   if (!shiftGame || shiftGame.phase !== 'running') return;
+  if (tutorialActive) return;
   paused = !paused;
   updatePlayUi();
   renderShiftUI();
@@ -634,6 +714,7 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
     if (result.ok) {
       snapshot = simRef.getSnapshot();
       scene?.staffSystem?.applyCounters(snapshot.counters);
+      sounds.play('rotate');
     }
   }
   await delay(90);
@@ -644,6 +725,10 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
     renderShiftUI();
   }
 }
+
+// Audio can only start inside a user gesture; the first one anywhere unlocks the synth.
+window.addEventListener('pointerdown', () => sounds.unlock(), { passive: true });
+window.addEventListener('keydown', () => sounds.unlock());
 
 function bindShiftControls(): void {
   $('shift-start').addEventListener('click', () => {
@@ -656,6 +741,15 @@ function bindShiftControls(): void {
     const button = target?.closest<HTMLButtonElement>('[data-difficulty]');
     if (!button || button.disabled) return;
     selectShiftDifficulty(button.dataset.difficulty ?? 'standard');
+  });
+  $('shift-queue-list').addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest<HTMLButtonElement>('[data-prioritize]');
+    if (!button || button.disabled || !shiftGame) return;
+    const result = shiftGame.prioritize(button.dataset.prioritize ?? '');
+    shiftMessageText = result.message;
+    if (result.ok) sounds.play('prioritize');
+    renderShiftUI();
   });
   $('shift-counters').addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null;
@@ -671,6 +765,15 @@ function bindShiftControls(): void {
 function buildShiftCounters(): void {
   const host = $('shift-counters');
   host.innerHTML = '';
+  const hud = document.getElementById('shift-hud');
+  if (hud) {
+    hud.innerHTML = COUNTER_STAFF_CONFIG.map((c) => `
+      <div class="shift-hud-chip" data-hud-counter="${c.id}" data-warn="none">
+        <span class="shift-hud-name">${esc(c.label)}</span>
+        <span class="shift-hud-value" data-field="hud-value">100%</span>
+        <span class="shift-hud-track"><span class="shift-hud-fill" data-field="hud-fill"></span><span class="shift-hud-mark" data-field="hud-mark"></span></span>
+      </div>`).join('');
+  }
   for (const c of COUNTER_STAFF_CONFIG) {
     const article = document.createElement('article');
     article.className = 'shift-counter';
@@ -680,14 +783,14 @@ function buildShiftCounters(): void {
     article.innerHTML = `
       <div class="counter-top">
         <span class="counter-label">${esc(c.label.toUpperCase())}</span>
-        <span class="role-pill role-${c.role}">${esc(COUNTER_ROLE_LABEL[c.role])}</span>
+        <span class="role-pill role-${c.role}">${c.role === 'officer' ? 'Pegawai' : 'Kerani'}</span>
       </div>
-      <div class="shift-worker" data-field="staff">—</div>
+      <div class="shift-worker"><span data-field="staff">—</span><span data-field="expertise"></span></div>
       <div class="shift-energy-row">
-        <div class="shift-energy-track"><div class="shift-energy-fill" data-field="energy-bar"></div></div>
+        <div class="shift-energy-track"><div class="shift-energy-fill" data-field="energy-bar"></div><div class="shift-energy-threshold" data-field="energy-threshold"></div></div>
         <span class="shift-energy-value" data-field="energy-value">—</span>
       </div>
-      <div class="shift-fatigue-label" data-field="fatigue-label">Tenaga penuh · tempo 100%</div>
+      <div class="shift-fatigue-label" data-field="fatigue-label">Tenaga penuh</div>
       <div class="shift-ticket-line"><span data-field="ticket">Tiada pelanggan</span><span data-field="status">Sedia</span></div>
       <div class="shift-replace">
         <select class="select" data-field="relief" aria-label="Staf pengganti ${esc(c.label)}"></select>
@@ -708,28 +811,71 @@ function shiftCardStatus(phase: string): string {
 }
 
 function updateShiftCounters(state: ShiftState): void {
+  const minPass = shiftGame?.config.minEnergyToPass ?? 35;
+  const warnAt = minPass + (shiftGame?.config.counterDrainPerSecond ?? 0.85) * RELIEF_WARN_LEAD_SECONDS;
   for (const cv of state.counters) {
     const card = document.querySelector<HTMLElement>(`.shift-counter[data-shift-counter="${cv.id}"]`);
     if (!card) continue;
     card.dataset.phase = cv.phase;
     card.dataset.fatigue = cv.fatigue;
+    const belowPass = state.phase !== 'briefing' && cv.stamina < minPass;
+    const nearPass = state.phase === 'running' && !belowPass && cv.stamina <= warnAt;
+    card.dataset.warn = belowPass ? 'below' : nearPass ? 'near' : 'none';
+    const chip = document.querySelector<HTMLElement>(`.shift-hud-chip[data-hud-counter="${cv.id}"]`);
+    if (chip) {
+      chip.dataset.warn = card.dataset.warn;
+      const hudValue = chip.querySelector<HTMLElement>('[data-field="hud-value"]');
+      if (hudValue) hudValue.textContent = `${Math.round(cv.stamina)}%`;
+      const hudFill = chip.querySelector<HTMLElement>('[data-field="hud-fill"]');
+      if (hudFill) hudFill.style.width = `${Math.max(0, Math.min(100, cv.stamina))}%`;
+      const hudMark = chip.querySelector<HTMLElement>('[data-field="hud-mark"]');
+      if (hudMark) hudMark.style.left = `${Math.max(0, Math.min(100, minPass))}%`;
+    }
     const staff = card.querySelector<HTMLElement>('[data-field="staff"]');
     if (staff) staff.textContent = cv.staffName;
     const bar = card.querySelector<HTMLElement>('[data-field="energy-bar"]');
     if (bar) bar.style.width = `${Math.max(0, Math.min(100, cv.stamina))}%`;
+    const threshold = card.querySelector<HTMLElement>('[data-field="energy-threshold"]');
+    if (threshold) threshold.style.left = `${Math.max(0, Math.min(100, minPass))}%`;
     const value = card.querySelector<HTMLElement>('[data-field="energy-value"]');
     if (value) value.textContent = `${Math.round(cv.stamina)}%`;
     const fatigue = card.querySelector<HTMLElement>('[data-field="fatigue-label"]');
     if (fatigue) {
-      const pace = Math.round(cv.pace * 100);
-      fatigue.textContent = cv.fatigue === 'fresh'
-        ? `Cergas · tempo ${pace}%`
-        : cv.fatigue === 'tired'
-          ? `Letih · tempo ${pace}%`
-          : `Sangat letih · tempo ${pace}%`;
+      fatigue.textContent = belowPass
+        ? `Bawah had ${minPass}% — tukar sekarang`
+        : nearPass
+          ? `Hampir had ${minPass}% — sedia pengganti`
+          : cv.fatigue === 'fresh'
+            ? 'Cergas'
+            : cv.fatigue === 'tired'
+              ? 'Letih — layan lebih lambat'
+              : 'Sangat letih — layan paling lambat';
+    }
+    const expHost = card.querySelector<HTMLElement>('[data-field="expertise"]');
+    if (expHost) {
+      const expSig = cv.expertise.join(',');
+      if (expHost.dataset.sig !== expSig) {
+        expHost.dataset.sig = expSig;
+        expHost.innerHTML = expertiseTagsHtml(cv.expertise);
+      }
     }
     const ticket = card.querySelector<HTMLElement>('[data-field="ticket"]');
-    if (ticket) ticket.textContent = cv.ticketNumber ?? 'Tiada pelanggan';
+    if (ticket) {
+      ticket.innerHTML = '';
+      const num = document.createTextNode(cv.ticketNumber ?? 'Tiada pelanggan');
+      ticket.appendChild(num);
+      if (cv.consultKind === 'deep') {
+        const tag = document.createElement('span');
+        tag.className = 'shift-consult';
+        tag.textContent = ' · merujuk rakan…';
+        ticket.appendChild(tag);
+      } else if (cv.consultKind === 'check') {
+        const tag = document.createElement('span');
+        tag.className = 'shift-consult';
+        tag.textContent = ' · semak rujukan';
+        ticket.appendChild(tag);
+      }
+    }
     const status = card.querySelector<HTMLElement>('[data-field="status"]');
     if (status) status.textContent = shiftCardStatus(cv.phase);
     const select = card.querySelector<HTMLSelectElement>('[data-field="relief"]');
@@ -737,7 +883,12 @@ function updateShiftCounters(state: ShiftState): void {
     if (select && button) {
       const sig = cv.options.map((o) => o.id).join('|');
       if (select.dataset.sig !== sig) {
-        select.innerHTML = cv.options.map((o) => `<option value="${esc(o.id)}">${esc(o.shortName)} · ${esc(o.badge)}</option>`).join('');
+        select.innerHTML = cv.options
+          .map((o) => {
+            const exp = o.expertise.length ? o.expertise.map((cat) => SHIFT_EXP_LETTER[cat] ?? '?').join('') : '–';
+            return `<option value="${esc(o.id)}">${esc(o.shortName)} · ${exp}</option>`;
+          })
+          .join('');
         select.dataset.sig = sig;
         if (cv.options.length) select.value = cv.options[0].id;
       }
@@ -756,26 +907,350 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficulty
     .map((n) => `<span${n <= result.stars ? '' : ' class="is-empty"'}>★</span>`)
     .join('');
   const reasons: string[] = [];
-  if (result.served < result.targetServed) reasons.push(`Sasaran pelanggan belum cukup (${result.served} / ${result.targetServed}).`);
-  if (result.minCounterEnergy < result.energyRequired) reasons.push(`Tenaga terendah sepanjang syif ialah ${result.minCounterEnergy}%; perlu sekurang-kurangnya ${result.energyRequired}%.`);
+  if (result.served < result.targetServed) reasons.push(`Sasaran pelanggan belum cukup (${result.served}/${result.targetServed})`);
+  if (result.minCounterEnergy < result.energyRequired) reasons.push(`tenaga terendah ${result.minCounterEnergy}% (perlu ≥${result.energyRequired}%)`);
+  if (result.walkouts > result.walkoutsAllowed) reasons.push(`${result.walkouts} pelanggan beredar marah (had ${result.walkoutsAllowed})`);
   const body = result.passed
     ? (result.stars >= 3
-        ? 'Cemerlang — sasaran dicapai dan tenaga kaunter kekal tinggi sepanjang syif.'
-        : 'Anda mencapai sasaran dan memastikan tiada staf kaunter kehabisan tenaga sebelum syif tamat.')
-    : reasons.join(' ');
+        ? 'Cemerlang — ketiga-tiga matlamat dicapai dengan tenaga dan ketenangan terjaga.'
+        : 'Anda mencapai ketiga-tiga matlamat syif. Cuba lagi untuk pingat dan skor lebih tinggi.')
+    : `Belum lulus: ${reasons.join(' · ')}.`;
   const avg = result.avgWaitSeconds === null ? '–' : `${Math.round(result.avgWaitSeconds)} s`;
+  const scoreRows = `
+    <div class="shift-score-rows">
+      <div class="shift-score-row"><span>${result.served} pelanggan selesai × ${cfg.serveScore}</span><strong class="is-positive">+${result.score.servePoints}</strong></div>
+      <div class="shift-score-row"><span>Bonus kesabaran pelanggan</span><strong class="is-positive">+${result.score.moodBonus}</strong></div>
+      <div class="shift-score-row"><span>Tetamu keutamaan (&#9829;)</span><strong class="${result.score.priorityNeedAdjustment >= 0 ? 'is-positive' : 'is-negative'}">${result.score.priorityNeedAdjustment >= 0 ? '+' : ''}${result.score.priorityNeedAdjustment}</strong></div>
+      <div class="shift-score-row"><span>${result.walkouts} beredar marah × −${cfg.walkoutPenalty}</span><strong class="is-negative">${result.score.walkoutPenalty}</strong></div>
+      <div class="shift-score-row is-total"><span>Skor syif</span><strong>${result.score.total}</strong></div>
+    </div>`;
+  const medals = `
+    <div class="shift-medals">
+      ${result.medals
+        .map(
+          (m) => `
+        <div class="shift-medal${m.earned ? ' is-earned' : ''}">
+          <div class="shift-medal-name"><span class="shift-medal-dot"></span>${esc(m.label)}</div>
+          <div class="shift-medal-desc">${esc(m.description)}</div>
+        </div>`,
+        )
+        .join('')}
+    </div>`;
   el.innerHTML = `
     <div class="shift-result-kicker">Keputusan syif · ${esc(difficultyLabel)}</div>
     <h3>${result.passed ? 'Syif lulus' : 'Belum lulus'}</h3>
     <p>${esc(body)}</p>
     <div class="shift-stars" role="img" aria-label="${result.stars} daripada 3 bintang">${stars}</div>
+    ${scoreRows}
+    ${medals}
     <div class="shift-result-grid">
-      <div><span>Selesai</span><strong>${result.served} / ${result.targetServed} pelanggan</strong></div>
       <div><span>Purata menunggu</span><strong>${avg}</strong></div>
       <div><span>Tenaga terendah syif</span><strong>${result.minCounterEnergy}% · perlu ≥${result.energyRequired}%</strong></div>
+      <div><span>Beredar marah</span><strong>${result.walkouts} · had ${result.walkoutsAllowed}</strong></div>
       <div><span>Pertukaran digunakan</span><strong>${result.rotationsUsed} / ${cfg.maxRotations}</strong></div>
     </div>
     <div class="shift-record-line${record ? '' : ' is-empty'}"><span>Rekod setempat ${esc(difficultyLabel)}</span><strong>${esc(formatShiftRecord(record))}</strong></div>`;
+}
+
+/** One short, state-driven instruction: what the player should do right now. */
+function shiftNudge(state: ShiftState, cfg: ShiftGameConfig, isPaused: boolean): string {
+  if (state.phase === 'briefing') {
+    return `Tekan <b>Mula Syif</b>. Tiga matlamat di atas menentukan lulus — layani pelanggan, jaga tenaga staf, jangan biar pelanggan beredar marah.`;
+  }
+  if (state.phase === 'ended') {
+    return 'Syif tamat. Semak keputusan di atas, kemudian tekan <b>Cuba Lagi</b>.';
+  }
+  if (isPaused) return 'Dijeda. Tekan <b>Sambung</b> untuk teruskan.';
+  // Most urgent first: someone is about to walk out angry.
+  const critical = state.waitingGuests.filter((g) => !g.prioritized && g.patience < 25).sort((a, b) => a.patience - b.patience)[0];
+  if (critical && state.priorityLeft > 0) {
+    return `<b>${esc(critical.number)}</b> hampir beredar marah! Tekan <b>Utamakan</b> pada barisnya dalam panel giliran sekarang.`;
+  }
+  if (state.angryWaiting > 0 && state.priorityLeft === 0) {
+    return `${state.angryWaiting} pelanggan marah dalam giliran tetapi keutamaan mesra habis — cepatkan perkhidmatan dengan staf segar.`;
+  }
+  if (state.minCounterEnergy < cfg.minEnergyToPass) {
+    return `Tenaga terendah sudah ${Math.round(state.minCounterEnergy)}% (bawah had ${cfg.minEnergyToPass}%). Syif ini tidak akan lulus — cuba lagi selepas tamat.`;
+  }
+  const warnAt = cfg.minEnergyToPass + cfg.counterDrainPerSecond * RELIEF_WARN_LEAD_SECONDS;
+  const mostTired = [...state.counters].sort((a, b) => a.stamina - b.stamina)[0];
+  if (state.rotationsLeft > 0 && mostTired && mostTired.stamina <= warnAt) {
+    return `<b>${esc(mostTired.label)}</b> tinggal ${Math.round(mostTired.stamina)}%. Pilih pengganti di kad itu — padankan kepakaran dengan giliran — dan tekan <b>Ganti</b>.`;
+  }
+  const restless = state.waitingGuests.filter((g) => g.mood !== 'calm').length;
+  if (restless > 0) {
+    return `${restless} pelanggan mula resah. Perhatikan bar kesabaran dalam panel giliran — jangan tunggu sampai merah.`;
+  }
+  if (state.rotationsLeft === 0) return 'Pertukaran habis. Jaga baki masa dan sasaran pelanggan.';
+  return 'Kedua-dua kaunter cergas dan giliran tenang. Kekal berjaga-jaga.';
+}
+
+/** Category letter key for the synthetic expertise display. */
+function shiftCatLetter(catLabel: string): string {
+  const l = catLabel.toLowerCase();
+  if (l.includes('faedah')) return 'F';
+  if (l.includes('majikan')) return 'M';
+  return 'P';
+}
+
+const SHIFT_EXP_LETTER: Record<string, string> = { faedah: 'F', majikan: 'M', penguatkuasaan: 'P' };
+
+function expertiseTagsHtml(expertise: readonly string[]): string {
+  if (expertise.length === 0) return '<span class="shift-exp-none">tiada kepakaran</span>';
+  return `<span class="shift-exp-tags">${expertise
+    .map((cat) => `<span class="shift-exp-tag" data-cat="${esc(cat)}" title="Pakar ${esc(cat)}">${SHIFT_EXP_LETTER[cat] ?? '?'}</span>`)
+    .join('')}</span>`;
+}
+
+/** Live objective strip: the three pass conditions plus score, always visible. */
+function updateShiftObjectives(state: ShiftState, cfg: ShiftGameConfig): void {
+  const host = document.getElementById('shift-objectives');
+  if (!host) return;
+  const servedObj = host.querySelector<HTMLElement>('[data-obj="served"]');
+  if (servedObj) {
+    const frac = Math.min(1, state.served / Math.max(1, state.targetServed));
+    servedObj.dataset.status = state.served >= state.targetServed ? 'ok' : state.phase === 'ended' ? 'fail' : 'warn';
+    const v = servedObj.querySelector<HTMLElement>('[data-field="obj-served"]');
+    if (v) v.textContent = `${state.served}/${state.targetServed}`;
+    const f = servedObj.querySelector<HTMLElement>('[data-field="obj-served-fill"]');
+    if (f) f.style.width = `${Math.round(frac * 100)}%`;
+  }
+  const energyObj = host.querySelector<HTMLElement>('[data-obj="energy"]');
+  if (energyObj) {
+    const below = state.phase !== 'briefing' && state.minCounterEnergy < cfg.minEnergyToPass;
+    const near = !below && state.phase === 'running' && state.minCounterEnergy < cfg.minEnergyToPass + 12;
+    energyObj.dataset.status = below ? 'fail' : near ? 'warn' : 'ok';
+    const v = energyObj.querySelector<HTMLElement>('[data-field="obj-energy"]');
+    if (v) v.textContent = `${Math.round(state.minCounterEnergy)}%`;
+    const f = energyObj.querySelector<HTMLElement>('[data-field="obj-energy-fill"]');
+    if (f) f.style.width = `${Math.max(0, Math.min(100, state.minCounterEnergy))}%`;
+  }
+  const walkObj = host.querySelector<HTMLElement>('[data-obj="walkout"]');
+  if (walkObj) {
+    const over = state.walkouts > state.walkoutsAllowed;
+    const atLimit = !over && state.walkouts === state.walkoutsAllowed;
+    walkObj.dataset.status = over ? 'fail' : atLimit ? 'warn' : 'ok';
+    const v = walkObj.querySelector<HTMLElement>('[data-field="obj-walkouts"]');
+    if (v) v.textContent = `${state.walkouts}/${state.walkoutsAllowed}`;
+    const f = walkObj.querySelector<HTMLElement>('[data-field="obj-walkouts-fill"]');
+    if (f) f.style.width = `${Math.min(100, (state.walkouts / Math.max(1, state.walkoutsAllowed)) * 100)}%`;
+  }
+  const scoreObj = host.querySelector<HTMLElement>('[data-field="obj-score"]');
+  if (scoreObj) scoreObj.textContent = String(Math.max(0, Math.round(state.liveScore)));
+}
+
+/** Triage panel: every waiting guest with a live patience bar and an Utamakan action. */
+function renderShiftQueue(state: ShiftState): void {
+  const list = document.getElementById('shift-queue-list');
+  const empty = document.getElementById('shift-queue-empty');
+  if (!list || !empty) return;
+  const budget = document.getElementById('shift-priority-budget');
+  if (budget) budget.textContent = `Keutamaan mesra: ${state.priorityLeft}`;
+  empty.hidden = state.waitingGuests.length > 0;
+  const canAct = state.phase === 'running' && state.priorityLeft > 0 && !paused;
+  const sig = state.waitingGuests.map((g) => `${g.ticketId}:${g.prioritized ? 1 : 0}`).join('|');
+  if (list.dataset.sig !== sig) {
+    list.dataset.sig = sig;
+    list.innerHTML = state.waitingGuests
+      .map(
+        (g) => `
+      <div class="shift-queue-row" data-mood="${g.mood}" data-ticket="${esc(g.ticketId)}">
+        <div class="shift-queue-id">
+          <span class="shift-queue-number">${g.priorityNeed ? '<span class="shift-queue-heart" title="Tetamu berkeperluan khas"></span>' : ''}${esc(g.number)}</span>
+          <span class="shift-queue-cat">${esc(g.categoryLabel)}</span>
+        </div>
+        <div class="shift-queue-mid">
+          <span class="shift-queue-patience-track"><span class="shift-queue-patience-fill" data-field="patience-fill"></span></span>
+          <span class="shift-queue-moodline" data-field="moodline"></span>
+        </div>
+        ${g.prioritized
+          ? '<span class="shift-queue-prio-flag">DIUTAMAKAN</span>'
+          : `<button class="btn-utamakan" type="button" data-prioritize="${esc(g.ticketId)}">Utamakan</button>`}
+      </div>`,
+      )
+      .join('');
+  }
+  for (const g of state.waitingGuests) {
+    const row = list.querySelector<HTMLElement>(`[data-ticket="${g.ticketId}"]`);
+    if (!row) continue;
+    row.dataset.mood = g.mood;
+    const fill = row.querySelector<HTMLElement>('[data-field="patience-fill"]');
+    if (fill) fill.style.width = `${Math.max(0, Math.min(100, g.patience))}%`;
+    const moodline = row.querySelector<HTMLElement>('[data-field="moodline"]');
+    if (moodline) {
+      moodline.textContent = g.mood === 'angry'
+        ? `MARAH — ${Math.round(g.patience)}% lagi`
+        : g.mood === 'restless'
+          ? `Resah — ${Math.round(g.patience)}%`
+          : `Sabar — ${Math.round(g.patience)}%`;
+    }
+    const btn = row.querySelector<HTMLButtonElement>('[data-prioritize]');
+    if (btn) btn.disabled = !canAct;
+  }
+}
+
+/** First-shift coach-mark tutorial: pauses the game and walks the key controls in order. */
+const TUTORIAL_KEY = 'perkeso-sim-tutorial-v1';
+interface TutorialStep {
+  target: string;
+  title: string;
+  body: string;
+  placement: 'below' | 'above';
+}
+const TUTORIAL_STEPS: TutorialStep[] = [
+  {
+    target: '#shift-objectives',
+    title: 'Matlamat syif anda',
+    body: 'Tiga perkara ini menentukan lulus atau tidak — layani cukup pelanggan, jaga tenaga staf, dan jangan biarkan pelanggan beredar marah. Matanya berubah mengikut keadaan.',
+    placement: 'below',
+  },
+  {
+    target: '#shift-counters',
+    title: 'Bar tenaga staf',
+    body: 'Tenaga susut semasa staf bekerja. Garis menegak pada bar ialah had lulus — jika tenaga terendah sepanjang syif jatuh bawahnya, syif gagal.',
+    placement: 'above',
+  },
+  {
+    target: '[data-shift-counter="counter_1"] [data-field="relief"]',
+    title: 'Kitaran rehat',
+    body: 'Pilih pengganti di sini dan tekan Ganti sebelum staf keletihan. Staf yang keluar pulih di meja — bawa masuk semula kemudian. Huruf F/M/P menunjukkan kepakaran: padankan dengan jenis kes.',
+    placement: 'above',
+  },
+  {
+    target: '#shift-queue',
+    title: 'Kesabaran pelanggan',
+    body: 'Setiap pelanggan menunggu ada bar kesabaran. Kuning bermakna resah, merah bermakna marah — bila habis, mereka beredar dan anda hilang mata.',
+    placement: 'above',
+  },
+  {
+    target: '#shift-priority-budget',
+    title: 'Utamakan',
+    body: 'Bila seseorang hampir beredar marah, tekan butang Utamakan pada barisnya untuk memanggilnya dahulu. Bilangannya terhad — tetamu ♥ memberi mata bonus.',
+    placement: 'below',
+  },
+];
+
+let tutorialActive = false;
+
+function tutorialSeen(): boolean {
+  try {
+    return localStorage.getItem(TUTORIAL_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markTutorialSeen(): void {
+  try {
+    localStorage.setItem(TUTORIAL_KEY, '1');
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function endTutorial(root: HTMLElement): void {
+  tutorialActive = false;
+  root.remove();
+  document.querySelectorAll('.coach-target').forEach((el) => el.classList.remove('coach-target'));
+  if (shiftGame?.phase === 'running' && paused) {
+    paused = false;
+    updatePlayUi();
+  }
+}
+
+/** Run the coach-mark sequence. Assumes the shift just started and the game is paused. */
+function startTutorial(): void {
+  const pane = document.getElementById('pane-shift');
+  if (!pane || tutorialActive) return;
+  tutorialActive = true;
+  const root = document.createElement('div');
+  root.className = 'coach-layer';
+  pane.appendChild(root);
+  let index = 0;
+
+  const showStep = (): void => {
+    if (index >= TUTORIAL_STEPS.length) {
+      markTutorialSeen();
+      endTutorial(root);
+      return;
+    }
+    const step = TUTORIAL_STEPS[index];
+    const target = document.querySelector<HTMLElement>(step.target);
+    document.querySelectorAll('.coach-target').forEach((el) => el.classList.remove('coach-target'));
+    root.innerHTML = '';
+    if (!target) {
+      index += 1;
+      showStep();
+      return;
+    }
+    target.classList.add('coach-target');
+    // Bring the target into view inside the scrollable panel before measuring it.
+    target.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+    const rect = target.getBoundingClientRect();
+    const paneRect = pane.getBoundingClientRect();
+    const ring = document.createElement('div');
+    ring.className = 'coach-ring';
+    ring.style.left = `${rect.left - paneRect.left - 6}px`;
+    ring.style.top = `${rect.top - paneRect.top - 6}px`;
+    ring.style.width = `${rect.width + 12}px`;
+    ring.style.height = `${rect.height + 12}px`;
+    root.appendChild(ring);
+    const tip = document.createElement('div');
+    tip.className = 'coach-tip';
+    tip.innerHTML = `
+      <div class="coach-tip-count">Langkah ${index + 1} / ${TUTORIAL_STEPS.length}</div>
+      <div class="coach-tip-title">${esc(step.title)}</div>
+      <div class="coach-tip-body">${esc(step.body)}</div>
+      <div class="coach-tip-actions">
+        <button type="button" class="coach-skip">Langkau</button>
+        <button type="button" class="coach-next btn btn-primary">${index === TUTORIAL_STEPS.length - 1 ? 'Faham!' : 'Seterusnya'}</button>
+      </div>`;
+    root.appendChild(tip);
+    // Position after layout so the tip size is measurable.
+    requestAnimationFrame(() => {
+      const tipH = tip.offsetHeight;
+      const tipW = tip.offsetWidth;
+      let top = step.placement === 'below'
+        ? rect.bottom - paneRect.top + 14
+        : rect.top - paneRect.top - tipH - 14;
+      top = Math.max(8, Math.min(top, paneRect.height - tipH - 8));
+      let left = rect.left - paneRect.left + rect.width / 2 - tipW / 2;
+      left = Math.max(8, Math.min(left, paneRect.width - tipW - 8));
+      tip.style.top = `${top}px`;
+      tip.style.left = `${left}px`;
+      tip.classList.add('is-placed');
+    });
+    tip.querySelector('.coach-next')?.addEventListener('click', () => {
+      sounds.play('click');
+      index += 1;
+      showStep();
+    });
+    tip.querySelector('.coach-skip')?.addEventListener('click', () => {
+      sounds.play('click');
+      markTutorialSeen();
+      endTutorial(root);
+    });
+  };
+  showStep();
+}
+
+/** Play a synth cue for every new simulation event since the previous frame. */
+function hearShiftEvents(): void {
+  if (!sim || sim.scenario.id !== 'shift') return;
+  const events = sim.getEvents(24);
+  const fresh = events.filter((e) => e.id > lastHeardEventId).sort((a, b) => a.id - b.id);
+  for (const e of fresh) {
+    switch (e.type) {
+      case 'called': sounds.play('call'); break;
+      case 'guest_restless': sounds.play('restless'); break;
+      case 'guest_angry': sounds.play('angry'); break;
+      case 'walkout': sounds.play('walkout'); break;
+      case 'prioritized': sounds.play('prioritize'); break;
+      case 'service_complete': sounds.play('complete'); break;
+      default: break;
+    }
+    lastHeardEventId = Math.max(lastHeardEventId, e.id);
+  }
 }
 
 function renderShiftUI(): void {
@@ -808,14 +1283,15 @@ function renderShiftUI(): void {
   );
   $('shift-turns').textContent = String(state.rotationsLeft);
   $('shift-brief').hidden = state.phase !== 'briefing';
+  const howto = document.getElementById('shift-howto');
+  if (howto) howto.hidden = state.phase !== 'briefing';
+  const setup = document.getElementById('shift-setup');
+  // Difficulty stays visible in the ended state — that is exactly when the player picks another tier.
+  if (setup) setup.hidden = state.phase === 'running';
   document.querySelectorAll<HTMLButtonElement>('#shift-difficulty [data-difficulty]').forEach((button) => {
     button.disabled = state.phase === 'running' || shiftRotating;
   });
-  $('shift-intro-copy').innerHTML = state.phase === 'briefing'
-    ? `Pilih tahap, kemudian tekan <b>Mula Syif</b>. Dua kaunter mesti sentiasa ada seorang <b>pegawai</b> dan seorang <b>kerani</b>; tenaga terendah sepanjang syif menentukan kelulusan (perlu ≥${cfg.minEnergyToPass}%).`
-    : state.phase === 'running'
-      ? `Kaunter sedang berjalan. Jangan biarkan tenaga mana-mana staf kaunter jatuh bawah ${cfg.minEnergyToPass}%. Bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Anda masih ada ${state.rotationsLeft} pertukaran.`
-      : 'Syif tamat. Semak keputusan di atas dan tekan <b>Cuba Lagi</b> untuk mencuba semula.';
+  $('shift-intro-copy').innerHTML = shiftNudge(state, cfg, paused);
 
   const start = $<HTMLButtonElement>('shift-start');
   const pause = $<HTMLButtonElement>('shift-pause');
@@ -841,6 +1317,8 @@ function renderShiftUI(): void {
     $('shift-result').innerHTML = '';
   }
   updateShiftCounters(state);
+  updateShiftObjectives(state, cfg);
+  renderShiftQueue(state);
   $('shift-message').textContent = shiftMessageText;
 }
 
@@ -1196,6 +1674,10 @@ async function boot(): Promise<void> {
   updateLoading('Placing staff, opening counters and preparing the floor…', 0.97);
 
   scene.setView(activeViewId, { instant: true, silent: true });
+  if (activeTab === 'shift' && !params.get('view')) {
+    scene.setView(SHIFT_VIEW_ID, { instant: true, silent: true });
+    activeViewId = SHIFT_VIEW_ID;
+  }
   const currentView = VIEW_BY_ID.get(activeViewId)!;
   applyViewUi(activeViewId, Boolean(currentView.cutaway));
   scene.syncCustomers(snapshot);
@@ -1238,6 +1720,7 @@ async function boot(): Promise<void> {
         snapshot = next;
         scene?.syncCustomers(snapshot);
         queueDirty = true;
+        hearShiftEvents();
       }
       if (shiftFinished) {
         paused = true;
@@ -1245,11 +1728,17 @@ async function boot(): Promise<void> {
         recordShiftCompletion();
         updatePlayUi();
         queueDirty = true;
+        const result = shiftGame?.getState().result;
+        if (result) {
+          sounds.play(result.passed ? 'pass' : 'fail');
+          if (result.medals.some((m) => m.earned)) window.setTimeout(() => sounds.play('medal'), 700);
+        }
       }
     }
     scene?.update(dt);
     scene?.render();
     updateLabels();
+    updateShiftHud();
     frameCounter += 1;
     fpsWindowTime += realDt;
     uiRefreshTimer += realDt;
@@ -1366,6 +1855,15 @@ function buildDebugApi(): OfficeDebugApi {
         scene?.staffSystem?.applyCounters(snapshot.counters);
         queueDirty = true;
         renderQueueUI();
+        renderShiftUI();
+      }
+      return result;
+    },
+    prioritizeShift: (ticketId) => {
+      if (!shiftGame || !sim || sim.scenario.id !== 'shift') return { ok: false, message: 'Tiada syif aktif.' };
+      const result = shiftGame.prioritize(ticketId);
+      if (result.ok) {
+        queueDirty = true;
         renderShiftUI();
       }
       return result;

@@ -13,6 +13,25 @@ const SEAT_SLIDE_SECONDS = 0.55;
 const YAW_SMOOTH = 10;
 const MAX_DT = 0.1;
 
+/** Floating mood chip geometry (world units) and canvas resolution. */
+const CHIP_WORLD_W = 0.62;
+const CHIP_WORLD_H = 0.27;
+const CHIP_W = 220;
+const CHIP_H = 96;
+const CHIP_Y_STANDING = 2.08;
+const CHIP_Y_SEATED = 1.52;
+
+type ChipMood = 'calm' | 'restless' | 'angry';
+
+interface MoodChipState {
+  sprite: THREE.Sprite;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  texture: THREE.CanvasTexture;
+  sig: string;
+  phase: number;
+}
+
 type ArrivalAction = 'Idle' | 'SitIdle' | 'Talk' | 'Serve';
 
 interface DesiredGoal {
@@ -42,6 +61,7 @@ interface CustomerActor {
   kioskSpot: number | null;
   desiredYaw: number;
   arrivalOffset: number;
+  moodChip: MoodChipState | null;
 }
 
 function angleDelta(from: number, to: number): number {
@@ -115,12 +135,17 @@ export class CustomerSystem {
       kioskSpot: null,
       desiredYaw: 0,
       arrivalOffset: (ticket.sequence * 0.37) % 2.4,
+      moodChip: null,
     };
     this.actors.set(ticket.id, actor);
     return actor;
   }
 
   private removeActor(actor: CustomerActor): void {
+    if (actor.moodChip) {
+      actor.moodChip.texture.dispose();
+      actor.moodChip.sprite.material.dispose();
+    }
     this.scene.remove(actor.container);
     this.actors.delete(actor.id);
   }
@@ -329,6 +354,169 @@ export class CustomerSystem {
     }
   }
 
+  private ensureMoodChip(actor: CustomerActor): MoodChipState {
+    if (actor.moodChip) return actor.moodChip;
+    const canvas = document.createElement('canvas');
+    canvas.width = CHIP_W;
+    canvas.height = CHIP_H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('2d canvas unavailable for mood chip');
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    const material = new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true });
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(CHIP_WORLD_W, CHIP_WORLD_H, 1);
+    sprite.position.y = CHIP_Y_STANDING;
+    sprite.renderOrder = 40;
+    sprite.visible = false;
+    actor.container.add(sprite);
+    const chip: MoodChipState = { sprite, canvas, ctx, texture, sig: '', phase: (actor.arrivalOffset * 2.3) % (Math.PI * 2) };
+    actor.moodChip = chip;
+    return chip;
+  }
+
+  private drawMoodChip(chip: MoodChipState, opts: { number: string; patience: number; mood: ChipMood; priorityNeed: boolean; prioritized: boolean; walkingOut: boolean }): void {
+    const { ctx } = chip;
+    const w = CHIP_W;
+    const h = CHIP_H;
+    ctx.clearRect(0, 0, w, h);
+    const color = opts.mood === 'angry' ? '#e26d5a' : opts.mood === 'restless' ? '#e2b665' : '#79c99e';
+    // Pill body.
+    ctx.fillStyle = opts.mood === 'calm' ? 'rgba(10, 14, 22, 0.68)' : 'rgba(10, 14, 22, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(2, 2, w - 4, h - 4, 16);
+    ctx.fill();
+    // Border: mood colored; prioritized guests get a bright blue halo instead.
+    ctx.lineWidth = opts.prioritized ? 5 : 3;
+    ctx.strokeStyle = opts.prioritized ? '#7fb7e2' : color;
+    ctx.beginPath();
+    ctx.roundRect(2, 2, w - 4, h - 4, 16);
+    ctx.stroke();
+    // Mood face (drawn vector-style; no font dependency).
+    const fx = 34;
+    const fy = 38;
+    const fr = 20;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#10141c';
+    if (opts.mood === 'angry') {
+      // Slanted brows + frown.
+      ctx.lineWidth = 3.4;
+      ctx.strokeStyle = '#10141c';
+      ctx.beginPath();
+      ctx.moveTo(fx - 11, fy - 9);
+      ctx.lineTo(fx - 3, fy - 5);
+      ctx.moveTo(fx + 11, fy - 9);
+      ctx.lineTo(fx + 3, fy - 5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(fx, fy + 2.5, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx - 7.5, fy + 2.5, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx + 7.5, fy + 2.5, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx, fy + 15.5, 7.5, Math.PI * 1.18, Math.PI * 1.82);
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+    } else if (opts.mood === 'restless') {
+      ctx.beginPath();
+      ctx.arc(fx - 7, fy - 4, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx + 7, fy - 4, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#10141c';
+      ctx.beginPath();
+      ctx.moveTo(fx - 8, fy + 8);
+      ctx.lineTo(fx + 8, fy + 8);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(fx - 7, fy - 4, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx + 7, fy - 4, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#10141c';
+      ctx.beginPath();
+      ctx.arc(fx, fy + 2, 8, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+    }
+    // Ticket number.
+    ctx.fillStyle = '#eef2f8';
+    ctx.font = '700 30px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(opts.number, 64, 34);
+    // Heart for priority-need guests.
+    if (opts.priorityNeed) {
+      const hx = w - 26;
+      const hy = 30;
+      ctx.fillStyle = '#ef7aa0';
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + 9);
+      ctx.bezierCurveTo(hx - 13, hy - 1, hx - 6, hy - 11, hx, hy - 4);
+      ctx.bezierCurveTo(hx + 6, hy - 11, hx + 13, hy - 1, hx, hy + 9);
+      ctx.fill();
+    }
+    // Patience bar.
+    const bx = 64;
+    const bw = w - 64 - 18;
+    const by = 58;
+    const bh = 13;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 6);
+    ctx.fill();
+    const frac = Math.max(0, Math.min(1, opts.patience / 100));
+    if (frac > 0.01) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, Math.max(bh, bw * frac), bh, 6);
+      ctx.fill();
+    }
+    chip.texture.needsUpdate = true;
+  }
+
+  /** Keep the floating mood chip in step with the ticket. Visible while waiting and during angry walkouts. */
+  private syncMoodChip(actor: CustomerActor, ticket: TicketSnapshot): void {
+    const waiting = ticket.state === 'waiting';
+    const walkingOut = ticket.state === 'leaving' && ticket.walkout;
+    if (!waiting && !walkingOut) {
+      if (actor.moodChip) actor.moodChip.sprite.visible = false;
+      return;
+    }
+    const chip = this.ensureMoodChip(actor);
+    const prioritized = ticket.priorityRank > 0;
+    const mood: ChipMood = walkingOut ? 'angry' : ticket.mood;
+    const sig = `${ticket.number}|${Math.round(ticket.patience)}|${mood}|${ticket.priorityNeed ? 1 : 0}|${prioritized ? 1 : 0}|${walkingOut ? 1 : 0}`;
+    if (sig !== chip.sig) {
+      chip.sig = sig;
+      this.drawMoodChip(chip, {
+        number: ticket.number,
+        patience: ticket.patience,
+        mood,
+        priorityNeed: ticket.priorityNeed,
+        prioritized,
+        walkingOut,
+      });
+    }
+    chip.sprite.visible = true;
+    // Angry guests read louder: slightly bigger chip.
+    const targetScale = mood === 'angry' ? 1.18 : mood === 'restless' ? 1.06 : 0.92;
+    chip.sprite.scale.set(CHIP_WORLD_W * targetScale, CHIP_WORLD_H * targetScale, 1);
+  }
+
   /** Drive visual actors from a simulation snapshot. Call after every sim tick and on reset. */
   sync(snapshot: QueueSnapshot): void {
     const active = new Map(snapshot.tickets.map((t) => [t.id, t]));
@@ -353,11 +541,13 @@ export class CustomerSystem {
         actor.state = ticket.state;
         if (ticket.seeded) {
           this.placeSeeded(actor, ticket);
+          this.syncMoodChip(actor, ticket);
           continue;
         }
       }
       const desired = this.desiredFor(actor, ticket);
       this.applyGoal(actor, desired, ticket.state);
+      this.syncMoodChip(actor, ticket);
     }
     // Orphaned actors (ticket already finished/removed): walk out if necessary, then remove.
     for (const actor of [...this.actors.values()]) {
@@ -424,6 +614,20 @@ export class CustomerSystem {
     const dt = Math.min(Math.max(dtRaw, 0), MAX_DT);
     if (dt <= 0) return;
     for (const actor of this.actors.values()) actor.animator.update(dt);
+    // Mood chip presentation: bob gently, sit lower over seated guests, pulse when angry.
+    const now = performance.now() / 1000;
+    for (const actor of this.actors.values()) {
+      const chip = actor.moodChip;
+      if (!chip || !chip.sprite.visible) continue;
+      const baseY = actor.seated || actor.seating ? CHIP_Y_SEATED : CHIP_Y_STANDING;
+      const bob = Math.sin(now * 1.6 + chip.phase) * 0.022;
+      chip.sprite.position.y += (baseY + bob - chip.sprite.position.y) * Math.min(1, dt * 6);
+      if (chip.sig.includes('|angry|')) {
+        const pulse = 1 + Math.sin(now * 6.5 + chip.phase) * 0.05;
+        const grow = chip.sig.includes('|1|1') ? 1.18 : 1.18;
+        chip.sprite.scale.set(CHIP_WORLD_W * grow * pulse, CHIP_WORLD_H * grow * pulse, 1);
+      }
+    }
     for (const actor of this.actors.values()) {
       // Seated transition: slide the last half metre from the row approach onto the chair.
       if (actor.seating) {
