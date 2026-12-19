@@ -15,7 +15,7 @@ if (!boot.ready) { console.log(errors); await browser.close(); process.exit(1); 
 
 const initial = await page.evaluate(() => {
   const a = window.__OFFICE__; const st = a.getStats();
-  return { staffActors: st.staffActors, customers: st.customerActors, tabs: [...document.querySelectorAll('.tab')].map(b => b.textContent.trim()), views: document.querySelectorAll('.view-btn').length, cards: document.querySelectorAll('.counter-card').length, rosterRows: document.querySelectorAll('.roster-row').length };
+  return { staffActors: st.staffActors, customers: st.customerActors, tabs: [...document.querySelectorAll('.tab')].map(b => b.textContent.trim()), views: [...document.querySelectorAll('.view-btn')].filter((b) => !b.hidden).length, cards: document.querySelectorAll('.counter-card').length, rosterRows: document.querySelectorAll('.roster-row').length };
 });
 console.log('INITIAL', JSON.stringify(initial));
 
