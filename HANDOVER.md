@@ -13,7 +13,7 @@
 
 1. Read `AGENTS.md` (rules, conventions, commands, gotchas) and `PROGRESS.md` (status, defects, next steps).
 2. Start the app: `cd app && export npm_config_cache=… && npm run dev` → open <http://127.0.0.1:4173/>. In this session it was served on that port via a managed background job; restart it if the job is gone.
-3. Run the verification suite: `npx tsc --noEmit`, `npm test` (34 tests), `npm run build`, then `node scripts/e2e_check.mjs`, `ui_check.mjs`, `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs` with the server running.
+3. Run the verification suite: `npx tsc --noEmit`, `npm test` (38 tests), `npm run build`, then `node scripts/e2e_check.mjs`, `ui_check.mjs`, `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs`, `shift_records_check.mjs` with the server running.
 4. Look at three images to calibrate quality and layout:
    - `renders/environment/01_entrance_hero_populated.png` (hero office),
    - `renders/web/05_queue_demo_busy.png` (app UI + queue simulation),
@@ -36,8 +36,8 @@
 | Navigation (public grid + actor path following) | `app/src/scene/navGrid.ts`, `publicNav.ts`, `CustomerSystem.ts` | Complete for public zone |
 | Queue simulation + scenarios | `app/src/sim/queue/` | Complete isolated prototype + game-only shift/rotation/pace hooks |
 | Onboarding + help | `app/index.html`, `app/src/main.ts`, `app/src/styles.css` | Working; `scripts/onboarding_check.mjs` |
-| Shift Challenge mini-game | `app/src/game/ShiftGame.ts`, `docs/SHIFT_GAME.md` | Working; 34 unit tests incl. 11 Shift tests; three difficulty presets; browser checks pass |
-| Tests | `app/tests/`, `app/scripts/{e2e,ui,onboarding,shift,shift_tabs}_check.mjs` | Passing (see PROGRESS) |
+| Shift Challenge mini-game | `app/src/game/ShiftGame.ts`, `app/src/game/shiftRecords.ts`, `docs/SHIFT_GAME.md` | Working; 38 unit tests incl. 11 Shift + 4 record tests; three difficulty presets; local best records; browser checks pass |
+| Tests | `app/tests/`, `app/scripts/{e2e,ui,onboarding,shift,shift_tabs,shift_records}_check.mjs` | Passing (see PROGRESS) |
 | Validator/benchmarks | `app/scripts/validate_assets.mjs`, `benchmark.mjs`, `renders/bench/` | Run; GPU validation pending |
 | Final stills/cast boards/screenshots | `renders/` | Phase 0 evidence set |
 | Required docs + deep dives | root `*.md`, `docs/` incl. `docs/SHIFT_GAME.md` | Complete for Phase 0 + follow-up |
@@ -82,6 +82,7 @@
 - `app/src/game/ShiftGame.ts` is pure logic over a `QueueSimulation`. The main page creates it for the game-only `shift` scenario using the selected preset config (`shiftDifficulty(id).config`); its `tick(dt)` applies fatigue pace, advances the sim, drains/recovers energy, tracks the lowest energy reached by any counter staff member while the shift runs, and ends at 120 s or when all arrivals are complete and active guests are zero. It validates relief swaps, exposes per-counter options and computes pass/fail/stars from the whole-shift minimum energy. Rules and tuning are in `docs/SHIFT_GAME.md`.
 - UI: the Shift pane is in `index.html`; rendering and click handlers are in `main.ts` (`renderShiftUI`, `updateShiftCounters`, `rotateShiftStaff`, `selectShiftDifficulty`; bound in `bindShiftControls`). The pane renders difficulty buttons built from `SHIFT_DIFFICULTIES`, the live whole-shift minimum metric, and a result card labelled with the active preset. Preset buttons are disabled while running; selecting another preset between shifts resets to a new briefing. A short `.scene-wipe` masks the 3D relocation. The Queue demo's Play button delegates to Shift start/pause when the shift scenario is active, and its scenario option for shift is disabled. `?difficulty=practice|standard|peak` can deep-link a preset.
 - Live data surfaces: counter cards in Queue show live staff names; Cast recalculates each person's current location when opened; the Shift tab shows stamina, pace and a relief dropdown per counter. Roster eligibility lives in `roster.ts` (`eligibleCounterStaff`, `SHIFT_ELIGIBLE_OFFICERS`, `SHIFT_ELIGIBLE_CLERKS`).
+- Records: `app/src/game/shiftRecords.ts` (pure conversion/ranking/parse/safe storage) plus `localStorage` wiring and end-transition hooks in `main.ts`. The key is `perkeso-keningau.shift.records.v1`; only passed runs that beat a preset's existing record (stars → minimum energy → lower average wait → served) are saved. The briefing and result card show the active preset's record; storage failures/corrupt data degrade to no-record behaviour. `scripts/shift_records_check.mjs` verifies saving, reload persistence, per-difficulty isolation and failed-run rejection.
 
 ---
 
@@ -100,7 +101,7 @@
 cd app
 export npm_config_cache=/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/.tools/cache/npm
 npx tsc --noEmit            # pass
-npm test                    # 4 files · 34 tests pass
+npm test                    # 5 files · 38 tests pass
 npm run build               # pass
 node scripts/validate_assets.mjs   # 22 GLBs · 0 errors · 164 structural warnings
 node scripts/e2e_check.mjs         # PASS (needs server at 127.0.0.1:4173)
@@ -108,10 +109,11 @@ node scripts/ui_check.mjs          # pass
 node scripts/onboarding_check.mjs  # pass
 node scripts/shift_check.mjs       # pass
 node scripts/shift_tabs_check.mjs  # pass
+node scripts/shift_records_check.mjs # pass
 npm run bench -- ../renders/bench/<name>.json '?scenario=busy&autoplay=1&labels=0' 10
 ```
 
-Current evidence files and numbers are indexed in `docs/EVIDENCE.md` and `PROGRESS.md`. The web benchmarks were run on **SwiftShader software WebGL**, not the RTX 4080; the Blender renders used **Cycles CPU**. Final software-WebGL results: 1.14 fps Lite / 0.89 fps Balanced / 0.87 fps High at 1440×900 (1.55 fps Lite at 1280×720), load ~7.3 s. See §7 for the host protocol.
+Current evidence files and numbers are indexed in `docs/EVIDENCE.md` and `PROGRESS.md`. The web benchmarks were run on **SwiftShader software WebGL**, not the RTX 4080; the Blender renders used **Cycles CPU**. Final software-WebGL results: 1.09 fps Lite / 0.89 fps Balanced / 0.91 fps High at 1440×900 (1.62 fps Lite at 1280×720), load ~6.7–9.0 s. See §7 for the host protocol.
 
 ---
 
@@ -122,11 +124,11 @@ Current evidence files and numbers are indexed in `docs/EVIDENCE.md` and `PROGRE
 - **Browser visuals vs Blender** — WebGL scene is flatter and brighter than Cycles renders; no HDR GI; shadows optional. Software rendering 1–2 fps; full GPU performance unknown.
 - **Software-only automation caveats** — loading overlay needed forced hide; CSS transitions may lag; timeouts generous; browser checks use swiftshader flags and remove the overlay. Playwright path is machine-specific (`/home/walt/.cache/ms-playwright/...`), override CHROME_PATH.
 - **Queue/actor divergence at high speed** — 4× playback advances simulation faster than actor walking; no interpolation catch-up. Use pause/step/settle for screenshots; consider slowing simulation to actor speed or interpolating in Phase 1. In Shift, the shift timer/sim uses a wall-time dt (capped 1 s) while 3D walking uses a 0.1 s visual cap, so actors can lag under slow software rendering even though the game clock is accurate.
-- **Shift preview limitations** — three presets over one deterministic two-minute scenario; whole-shift minimum energy is now scored (Step 3, closing the late-swap loophole); synthetic eligibility; no saved records/audio/dialogue/campaign; the Shift tab shares the simulation lane so switching scenarios abandons an active shift; 3D swap is an instant reposition behind a fade. See `docs/SHIFT_GAME.md` §6.
+- **Shift preview limitations** — three presets over one deterministic two-minute scenario; whole-shift minimum energy is scored (Step 3, closing the late-swap loophole); synthetic eligibility; local best records only (Step 4: no clear/export/sync UI, cleared with browser site data), no audio/dialogue/campaign; the Shift tab shares the simulation lane so switching scenarios abandons an active shift; 3D swap is an instant reposition behind a fade. See `docs/SHIFT_GAME.md` §6.
 - **No abandonment etc.** — queue is a synthetic FIFO model; categories/timings invented; don't treat as policy.
 - **Uniform/identity polish** — staff badges are unique, but uniforms can look similar; planned improvements in `CHARACTERS.md`.
 - **Rendering script reliability** — the final environment render set was resumed once after the background process appeared to stall on `08_exterior_entrance`; no root cause found. Check logs under `../.tools/cache/final_env_set`, rerun missing views. Output JPEG/PNG sizes are large (2–3 MB each).
-- **Exploratory/legacy scripts** — `tools/blender/render_cast_lineup.py` (old 14-character lineup), `render_character_test.py` and `render_preview.py` exist; `render_preview.py` is still useful for quick previews, while the lineup script should be updated before reuse. The canonical browser scripts are `capture.mjs`, `capture_showcase.mjs`, `e2e_check.mjs`, `ui_check.mjs`, `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs`, `benchmark.mjs`, `validate_assets.mjs`.
+- **Exploratory/legacy scripts** — `tools/blender/render_cast_lineup.py` (old 14-character lineup), `render_character_test.py` and `render_preview.py` exist; `render_preview.py` is still useful for quick previews, while the lineup script should be updated before reuse. The canonical browser scripts are `capture.mjs`, `capture_showcase.mjs`, `e2e_check.mjs`, `ui_check.mjs`, `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs`, `shift_records_check.mjs`, `benchmark.mjs`, `validate_assets.mjs`.
 - **No formal accessibility audit**, no mobile/device test, no Firefox/Safari test, no CI, no automated visual regression.
 - **Licence/branding** — see `docs/ASSET_LICENSES.md`; project licence not chosen; permission for the fictionalised name/marks not confirmed.
 - **Tooling outside repo** — MPFB profile, npm cache and Blender user resources live under `../.tools/`; losing them blocks character regeneration until reinstalled. The repo itself contains all canonical sources and binaries.
@@ -170,7 +172,7 @@ The workstation has an RTX 4080 16 GB (PCI `01:00.0`, AD103), but the sandbox ha
 ## 8. Immediate next steps for Phase 1 (beyond host validation)
 
 1. **Requirements workshop** from `PRD.md` §6; record answers before implementing any real-sounding procedure or category.
-2. **Extend the shipped Shift preview** — the three difficulty presets and whole-shift minimum-energy rule shipped in Step 3; next add saved best records (Step 4), multiple/different scenarios, richer briefing/debrief, playtests; then a fuller relief/break scheduler with carried fatigue and Queue-demo support, still preserving 1 officer + 1 clerk.
+2. **Extend the shipped Shift preview** — whole-shift minimum-energy scoring, three difficulty presets (Steps 3) and local best records (Step 4) shipped; next add more scenarios, record clear/export and full session save/load, richer briefing/debrief and playtests; then a fuller relief/break scheduler with carried fatigue and Queue-demo support, still preserving 1 officer + 1 clerk.
 3. **Save/load and scenario tooling** — localStorage for synthetic sessions, scenario editor/JSON import, and (once requirements are signed off) assessment/reporting.
 4. **Navigation upgrade** — Recast Navigation JS for staff/back-of-house and dynamic doors; keep grid until parity. Add free-roam player controller when requirements land.
 5. **Character realism and inclusion** — visual variety, faces/expressions/blinking/lip-sync, more garment/hair options incl. hijab, glasses, accessibility aids; fix residual shirt emblem.
@@ -189,7 +191,7 @@ The workstation has an RTX 4080 16 GB (PCI `01:00.0`, AD103), but the sandbox ha
 | Layout coordinates & occupancy | `OFFICE_LAYOUT.md`, `tools/blender/office_spec.py`, `docs/data/office_layout.json` |
 | Roster & roles | `CHARACTERS.md`, `app/src/data/roster.ts`, `tools/blender/char_specs.py` |
 | Queue rules/scenarios | `CUSTOMER_SCENARIOS.md`, `app/src/sim/queue/` |
-| Shift game rules and limits | `docs/SHIFT_GAME.md`, `app/src/game/ShiftGame.ts`, `app/src/main.ts` Shift section |
+| Shift game rules and limits | `docs/SHIFT_GAME.md`, `app/src/game/ShiftGame.ts`, `app/src/game/shiftRecords.ts`, `app/src/main.ts` Shift section |
 | Tech choices and research | `TECH_STACK.md`, `docs/RESEARCH.md` |
 | How to rebuild everything | `WORKFLOW.md` |
 | Performance evidence/limitations | `docs/PERFORMANCE.md`, `renders/bench/` |

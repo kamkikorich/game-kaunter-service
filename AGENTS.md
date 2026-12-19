@@ -66,12 +66,13 @@ export npm_config_cache=/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/.tools/cach
 npm install                 # already installed
 npm run dev                 # http://127.0.0.1:4173/ (must be run as a managed background job if used by scripts)
 npm run build               # tsc --noEmit + vite build → app/dist (copies GLBs into dist)
-npm test                    # Vitest: queue, nav, roster, shift (34 tests)
+npm test                    # Vitest: queue, nav, roster, shift, shift records (38 tests)
 node scripts/e2e_check.mjs  # requires dev/preview server at 127.0.0.1:4173
 node scripts/ui_check.mjs
 node scripts/onboarding_check.mjs   # bare URL + help overlay
 node scripts/shift_check.mjs        # Shift game UI flow + live-loop end
-node scripts/shift_tabs_check.mjs   # Shift/Queue/Cast interplay and ?tab=shift
+node scripts/shift_tabs_check.mjs   # Shift/Queue/Cast interplay and ?tab=shift&difficulty=peak
+node scripts/shift_records_check.mjs # local best record persistence/reload/per-difficulty/failed run
 node scripts/capture_showcase.mjs   # onboarding/help/Shift final screenshots
 node scripts/benchmark.mjs ../renders/bench/web.json '?scenario=busy&autoplay=1&labels=0' 10
 USE_GPU=1 node scripts/benchmark.mjs ../renders/bench/web_rtx.json '?scenario=busy&autoplay=1&labels=0' 30  # host RTX run
@@ -126,9 +127,10 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/src/scene/CustomerSystem.ts` — simulation-driven guest actors, path following, seating slides, kiosk spot reservations, exit/orphan cleanup, light separation.
 - `app/src/scene/navGrid.ts`, `publicNav.ts` — generic A* grid + public-zone walkability/obstacles/waypoints.
 - `app/src/sim/queue/*` — isolated domain (never import Three.js here). Includes game-only `shift` scenario and live counter staffing/pace hooks.
-- `app/src/game/ShiftGame.ts` — Shift Challenge rules, energy/rotation/result state machine; pure logic over `QueueSimulation` (no DOM/Three.js imports). While a shift is running, `ShiftGame.tick` owns advancing its attached simulation; do not also `sim.tick` in the same frame.
+- `app/src/game/ShiftGame.ts` — Shift Challenge rules, difficulty presets, whole-shift minimum energy, rotation/result state machine; pure logic over `QueueSimulation` (no DOM/Three.js imports). While a shift is running, `ShiftGame.tick` owns advancing its attached simulation; do not also `sim.tick` in the same frame.
+- `app/src/game/shiftRecords.ts` — pure/safe local best-record conversion, ranking, parsing and storage helpers; main.ts wires it to `localStorage`.
 - `app/src/data/roster.ts`, `layout.ts`, `office_layout.json` — roster, invariants, typed layout.
-- `app/tests/*.test.ts` — queue/nav/roster invariants plus 11 Shift-game tests.
+- `app/tests/*.test.ts` — queue/nav/roster invariants, 11 Shift-game tests and 4 Shift-record helper tests.
 - `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate.
 - `tools/blender/office_lib.py` — primitives, materials, plant/leaf/_frond helpers, `LB` local-space builder.
 - `tools/blender/office_architecture.py`, `office_public.py`, `office_staff.py`, `office_rear.py`, `office_furniture.py`, `office_spec.py`, `office_export.py`.
@@ -150,9 +152,10 @@ python3 scripts/compose_cast_boards.py                                         #
 - **Evidence scripts**: `scripts/render_environment_set.sh`, `scripts/render_character_evidence.sh`, `scripts/compose_cast_boards.py`, `scripts/compose_animation_storyboard.py`, `app/scripts/capture.mjs`, `benchmark.mjs`, `e2e_check.mjs`, `ui_check.mjs`, `validate_assets.mjs` are the canonical evidence pipeline. Background render jobs in this sandbox once stalled without an active Blender process; run long render sets in the foreground or be ready to resume with `SKIP_EXISTING=1`.
 - **No homepage/API endpoints**: all functionality is client-side; there is no server or database. Don't add one without a PRD update.
 - **Shift timing**: the render loop uses a 0.1 s visual animation dt but a separate simulation dt (capped 1 s) so the 120 s shift clock stays near wall time under software WebGL. With a Shift running, the queue advances only through `shiftGame.tick(...)`; `scene.staffSystem.applyCounters(snapshot.counters)` keeps the 3D actors, counter cards and Cast labels aligned after a relief swap. Pass and star logic use `minCounterEnergy` (lowest energy while serving during the whole shift), not final energy.
+- **Shift records**: best records are saved locally under `perkeso-keningau.shift.records.v1` and only for passed runs that beat the existing record (stars → minimum energy → lower average wait → served). `main.ts` calls `recordShiftCompletion()` at both end transitions (live loop and `stepSimulation`). `shiftRecords.ts` must keep validating untrusted stored data and degrading safely when storage is missing/throwing. There is no clear/export UI; synthetic scores only, no personal data.
 - **Shift scenario visibility**: `shift` has `gameOnly: true`; the Queue dropdown is built from `SCENARIOS.filter(s => !s.gameOnly)` plus a disabled entry. If you add a new scenario, decide whether it belongs in the Queue demo or only the game. Difficulty is a game-layer config (`SHIFT_DIFFICULTIES`, `shiftDifficulty(id).config`), selected in the Shift tab or via `?difficulty=`; the selected preset is locked while running and buttons reset to a briefing when changed between shifts.
-- **Follow-up checks**: `onboarding_check.mjs`, `shift_check.mjs`, and `shift_tabs_check.mjs` are required after touching overlays, Shift UI, roster labels, scenario selection, difficulty presets, the minimum-energy rule or the game loop. QA screenshots are intentionally written to ignored `renders/qa/`; curated evidence is `renders/web/13`–`18` from `capture_showcase.mjs`.
+- **Follow-up checks**: `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs` and `shift_records_check.mjs` are required after touching overlays, Shift UI, roster labels, scenario selection, difficulty presets, the minimum-energy rule, records or the game loop. QA screenshots are intentionally written to ignored `renders/qa/`; curated evidence is `renders/web/13`–`18` from `capture_showcase.mjs`.
 
 ## Current state and next steps
 
-Phase 0 is complete and the follow-up usability pass now provides onboarding + the playable Shift mini-game (see `PROGRESS.md` §8 and `docs/SHIFT_GAME.md`). **Host-level RTX 4080 validation is still the top open verification step** (see `HANDOVER.md` and `docs/PERFORMANCE.md`), followed by deeper Phase 1 gameplay and refinement of the Shift rules. Keep the Phase 0 docs truthful when you change things: update status, metrics, defects and evidence.
+Phase 0 is complete and the follow-up usability pass now provides onboarding + the playable Shift mini-game with difficulty presets, whole-shift minimum-energy scoring and local best records (see `PROGRESS.md` §8 and `docs/SHIFT_GAME.md`). **Host-level RTX 4080 validation is still the top open verification step** (see `HANDOVER.md` and `docs/PERFORMANCE.md`), followed by deeper Phase 1 gameplay and refinement of the Shift rules. Keep the Phase 0 docs truthful when you change things: update status, metrics, defects and evidence.

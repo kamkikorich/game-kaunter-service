@@ -1,7 +1,7 @@
 # Performance Report — Phase 0 + follow-up
 
 - **Date:** 2026-12-19 (Asia/Kuching)
-- **Status:** CPU / software-WebGL baselines recorded and re-run after the follow-up Shift game/onboarding pass. **RTX 4080 measurement not possible inside the sandbox; host validation is the top open verification step.**
+- **Status:** CPU / software-WebGL baselines recorded and re-run after the follow-up Shift game/onboarding/difficulty/record work. **RTX 4080 measurement not possible inside the sandbox; host validation is the top open verification step.**
 - **Raw evidence:** `renders/bench/hardware_probe.txt`, `renders/bench/web_swiftshader_*.json`, `renders/bench/blender_cpu_renders.jsonl`, `renders/bench/gltf_validation.json`.
 
 ---
@@ -38,16 +38,16 @@ Full command outputs: `renders/bench/hardware_probe.txt`. The limitation is envi
 
 | Run | Quality | Viewport (CSS) | Internal pixel ratio | FPS | Avg frame | p95 frame | Avg sync-render | Draw calls | Triangles (incl. shadow pass) | Load to ready |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `web_swiftshader_lite_1440x900.json` | Lite | 1440×900 | 0.82 | **1.14** | 880.27 ms | 900.0 ms | 198.96 ms | 542 | 941,806 | 7.35 s |
-| `web_swiftshader_balanced_1440x900.json` | Balanced | 1440×900 | 1.0 | **0.89** | 1123.76 ms | 1333.3 ms | 320.67 ms | 1055 | 1,848,234 | 7.57 s |
-| `web_swiftshader_high_1440x900.json` | High | 1440×900 | 1.0 | **0.87** | 1155.52 ms | 1416.6 ms | 266.5 ms | 1041 | 1,801,922 | 7.49 s |
-| `web_swiftshader_lite_1280x720.json` | Lite | 1280×720 | 0.82 | **1.55** | 645.8 ms | 666.7 ms | 145.12 ms | 547 | 943,488 | 6.79 s |
+| `web_swiftshader_lite_1440x900.json` | Lite | 1440×900 | 0.82 | **1.09** | 921.63 ms | 999.9 ms | 161.08 ms | 541 | 941,804 | 7.05 s |
+| `web_swiftshader_balanced_1440x900.json` | Balanced | 1440×900 | 1.0 | **0.89** | 1128.51 ms | 1383.2 ms | 327.27 ms | 1055 | 1,848,234 | 8.96 s |
+| `web_swiftshader_high_1440x900.json` | High | 1440×900 | 1.0 | **0.91** | 1097.57 ms | 1300.0 ms | 304.34 ms | 1055 | 1,848,234 | 7.38 s |
+| `web_swiftshader_lite_1280x720.json` | Lite | 1280×720 | 0.82 | **1.62** | 616.64 ms | 633.3 ms | 109.73 ms | 547 | 943,488 | 6.70 s |
 
 **Interpretation**
-- These numbers describe CPU rasterisation via SwiftShader on 16 threads, not GPU throughput. ~1.1–1.6 fps at Lite and ~0.9 fps with shadows is expected for a ~0.9–1.8 M-triangle scene with hundreds of draw calls under software rendering. Frame time is 0.6–1.4 s; 12 synchronous renders take 0.15–0.32 s each. Sample counts are small (6–12 frames over 8–10 s); treat these as indicators only.
+- These numbers describe CPU rasterisation via SwiftShader on 16 threads, not GPU throughput. ~1.1–1.6 fps at Lite and ~0.9 fps with shadows is expected for a ~0.9–1.8 M-triangle scene with hundreds of draw calls under software rendering. Frame time is 0.6–1.4 s; 12 synchronous renders take 0.11–0.33 s each. Sample counts are small (7–12 frames over 8–10 s); treat these as indicators only.
 - The internal pixel ratio is 0.82 in Lite, so the actual backbuffer at 1440×900 is ≈1181×738; High/Balanced render at 1.0 (1440×900 pre-DPR cap) in this test.
 - Shadows roughly double draw calls/triangles (Lite 542 → Balanced 1055; ~0.94M → ~1.85M tris) because the shadow pass is included in renderer.info. High and Balanced report similar draw counts because both enable a directional shadow map; map resolution/settings and the particular guests active at the sample time differ. Follow-up baselines include more simulated guests than the earlier run because the sim clock now tracks wall time more closely.
-- Load-to-ready ~6.8–7.6 s on software WebGL with 39 MB of character GLBs + 19.9 MB environment; under a hardware GPU, decompression/upload and shader compilation are still expected to dominate local load time. No network throttling was applied.
+- Load-to-ready ~6.7–9.0 s on software WebGL with 39 MB of character GLBs + 19.9 MB environment (load-time variation includes browser/software scheduling noise); under a hardware GPU, decompression/upload and shader compilation are still expected to dominate local load time. No network throttling was applied.
 - These results do **not** demonstrate the PRD target (60 fps at 1440p High on an RTX 4080). They establish that the application is fully runnable and testable in a CPU-only environment and provide reference configurations (draw calls, triangle counts) for optimizing on a real GPU.
 
 ---
@@ -165,6 +165,7 @@ node scripts/ui_check.mjs
 node scripts/onboarding_check.mjs
 node scripts/shift_check.mjs
 node scripts/shift_tabs_check.mjs
+node scripts/shift_records_check.mjs
 node scripts/benchmark.mjs <out.json> '?scenario=busy&autoplay=1&labels=0' <seconds>
 ```
 

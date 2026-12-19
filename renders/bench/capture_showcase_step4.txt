@@ -1,0 +1,44 @@
+{
+ "runState": 35,
+ "rotatedState": {
+  "elapsed": 64,
+  "before": [
+   "Encik Daniel M.",
+   "Puan Farah N."
+  ],
+  "results": [
+   {
+    "ok": true,
+    "message": "Puan Melissa R. mengambil alih Kaunter 1."
+   },
+   {
+    "ok": true,
+    "message": "Encik Azlan H. mengambil alih Kaunter 2."
+   }
+  ],
+  "after": [
+   "Puan Melissa R.",
+   "Encik Azlan H."
+  ],
+  "energy": [
+   100,
+   100
+  ],
+  "minEnergy": 45.6
+ },
+ "result": {
+  "served": 10,
+  "targetServed": 9,
+  "passed": true,
+  "stars": 3,
+  "rotationsUsed": 2,
+  "avgWaitSeconds": 41,
+  "maxWaitSeconds": 72.6,
+  "minCounterEnergy": 45.6,
+  "energyRequired": 35,
+  "elapsedSeconds": 120,
+  "activeRemaining": 10
+ },
+ "errors": []
+}
+SHOWCASE_RESULT PASS

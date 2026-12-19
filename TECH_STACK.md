@@ -16,7 +16,7 @@
 | Binary 3D format | glTF 2.0 binary (`.glb`) | Khronos glTF 2.0 | Web-friendly PBR, skins and animation clips in one file; validated with Khronos glTF Validator |
 | App shell | Vite + TypeScript (vanilla DOM) | vite 8.4.4, TypeScript 5.9.3 | Fast dev/build; minimal framework overhead; typed domain/UI code; no runtime CDN |
 | Simulation domain | Pure TypeScript classes | fixed-step 0.1 s, seeded Mulberry32 PRNG | Deterministic, testable, framework-independent; can be swapped or reused by future gameplay |
-| Gameplay layer | Pure TypeScript `ShiftGame` over `QueueSimulation` | follow-up mini-game; difficulty presets and whole-shift minimum energy; no DOM/Three.js imports | Keeps shift rules/tests independent of presentation; one scenario with three presets shipped as a preview |
+| Gameplay layer | Pure TypeScript `ShiftGame` + `shiftRecords.ts` over `QueueSimulation` | follow-up mini-game; difficulty presets, whole-shift minimum energy, local record helpers; no DOM/Three.js imports | Keeps shift rules/tests independent of presentation; one scenario with three presets shipped as a preview; records are validated browser-local score data |
 | Navigation | Custom deterministic 2D grid A* | `navGrid.ts`, `publicNav.ts` | Simple, unit-testable for the single public floor; exactly enough for Phase 0 actor flows |
 | Animation | Procedural FK clips authored in Blender | 6 clips, 53-bone rig, 24 fps | No external paid animation sets; style is controlled; clips travel inside the GLB |
 | Tests | Vitest + Playwright-core + gltf-validator | vitest 5.1.2, playwright-core 1.66.1, gltf-validator 2.0.0-dev.3.10 | Pure-domain tests, browser workflow/UI checks, asset validation |
@@ -120,7 +120,7 @@ The resulting cast is intentionally documented as **semi-realistic prototypes**,
 - **Domain model:** `QueueSimulation` (pure TS) with explicit states, deterministic RNG, fixed time steps, snapshot/event API, plus live counter-staff/service-pace hooks. The follow-up adds `ShiftGame` (pure TS) for the mini-game's phase, energy, rotation and result rules. Both can be tested at thousands of simulated steps per second without rendering.
 - **Presentation:** `main.ts` (DOM/UI and render loop) + scene systems (`OfficeScene`, `StaffSystem`, `CustomerSystem`). Presentation reads snapshots; simulation/game logic never imports presentation code. The staff system accepts live counter assignments; the UI owns onboarding/help overlays and Shift-tab rendering.
 - **UI rendering:** direct DOM APIs for the small console; no framework. Rationale: the app is a single page with four tabs and two overlays; avoids React/Zustand dependency and rendering-loop coupling. Revisit if Phase 1 UI complexity grows (e.g., scenario editor or full shift planner).
-- **State persistence:** none yet. Future Phase 1 could use localStorage/IndexedDB for synthetic scenarios, best scores and settings.
+- **State persistence:** browser localStorage for synthetic Shift best records (score-only, per difficulty, validated defensively). No full session save, accounts or server; future Phase 1 could extend localStorage/IndexedDB for scenarios and settings.
 - **Determinism:** `mulberry32` seeds for queue and visual prototype selection; fixed 0.1 s simulation step. The 3D actor layer uses real-time, clamped deltas and separate path progress; it is intentionally non-deterministic in timing but deterministic in logic.
 
 ---
@@ -130,8 +130,8 @@ The resulting cast is intentionally documented as **semi-realistic prototypes**,
 | Tool | Role | Evidence |
 | --- | --- | --- |
 | TypeScript 5.9.3 | Type checking (`npx tsc --noEmit`) | clean build |
-| Vitest 5.1.2 | Pure-domain, nav, roster and Shift-game tests | 4 files, 34 tests pass |
-| Playwright-core 1.66.1 + Chromium 159 | Headless browser workflow/UI/onboarding/game checks, screenshots, benchmarks | e2e, ui, onboarding, shift and shift-tabs checks pass; screenshots; benchmark JSON |
+| Vitest 5.1.2 | Pure-domain, nav, roster, Shift-game and record tests | 5 files, 38 tests pass |
+| Playwright-core 1.66.1 + Chromium 159 | Headless browser workflow/UI/onboarding/game/records checks, screenshots, benchmarks | e2e, ui, onboarding, shift, shift-tabs and shift-records checks pass; screenshots; benchmark JSON |
 | glTF Validator 2.0.0-dev.3.10 | Khronos asset validation | 22 GLBs: 0 errors, 164 structural warnings (0 environment) |
 | Vite 8.4.4 | Dev server and production build | build passes; JS ~996 kB / CSS ~38 kB pre-gzip (gzip ~296 kB JS, ~11.3 kB CSS) |
 | Python + Pillow/numpy | Original texture generation and evidence composites | texture scripts run |

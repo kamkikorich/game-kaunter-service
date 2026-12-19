@@ -16,7 +16,7 @@
 - [x] Animation foundations: procedural clips, runtime animator with crossfades, storyboard evidence.
 - [x] Navigation foundations: 0.2 m grid, A* + smoothing, public nav plan, seat/kiosk/counter/exit integration, tests.
 - [x] Isolated queue prototype: pure domain, deterministic scenarios, staffing invariant, snapshot/events, 3D actors, UI.
-- [x] Post-handover onboarding, in-app help and playable Shift Challenge mini-game; Step 3 adds a whole-shift minimum-energy rule and three difficulty presets (see §8).
+- [x] Post-handover onboarding, in-app help and playable Shift Challenge mini-game; Steps 3–4 add a whole-shift minimum-energy rule, three difficulty presets and locally saved best records (see §8).
 - [x] Blender / Three.js / WebGL / WebGPU evaluation: decisions and sources in `TECH_STACK.md` + `docs/RESEARCH.md`.
 - [ ] **RTX 4080 performance numbers measured on the GPU** — blocked in sandbox; baseline CPU/software numbers + host rerun instructions delivered; see `docs/PERFORMANCE.md`.
 - [x] Screenshots and visible evidence: 10 Blender environment renders, cast boards, animation storyboard, browser screenshots (final set: 18 numbered images plus a raw scene, including onboarding, help and Shift gameplay).
@@ -29,15 +29,16 @@
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `cd app && npx tsc --noEmit` | pass |
-| Unit tests | `cd app && npm test` | 4 files, 34 tests pass (queue, nav, roster, shift) |
-| Production build | `cd app && npm run build` | pass (JS ~998 kB / gzip ~297 kB; CSS ~38.9 kB / gzip ~11.5 kB) |
+| Unit tests | `cd app && npm test` | 5 files, 38 tests pass (queue, nav, roster, shift, shift records) |
+| Production build | `cd app && npm run build` | pass (JS ~1,001 kB / gzip ~298 kB; CSS ~39.4 kB / gzip ~11.6 kB) |
 | glTF validation | `cd app && node scripts/validate_assets.mjs` | 22 GLBs, 0 errors, 164 warnings (all `NODE_SKINNED_MESH_NON_ROOT`) |
 | E2E browser workflow | `node app/scripts/e2e_check.mjs` | PASS: 17 staff actors, busy scenario over 180 s; 10 completed, 22 guest actors; every simulated seat/lane/counter matched actor position/clip; 0 errors |
 | UI controls | `node app/scripts/ui_check.mjs` | PASS: tabs, scenario, pause, speed, +5 s, reset, views, labels, cutaway, quality, cast, Esc; 0 errors |
 | Onboarding & help | `node app/scripts/onboarding_check.mjs` | PASS: welcome card, primary Shift CTA, focus trap, Escape, help button and `?` shortcut |
 | Shift gameplay | `node app/scripts/shift_check.mjs` | PASS: start, pause, real UI rotation, debug-stepped finish, replay, main-loop 4× finish at 120 s, plus Latihan/Piawai/Puncak switching and the live minimum-energy tile |
+| Shift best records | `node app/scripts/shift_records_check.mjs` | PASS: local record saved after a passed Latihan run, survives reload, is per-difficulty, and is not created by a failed Puncak run |
 | Shift/Queue/Cast interplay | `node app/scripts/shift_tabs_check.mjs` | PASS: live relief names, roster locations, scenario switching, direct `?tab=shift&difficulty=peak` |
-| Web benchmark | `node app/scripts/benchmark.mjs` | Lite 1440×900 1.14 fps; Balanced 0.89 fps; High 0.87 fps; Lite 1280×720 1.55 fps (SwiftShader; not RTX data) |
+| Web benchmark | `node app/scripts/benchmark.mjs` | Lite 1440×900 1.09 fps; Balanced 0.89 fps; High 0.91 fps; Lite 1280×720 1.62 fps (SwiftShader; not RTX data) |
 | Blender final renders | `./scripts/render_environment_set.sh` | 10 stills, Cycles CPU; timings recorded (see `renders/bench/blender_cpu_renders.jsonl`) |
 | Character evidence | `./scripts/render_character_evidence.sh` | 21 cards, staff board, customer board, storyboard (rendered 22:14; Rahman card refreshed after songkok removal) |
 
@@ -51,17 +52,17 @@
 | --- | --- |
 | Interior | 24 × 18 × 3.3 m, 432 m² |
 | Counters | 2 (Queue demo: Daniel officer / Farah clerk; Shift can rotate among 9 officer + 6 clerk relief candidates); 16 pod desks + 1 manager desk |
-| Shift Challenge | 2 min; presets Latihan (8 guests, whole-shift min ≥30%, 3 rotations), Piawai (9, ≥35%, 3), Puncak (10, ≥40%, 2); 3 stars; 9 officer + 6 clerk candidates |
+| Shift Challenge | 2 min; presets Latihan (8 guests, whole-shift min ≥30%, 3 rotations), Piawai (9, ≥35%, 3), Puncak (10, ≥40%, 2); 3 stars; local best record per preset; 9 officer + 6 clerk candidates |
 | Waiting seats / queue places / overflow | 16 / 3 / 4 |
 | Staff prototypes | 17 (9F/8M), avg 22,602 tris, 30.29 MB total |
 | Customer prototypes | 4, avg 21,640 tris, 7.03 MB total |
 | All character GLBs | 37.33 MB, avg 1.78 MB, 470,794 tris total, 6 clips each |
 | Environment GLB | 19.91 MB, 395,872 tris, 18 mesh nodes, 107 materials, 42 images |
 | Busy scenario peak observed in e2e run | 24 active tickets around 170 s; 16 seated + 3 lane + overflow at peak |
-| Software WebGL (Lite, 1440×900) | 1.14 fps, avg 880 ms/frame, 542 draw calls, 942k tris, load 7.3 s |
-| Software WebGL (Balanced, 1440×900) | 0.89 fps, 1055 draw calls (shadow pass), 1.85M tris |
-| Software WebGL (High, 1440×900) | 0.87 fps, 1041 draw calls, 1.80M tris |
-| Software WebGL (Lite, 1280×720) | 1.55 fps, avg 646 ms/frame |
+| Software WebGL (Lite, 1440×900) | 1.09 fps, avg 922 ms/frame, 541 draw calls, 942k tris, load 7.0 s |
+| Software WebGL (Balanced, 1440×900) | 0.89 fps, 1055 draw calls (shadow pass), 1.85M tris, load 9.0 s |
+| Software WebGL (High, 1440×900) | 0.91 fps, 1055 draw calls, 1.85M tris |
+| Software WebGL (Lite, 1280×720) | 1.62 fps, avg 617 ms/frame |
 | GPU (RTX 4080) | **Not measurable inside the sandbox**; host protocol available |
 | Blender final stills | 1600×900, 44–52 samples, Cycles CPU (times vary 25–106 s incl. GLB import) |
 
@@ -106,8 +107,8 @@
 - Only the fixed public-zone nav grid; staff/back-of-house navigation absent; seat approach/slide is scripted.
 
 ### App/UI
-- The Shift mini-game now has objectives/result feedback; still no save/load, free-roam avatar, audio, difficulty selector or settings persistence.
-- Shift weaknesses (after Step 3): the whole-shift minimum energy is now scored, so a late swap can no longer hide an early dip; the game is still deterministic with three preset difficulty settings sharing one scenario; rotation is allowed mid-service; there is no saved best record yet; 3D actors lag at 4× speeds; the Shift tab shares the Queue simulation lane, so switching to a Queue scenario abandons an active shift.
+- The Shift mini-game now has objectives/result feedback, three difficulty presets and local best records per preset; still no full session save/load, record export/clear, free-roam avatar, audio or settings persistence.
+- Shift weaknesses (after Step 4): the whole-shift minimum energy is scored and the three presets now keep local best records; records are stored only in this browser profile with no clear/export or sync UI; the game is still deterministic with one scenario shared by all presets; rotation is allowed mid-service; 3D actors lag at 4× speeds; the Shift tab shares the Queue simulation lane, so switching to a Queue scenario abandons an active shift.
 - Software WebGL is extremely slow (~1–2 fps); loading takes ~7 s from local dev server. GPU host performance is unknown.
 - Extreme viewport sizes not fully audited; right console covers ~28% of a 1440 px screen. Mobile layout is responsive at basic CSS breakpoints but not tested on devices.
 - A11y: keyboard/ARIA basics implemented, reduced-motion CSS, but no formal WCAG/axe audit. Labels have pointer-events disabled; fine.
@@ -132,8 +133,8 @@
 
 ### P1 — Phase 1 playable core
 4. Requirements workshop using `PRD.md` §6 (real categories, procedures, accessibility, legal use of name). Do not implement statutory logic until signed off.
-5. Extend the Shift relief prototype into a fuller rotation/break system (breaks, per-staff preferences/constraints, lowest-energy tracking, Queue demo rotation); preserve the one officer + one clerk invariant and desk ↔ counter transitions.
-6. Extend the Shift game: multiple synthetic scenarios/difficulties, save/load localStorage, scenario editor, deeper briefing/debrief, and playtest with target users for clarity and fairness.
+5. Extend the Shift relief prototype into a fuller rotation/break system (breaks, per-staff preferences/constraints, Queue demo rotation); preserve the one officer + one clerk invariant and desk ↔ counter transitions. Whole-shift minimum-energy tracking now exists.
+6. Extend the Shift game: more scenarios/difficulty variety, record clear/export and full session save/load, scenario editor, deeper briefing/debrief, and playtest with target users for clarity and fairness. Three difficulty presets and local best records now exist.
 7. Upgrade navigation to Recast Navigation JS for staff/back-of-house, dynamic gate/doors, crowd avoidance; keep grid tests until parity proven.
 8. Character/animation upgrades: sit/stand one-shots, facial expressions/blinking/lip-sync, more guest/staff diversity (hijab, glasses, age, body size), cleanup any residual emblem, better walk foot planting.
 9. Performance work after host baseline: merge materials/primitives, LODs, KTX2, texture atlases, instancing, shadow tuning; evaluate WebGPU branch.
@@ -172,4 +173,11 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - **Files:** `app/src/game/ShiftGame.ts` (min-energy tracking, config rename `minEnergyToPass`, `SHIFT_DIFFICULTIES`/`shiftDifficulty`), `app/src/main.ts` (difficulty state/buttons, live minimum tile, result/difficulty labels, `setShiftDifficulty` debug API), `app/index.html`/`app/src/styles.css`, `app/tests/shift.test.ts`, `app/scripts/shift_check.mjs`, `app/scripts/capture_showcase.mjs`, docs and evidence. The old `minEndEnergyToPass` config field and `counterEnergy` result field were replaced (no compatibility shim).
   - **Balance evidence (deterministic):** no rotation fails on all presets (minimum 0%); Piawai at 55 s passes with 2 stars (minimum 44.8%), at 60 s passes with 3 stars (minimum 49%), at 80 s fails (minimum 32%); Latihan at 50 s passes 3 stars (minimum 40.5%); Puncak at 45 s fails (36.3% <40%) but at 60 s passes 3 stars with its 2-swap budget. Full table in `docs/SHIFT_GAME.md` §3.
   - **Verification:** 34 Vitest tests (11 Shift tests), TypeScript and production build pass; `onboarding_check`, `shift_check`, `shift_tabs_check`, `ui_check` and `e2e_check` pass. `shift_check` now also switches Latihan/Piawai/Puncak through real buttons, checks the 8/9/10 targets and 3/3/2 rotation budgets, the live minimum tile and its danger state, and the difficulty label on the result card. Screenshots 13–18 were refreshed.
-  - **Limits:** still no saved records or leaderboard (planned as Step 4); the three presets share one deterministic scenario; no playtesting yet. See `docs/SHIFT_GAME.md` §6.
+  - **Limits:** at Step 3 there were still no saved records or leaderboard (Step 4 adds local best records); the three presets share one deterministic scenario; no playtesting yet. See `docs/SHIFT_GAME.md` §6.
+
+- [x] **Step 4 — Local best records per difficulty (2026-12-20).**
+  - **Persistence:** `app/src/game/shiftRecords.ts` converts passed results to compact records, validates/parses stored JSON defensively, ranks candidates and handles unavailable/throwing storage. `main.ts` loads records from `localStorage` at boot, commits completed runs at both end transitions (live loop and debug step), and saves only passed runs that beat the existing record for that preset. Ranking is stars → whole-shift minimum energy → lower average wait → served. Failed runs and worse scores do not overwrite a record.
+  - **UI:** the Shift briefing and result card show the active preset's local record (`Rekod terbaik …` / `Rekod setempat …`), the help and footnote explain that records stay in this browser, and the footer note is retained. Switching difficulty updates the record line; a new record is shown immediately after a passed run.
+  - **Files:** `app/src/game/shiftRecords.ts`, `app/src/main.ts`, `app/index.html`, `app/src/styles.css`, `app/tests/shiftRecords.test.ts`, `app/scripts/shift_records_check.mjs`, docs/evidence. Storage key: `perkeso-keningau.shift.records.v1`; record timestamps are ISO strings; no personal data.
+  - **Verification:** 38 Vitest tests across 5 files (4 new record-helper tests; 11 Shift tests total), TypeScript, production build, `validate_assets`, e2e, UI, onboarding, Shift, Shift-tab and new `shift_records_check` all pass on the production build. `shift_records_check` produces a winning Latihan run, checks the record text and stored JSON, reloads the page and verifies persistence, verifies Puncak has no record, forces a failed Puncak run and confirms it is not stored, and switches back to Latihan to confirm its record remains. Final web benchmarks were re-measured: Lite 1.09 fps, Balanced 0.89, High 0.91, Lite 1280×720 1.62 fps (SwiftShader; not GPU). Screenshots 13–18 were refreshed; the winning showcase now includes the local-record line.
+  - **Limits:** records are local to the browser profile; no clear/export, cross-device sync, leaderboard or full save/load; only passed runs are stored; clearing site data removes them. See `docs/SHIFT_GAME.md` §6.

@@ -75,7 +75,7 @@ browser app at http://127.0.0.1:4173/
         │
         ├─ unit tests (Vitest)      app/tests/*.test.ts
         ├─ E2E checks               app/scripts/e2e_check.mjs, ui_check.mjs
-        ├─ onboarding/game checks   app/scripts/{onboarding,shift,shift_tabs}_check.mjs
+        ├─ onboarding/game checks   app/scripts/{onboarding,shift,shift_tabs,shift_records}_check.mjs
         ├─ capture                  app/scripts/capture.mjs, capture_showcase.mjs
         ├─ benchmark                app/scripts/benchmark.mjs
         └─ validation               app/scripts/validate_assets.mjs
@@ -100,6 +100,7 @@ node scripts/ui_check.mjs
 node scripts/onboarding_check.mjs
 node scripts/shift_check.mjs
 node scripts/shift_tabs_check.mjs
+node scripts/shift_records_check.mjs
 ```
 
 Quality gates before committing:
@@ -216,6 +217,7 @@ blender -b --python tools/blender/render_animation_storyboard.py -- renders/char
 | Onboarding & help | `node app/scripts/onboarding_check.mjs` | console; QA images under ignored `renders/qa/` |
 | Shift gameplay | `node app/scripts/shift_check.mjs` | console; QA images under ignored `renders/qa/` |
 | Shift/Queue/Cast interplay | `node app/scripts/shift_tabs_check.mjs` | console |
+| Shift best records | `node app/scripts/shift_records_check.mjs` | console |
 | Web benchmark | `cd app && node scripts/benchmark.mjs ../renders/bench/<name>.json '<query>' <seconds>` | JSON with fps, frame ms, draw calls, triangle counts, quality, renderer, load time |
 | Environment renders | `./scripts/render_environment_set.sh` | `renders/environment/*.png`, `renders/bench/blender_cpu_renders.jsonl` |
 | Character cards | `render_character_cards.py` + `scripts/compose_cast_boards.py` | `renders/characters/*.png` |
@@ -277,6 +279,6 @@ blender -b --python tools/blender/render_animation_storyboard.py -- renders/char
 - Environment: 10 final renders in `renders/environment/` at 1600×900, 44–52 samples, plus render timings in `renders/bench/blender_cpu_renders.jsonl` (Cycles CPU).
 - Characters: 21 studio cards, staff and customer boards, animation storyboard; all regenerated after the hair-atlas, customer-outfit and songkok fixes.
 - Web: 19 curated images in `renders/web/` — 01–12 cover Explore/Queue/Cast and the raw scene, 13–18 cover onboarding/help and the Shift briefing, in-progress, rotated and passed states. The earlier set was regenerated against the current four-tab UI. Benchmark JSONs are in `renders/bench/`; validation output is `renders/bench/gltf_validation.json`.
-- App checks: TypeScript, 34 Vitest tests, production build, e2e/UI/onboarding/Shift checks against the production build (Shift check also covers difficulty presets). Logs/results are summarised in `docs/EVIDENCE.md` and `PROGRESS.md`. QA-only screenshots go to `renders/qa/` (git-ignored).
+- App checks: TypeScript, 38 Vitest tests, production build, e2e/UI/onboarding/Shift/records checks against the production build (Shift check also covers difficulty presets; records check covers localStorage persistence). Logs/results are summarised in `docs/EVIDENCE.md` and `PROGRESS.md`. QA-only screenshots go to `renders/qa/` (git-ignored).
 
 See `docs/EVIDENCE.md` for the full index and exact interpretations.

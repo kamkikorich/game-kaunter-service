@@ -1,27 +1,26 @@
-PERKESO Keningau 3D Office Simulator — verification summary (Step 3: fair energy rule + difficulty presets)
+PERKESO Keningau 3D Office Simulator — final verification summary (Step 4: local Shift records)
 Date: 2026-12-20 (Asia/Kuching)
 Environment: Linux CachyOS; AMD Ryzen 7 7800X3D (16 threads); 30 GiB RAM; RTX 4080 present on PCI but no /dev/nvidia* or /dev/dri inside sandbox.
 Browser: headless Chromium 159 (Playwright chromium-1259) with SwiftShader software WebGL.
 Blender: 5.3.1, Cycles CPU.
 
-Commands run (Step 3 production build):
+Commands run (final Step 4 production build):
   cd app && npx tsc --noEmit                          -> EXIT=0
-  cd app && npm test                                  -> 4 files, 34 tests passed, EXIT=0 (11 Shift tests)
-  cd app && npm run build                             -> pass (JS 998.45 kB / gzip 297.11 kB; CSS 38.90 kB / gzip 11.49 kB)
+  cd app && npm test                                  -> 5 files, 38 tests passed, EXIT=0
+  cd app && npm run build                             -> pass (JS 1,000.78 kB / gzip 297.92 kB; CSS 39.42 kB / gzip 11.55 kB)
   cd app && node scripts/validate_assets.mjs          -> 22 GLBs, 0 errors, 164 warnings (NODE_SKINNED_MESH_NON_ROOT)
   node app/scripts/e2e_check.mjs                      -> PASS (busy scenario, 180 s simulated, 10 completed, 22 guest actors)
   node app/scripts/ui_check.mjs                       -> pass (0 errors)
   node app/scripts/onboarding_check.mjs               -> PASS (welcome, focus trap, help, keyboard)
-  node app/scripts/shift_check.mjs                    -> PASS (start/pause/UI rotation/finish/replay/live-loop finish/difficulty presets/min tile)
+  node app/scripts/shift_check.mjs                    -> PASS (game flow, rotation, finish, replay, live-loop end, difficulty presets, min tile)
   node app/scripts/shift_tabs_check.mjs               -> PASS (Shift/Queue/Cast interplay, ?tab=shift&difficulty=peak)
-  node app/scripts/capture_showcase.mjs               -> PASS (screenshots 13–18 refreshed; showcase won with 3 stars, min energy 45.6%)
-  Shift evidence: whole-shift minimum energy rule; presets Latihan 8/≥30%/3 swaps, Piawai 9/≥35%/3, Puncak 10/≥40%/2;
-    deterministic no-rotation runs fail on every preset; Piawai at 60 s passes 3 stars, at 80 s fails (min 32%).
-  environment renders: 10 images, 1600x900, Cycles CPU, 44-52 samples (unchanged by this step)
-  character evidence: 21 cards, staff/customer boards, animation storyboard (unchanged by this step)
-
-Web benchmarks were last measured on the Step 2 build (Lite 1.14 fps, Balanced 0.89, High 0.87; SwiftShader,
-1440x900); Step 3 is a UI/min-energy/difficulty change and will be re-measured in the final Step 4 QA pass.
+  node app/scripts/shift_records_check.mjs            -> PASS (pass record saved/reloaded/per-difficulty; failed run not stored)
+  node app/scripts/capture_showcase.mjs               -> PASS (screenshots 13–18 refreshed; winning Piawai run: 3 stars, min 45.6%)
+  benchmarks (preview build, SwiftShader): Lite 1440x900 1.09 fps; Balanced 0.89 fps; High 0.91 fps; Lite 1280x720 1.62 fps
+  Shift records: key perkeso-keningau.shift.records.v1; ranking stars → min energy → lower avg wait → served;
+    only passed runs stored; unit tests cover defensive parsing/storage failures; browser check covers reload persistence.
+  environment renders: 10 images, 1600x900, Cycles CPU, 44-52 samples (unchanged)
+  character evidence: 21 cards, staff/customer boards, animation storyboard (unchanged)
 
 Detailed logs/artifacts:
   renders/bench/tsc_check.txt
@@ -31,7 +30,8 @@ Detailed logs/artifacts:
   renders/bench/onboarding_check.txt
   renders/bench/shift_check.txt
   renders/bench/shift_tabs_check.txt
-  renders/bench/capture_showcase_step3.txt
+  renders/bench/shift_records_check.txt
+  renders/bench/capture_showcase_step4.txt
   renders/bench/gltf_validation.json
   renders/bench/web_swiftshader_*.json
   renders/bench/verification_summary.txt

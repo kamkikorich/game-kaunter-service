@@ -36,13 +36,13 @@ The app loads its GLB assets from `../assets/gltf` (configured as Vite's `public
 1. Buka `http://127.0.0.1:4173/` — kad alu-aluan akan muncul. Tekan **Main Shift Challenge**.
 2. Pilih tahap **Latihan / Piawai / Puncak**, kemudian tekan **Mula Syif**. Sasaran berbeza ikut tahap: **8/9/10 pelanggan**, dan tenaga terendah **mana-mana staf kaunter sepanjang syif** mesti kekal pada **≥30/35/40%** dalam **2 minit**.
 3. Tenaga turun semasa di kaunter dan pulih di meja. Bila tenaga menghampiri 45%, pilih pengganti pada kad kaunter dan tekan **Ganti** (had pertukaran: 3/3/2 ikut tahap). Tukar staf sebelum tenaga terendah jatuh — pertukaran lewat tidak dapat memadamkan kejatuhan awal.
-4. Guna **Jeda/Sambung** untuk merancang dan **1×/2×/4×** untuk laju. Keputusan (termasuk tahap dan tenaga terendah syif) dan bintang dipaparkan pada akhir syif; tekan **Cuba Lagi** untuk mengulang. Untuk bertukar tahap, tekan butang tahap lain pada skrin keputusan dan syif baharu bermula pada tahap itu.
+4. Guna **Jeda/Sambung** untuk merancang dan **1×/2×/4×** untuk laju. Keputusan (termasuk tahap dan tenaga terendah syif) dan bintang dipaparkan pada akhir syif; syif yang lulus akan mengemas kini **rekod terbaik setempat** bagi tahap itu. Tekan **Cuba Lagi** untuk mengulang. Untuk bertukar tahap, tekan butang tahap lain pada skrin keputusan dan syif baharu bermula pada tahap itu.
 5. Tab lain: **Explore** (lawatan 3D), **Queue demo** (simulasi giliran) dan **Cast** (17 kakitangan rekaan). Butang **?** membuka panduan pada bila-bila masa.
 
 ### Controls
 
 - **Drag** to orbit, **scroll** to zoom, **right-drag** to pan.
-- **Shift** tab: a two-minute synthetic game with three difficulty presets (Latihan/Piawai/Puncak). Start/pause, 1×/2×/4×, live energy and whole-shift minimum for the two counter staff, preset-limited relief swaps, pass/fail result (guest target + whole-shift minimum energy), difficulty label and stars. See [docs/SHIFT_GAME.md](docs/SHIFT_GAME.md).
+- **Shift** tab: a two-minute synthetic game with three difficulty presets (Latihan/Piawai/Puncak). Start/pause, 1×/2×/4×, live energy and whole-shift minimum for the two counter staff, preset-limited relief swaps, pass/fail result (guest target + whole-shift minimum energy), difficulty label, stars and a **local best record** per preset (stored only in this browser). See [docs/SHIFT_GAME.md](docs/SHIFT_GAME.md).
 - **Explore** tab: ten camera viewpoints, cutaway ceiling, scene labels, quality selector and a brief-requirements checklist.
 - **Queue demo** tab: four synthetic scenarios, Play/Pause, +5 s, Reset, 1×/2×/4× speed, two counter cards, live tickets and event stream.
 - **Cast** tab: the 17-person fictional roster and where each person is working.
@@ -66,7 +66,7 @@ The app loads its GLB assets from `../assets/gltf` (configured as Vite's `public
 | Animation | Idle, Walk, SitIdle, SitType, Talk, Serve; procedural FK clips baked in Blender | `tools/blender/char_animations.py` · `renders/characters/animation_storyboard.png` |
 | Navigation | Deterministic 2D grid, A* with corner-cut prevention and line-of-sight smoothing; public-zone nav plan | `app/src/scene/navGrid.ts`, `app/src/scene/publicNav.ts` · `app/tests/nav.test.ts` |
 | Queue prototype | Isolated deterministic domain model with synthetic scenarios, staff-role invariant, queue/seats/overflow and a 3D actor layer | `app/src/sim/queue/` · `app/src/scene/CustomerSystem.ts` · `app/tests/queue.test.ts` |
-| Shift Challenge game | Two-minute playable mini-game with three difficulty presets: guest target (8/9/10), whole-shift minimum energy (≥30/35/40%), fatigue, relief swaps (3/3/2), 3D counter handover, one-officer + one-clerk invariant, pass/fail result and stars | `app/src/game/ShiftGame.ts` · `docs/SHIFT_GAME.md` · `renders/web/15`–`18` |
+| Shift Challenge game | Two-minute playable mini-game with three difficulty presets: guest target (8/9/10), whole-shift minimum energy (≥30/35/40%), fatigue, relief swaps (3/3/2), 3D counter handover, one-officer + one-clerk invariant, pass/fail result, stars and local best records | `app/src/game/ShiftGame.ts`, `app/src/game/shiftRecords.ts` · `docs/SHIFT_GAME.md` · `renders/web/15`–`18` |
 | Web foundation | Three.js + Vite + TypeScript app with camera director, character library, quality levels, labels, accessibility and debug API | `app/` · `renders/web/` |
 | Research & evaluation | Stack, rendering, character, navigation and performance evaluations with sources | `TECH_STACK.md`, `docs/RESEARCH.md` |
 | Performance | Reproducible benchmarks and honest limitations of the sandbox | `docs/PERFORMANCE.md`, `renders/bench/` |
@@ -113,14 +113,15 @@ Deep-dive notes: [SHIFT_GAME.md](docs/SHIFT_GAME.md), [RESEARCH.md](docs/RESEARC
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `cd app && npx tsc --noEmit` | pass |
-| Unit tests | `cd app && npm test` | 34 tests / 4 files pass |
+| Unit tests | `cd app && npm test` | 38 tests / 5 files pass |
 | Production build | `cd app && npm run build` | pass |
 | glTF validation | `cd app && node scripts/validate_assets.mjs` | 22 GLBs, 0 errors, 164 warnings (all `NODE_SKINNED_MESH_NON_ROOT` from Blender's skinned hierarchy) |
 | End-to-end workflow | `node app/scripts/e2e_check.mjs` | pass — 17 staff actors, guest actors matched all seat/lane/counter expectations over a 180 s simulated run |
 | Console controls | `node app/scripts/ui_check.mjs` | pass — tabs, scenario, pause, speed, step, reset, views, labels, cutaway, quality, cast and Esc |
 | Onboarding & help | `node app/scripts/onboarding_check.mjs` | pass — welcome card, focus trap, Escape handling, help button and `?` shortcut |
 | Shift gameplay | `node app/scripts/shift_check.mjs` | pass — start, pause, real UI rotation, finish, replay, main-loop 120 s end, difficulty presets, live minimum-energy display |
-| Shift/Queue/Cast interplay | `node app/scripts/shift_tabs_check.mjs` | pass — live counter relief, roster updates, scenario switching, direct `?tab=shift` |
+| Shift/Queue/Cast interplay | `node app/scripts/shift_tabs_check.mjs` | pass — live counter relief, roster updates, scenario switching, direct `?tab=shift&difficulty=peak` |
+| Shift best records | `node app/scripts/shift_records_check.mjs` | pass — pass run saved, survives reload, per-difficulty isolation, failed run not stored |
 | Web benchmark | `node app/scripts/benchmark.mjs` | recorded; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
 
 ### Known Phase 0 limitations (summary)
@@ -129,7 +130,7 @@ Deep-dive notes: [SHIFT_GAME.md](docs/SHIFT_GAME.md), [RESEARCH.md](docs/RESEARC
 - Characters are semi-realistic MPFB prototypes with shared body topology; they are not final AAA humans. See [CHARACTERS.md](CHARACTERS.md).
 - Queue policies, service times, layout dimensions and signage are fictional placeholders.
 - The Queue demo keeps the original counter pair (Daniel = officer, Farah = clerk). Relief rotation exists only inside the Shift game (3 swaps, 9 officer / 6 clerk candidates) and is a synthetic gameplay rule, not verified HR policy.
-- Shift Challenge is a small game layer, not the full Phase 1 game: three difficulty presets over one deterministic two-minute scenario, no saved best records/save-load yet, audio, dialogue or free-roam player; see [docs/SHIFT_GAME.md](docs/SHIFT_GAME.md) for rules and limits.
+- Shift Challenge is a small game layer, not the full Phase 1 game: three difficulty presets over one deterministic two-minute scenario, local best records only (no full session save/load, export/clear, accounts or leaderboard), no audio, dialogue or free-roam player; see [docs/SHIFT_GAME.md](docs/SHIFT_GAME.md) for rules and limits.
 - Navigation covers the public customer zone; staff/back-of-house paths, dynamic obstacle avoidance and Recast navmesh integration are Phase 1 work.
 
 ### Licences and credits

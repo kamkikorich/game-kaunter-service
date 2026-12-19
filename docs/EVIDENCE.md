@@ -1,7 +1,7 @@
 # Evidence Index — Phase 0 + follow-up
 
 - **Compiled:** 2026-12-19 (Asia/Kuching), refreshed after the onboarding + Shift game follow-up.
-- **Status:** Final Phase 0 evidence set plus the follow-up preview (onboarding, help, Shift Challenge with difficulty presets and the whole-shift minimum-energy rule); web captures regenerated against the current production build. QA-only screenshots from check scripts live in git-ignored `renders/qa/`.
+- **Status:** Final Phase 0 evidence set plus the follow-up preview (onboarding, help, Shift Challenge with difficulty presets, whole-shift minimum energy and locally saved best records); web captures regenerated against the current production build. QA-only screenshots from check scripts live in git-ignored `renders/qa/`.
 - **Raw files:** `renders/` and `renders/bench/`.
 - **Software-only caveat:** all browser evidence uses **headless Chromium with SwiftShader software WebGL**; all Blender evidence uses **Cycles CPU**. The RTX 4080 was not accessible in the sandbox. See `docs/PERFORMANCE.md`.
 
@@ -72,13 +72,13 @@ All UI screenshots were captured from `npm run build` output served by `vite pre
 | 12 | [renders/web/12_explore_consult.png](../renders/web/12_explore_consult.png) | Consultation tables view. |
 | 13 | [renders/web/13_onboarding_welcome.png](../renders/web/13_onboarding_welcome.png) | Bare-URL welcome card in Malay: primary **Main Shift Challenge** CTA (2 minutes, 3 difficulty levels), Queue demo and Explore choices, synthetic/fictional notice. The scene is blurred behind the focus-trapped overlay. |
 | 14 | [renders/web/14_help_guide.png](../renders/web/14_help_guide.png) | In-app help guide (`?` button/key): Shift rules including the whole-shift minimum and difficulty presets, Explore, Queue demo, Cast, prototype limits and buttons to open Queue/Shift. |
-| 15 | [renders/web/15_shift_briefing.png](../renders/web/15_shift_briefing.png) | Shift tab at 02:00 briefing with Latihan / Piawai / Puncak difficulty buttons (Piawai active): objective for Piawai (9 guests, whole-shift minimum ≥35%), whole-shift minimum wording, energy and rotation rules, a star-criteria row, Mula Syif, five metric tiles (including Tenaga min), both counter cards and relief dropdowns. |
+| 15 | [renders/web/15_shift_briefing.png](../renders/web/15_shift_briefing.png) | Shift tab at 02:00 briefing with Latihan / Piawai / Puncak difficulty buttons (Piawai active): objective for Piawai (9 guests, whole-shift minimum ≥35%), whole-shift minimum wording, energy and rotation rules, a star-criteria row, Mula Syif, five metric tiles (including Tenaga min), the local-record line, both counter cards and relief dropdowns. |
 | 16 | [renders/web/16_shift_in_progress.png](../renders/web/16_shift_in_progress.png) | Mid-shift, paused for a staged capture: 01:21 left, 2/9 served, both counters at 67% energy (Cergas), live whole-shift minimum 67%, Piawai difficulty locked, three rotations left. |
 | 17 | [renders/web/17_shift_rotated.png](../renders/web/17_shift_rotated.png) | Mid-shift after two timely relief swaps (at 64 s): Puan Melissa R. (officer) and Encik Azlan H. (clerk) at the counters, fresh energy bars, 4/9 served, whole-shift minimum 46%, 1 rotation left, 00:56 on the clock (paused). |
-| 18 | [renders/web/18_shift_passed.png](../renders/web/18_shift_passed.png) | Winning result on Piawai: **Syif lulus**, 3 stars, 10/9 served, avg wait 41 s, whole-shift minimum energy 45.6% (required ≥35%), 2/3 rotations used; 3D scene shows the relieved pair at 52% current energy. |
+| 18 | [renders/web/18_shift_passed.png](../renders/web/18_shift_passed.png) | Winning result on Piawai: **Syif lulus**, 3 stars, 10/9 served, avg wait 41 s, whole-shift minimum energy 45.6% (required ≥35%), 2/3 rotations used; the result card and briefing show the updated local best record (★★★ · min 45.6% · avg 41 s). 3D scene shows the relieved pair at 52% current energy. |
 | 19 | [renders/web/raw_web_scene_entrance.png](../renders/web/raw_web_scene_entrance.png) | Console hidden: raw runtime scene at entrance view. |
 
-Earlier exploratory/probe screenshots were removed so the evidence folder contains only curated images (18 numbered screenshots plus the raw scene). UI panels restate "Fictional prototype", "Synthetic data only" and the not-official-plan note; the renderer/fps footer honestly reports SwiftShader software rendering. Screenshots 16–18 were staged with debug time-stepping and debug `rotateShift` calls (paused state visible in 16/17) to obtain deterministic evidence; `shift_check.mjs` separately exercises real UI clicks and a live main-loop finish, and switches the three difficulty presets through their real buttons.
+Earlier exploratory/probe screenshots were removed so the evidence folder contains only curated images (18 numbered screenshots plus the raw scene). UI panels restate "Fictional prototype", "Synthetic data only" and the not-official-plan note; the renderer/fps footer honestly reports SwiftShader software rendering. Screenshots 16–18 were staged with debug time-stepping and debug `rotateShift` calls (paused state visible in 16/17) to obtain deterministic evidence; `shift_check.mjs` separately exercises real UI clicks and a live main-loop finish, and switches the three difficulty presets through their real buttons. `shift_records_check.mjs` verifies local record persistence and failed-run rejection (no screenshots).
 
 **Runtime state note:** in the queue screenshot the simulation is paused at 60 s (Play button visible) after the capture script advanced the scenario in 10 s chunks and settled the visual actors. At 4× playback, actor animation time does not match simulation speed (documented limitation).
 
@@ -88,20 +88,22 @@ Earlier exploratory/probe screenshots were removed so the evidence folder contai
 
 | Artifact | Content |
 | --- | --- |
-| `renders/bench/web_swiftshader_lite_1440x900.json` | 1.14 fps avg, 880.27 ms avg frame, p95 900.0 ms, 542 draw calls, 941,806 tris, load-to-ready 7.35 s. |
-| `renders/bench/web_swiftshader_balanced_1440x900.json` | 0.89 fps, 1123.76 ms avg frame, 1055 draw calls (shadows), 1,848,234 tris, load 7.57 s. |
-| `renders/bench/web_swiftshader_high_1440x900.json` | 0.87 fps, 1155.52 ms avg frame, 1041 draw calls, 1,801,922 tris, load 7.49 s. |
-| `renders/bench/web_swiftshader_lite_1280x720.json` | 1.55 fps, 645.8 ms avg frame, 547 draw calls, 943,488 tris, load 6.79 s. |
+| `renders/bench/web_swiftshader_lite_1440x900.json` | 1.09 fps avg, 921.63 ms avg frame, p95 999.9 ms, 541 draw calls, 941,804 tris, load-to-ready 7.05 s. |
+| `renders/bench/web_swiftshader_balanced_1440x900.json` | 0.89 fps, 1128.51 ms avg frame, 1383.2 ms p95, 1055 draw calls (shadows), 1,848,234 tris, load 8.96 s. |
+| `renders/bench/web_swiftshader_high_1440x900.json` | 0.91 fps, 1097.57 ms avg frame, 1055 draw calls, 1,848,234 tris, load 7.38 s. |
+| `renders/bench/web_swiftshader_lite_1280x720.json` | 1.62 fps, 616.64 ms avg frame, 547 draw calls, 943,488 tris, load 6.70 s. |
 | `renders/bench/gltf_validation.json` | Khronos glTF Validator report for 22 GLBs: 0 errors, 164 warnings (all `NODE_SKINNED_MESH_NON_ROOT`), plus info fields. |
 | `renders/bench/hardware_probe.txt` | GPU/device/CPU/kernel/tool version evidence showing the RTX 4080 at PCI `01:00.0` but no `/dev/nvidia*` or `/dev/dri`, and Cycles listing CPU only. |
 | `renders/bench/blender_cpu_renders.jsonl` | Final 10-render timing table. |
 | `renders/bench/tsc_check.txt` | `npx tsc --noEmit` → EXIT=0. |
-| `renders/bench/vitest_run.txt` | 4 test files, 34 tests passed, EXIT=0. |
+| `renders/bench/vitest_run.txt` | 5 test files, 38 tests passed, EXIT=0. |
 | `renders/bench/e2e_check.txt` | Full E2E log; ends `E2E_RESULT PASS`. 17 staff actors, busy scenario over 180 s: 10 completed, 22 guest actors, no misplaced actors, no errors. |
 | `renders/bench/ui_check.txt` | Full UI control log; ends with `errors []` (tabs, scenario, play/pause, +5 s, speed, reset, views, labels/cutaway, quality, top view, cast, Esc collapse). |
 | `renders/bench/onboarding_check.txt` | Bare-URL welcome, focus trap, help button/Escape and `?` shortcut; ends `ONBOARDING_RESULT PASS`. |
 | `renders/bench/shift_check.txt` | Shift start, pause, real UI relief rotation, debug-stepped finish, replay, live main-loop 120 s finish at 4×, and Latihan/Piawai/Puncak selection through real buttons (targets 8/9/10, rotation budgets 3/3/2, live minimum tile); ends `SHIFT_UI_RESULT PASS`. |
 | `renders/bench/shift_tabs_check.txt` | Shift/Queue/Cast interplay, live relief names, roster location labels, scenario switch and direct `?tab=shift&difficulty=peak` (target 10); ends `SHIFT_TABS_RESULT PASS`. |
+| `renders/bench/shift_records_check.txt` | Passed Latihan run creates and displays a local record, survives reload, Puncak has no record and a failed Puncak run does not create one; ends `SHIFT_RECORDS_RESULT PASS`. |
+| `renders/bench/capture_showcase_step4.txt` | Final production capture run log; winning Piawai showcase with 3 stars, minimum 45.6% and local-record line. |
 
 The web numbers are **SwiftShader software** measurements and do not validate the RTX performance target. The host RTX 4080 protocol is in `docs/PERFORMANCE.md` §5.
 
@@ -121,9 +123,9 @@ The web numbers are **SwiftShader software** measurements and do not validate th
 | 9F/8M staff roster with roles | `CHARACTERS.md`, staff board, Cast UI screenshot 06 |
 | Reusable staff/customer characters | 21 GLBs + 21 cards + boards; `CHARACTERS.md` |
 | Animations/navigation foundations | Storyboard, `app/tests/nav.test.ts`, E2E actor checks |
-| Isolated queue prototype | `sim/queue`, 34 tests total, screenshot 05, E2E log |
+| Isolated queue prototype | `sim/queue`, 38 tests total, screenshot 05, E2E log |
 | Onboarding/help | Screenshots 13–14, `onboarding_check.txt`, `app/index.html`/`main.ts` |
-| Playable Shift preview + difficulties + whole-shift minimum | Screenshots 15–18, `docs/SHIFT_GAME.md`, `tests/shift.test.ts` (11 tests), `shift_check.txt`, `shift_tabs_check.txt` |
+| Playable Shift preview + difficulties + whole-shift minimum + local records | Screenshots 15–18, `docs/SHIFT_GAME.md`, `tests/shift.test.ts` (11 tests), `tests/shiftRecords.test.ts` (4 tests), `shift_check.txt`, `shift_tabs_check.txt`, `shift_records_check.txt` |
 | Counter relief hook (synthetic) | `QueueSimulation.setCounterStaff`, Shift `rotate()` tests, screenshots 17–18 |
 | Visual evidence | 10 environment renders, 3 boards/sheet, 18 numbered web screenshots + raw scene (19 files) |
 | Performance evaluation | `docs/PERFORMANCE.md` (CPU/software complete; host GPU open) |
@@ -139,4 +141,5 @@ The web numbers are **SwiftShader software** measurements and do not validate th
 - No automated screenshot-diff regression suite; images were inspected manually.
 - No audio, voice, dialogue or narrative content.
 - No usability testing with real users; no approval of the fictional PERKESO framing. The Shift balance was tuned on deterministic runs, not playtests; the winning screenshots were staged with debug time-steps and debug rotation calls rather than manual play.
+- Local records were verified only in Chromium with a normal localStorage profile; storage-blocked/private-mode behaviour is unit-tested at the helper level, and no cross-browser or cross-device persistence is evidenced.
 - No RTX 4080 performance, no production integration, no real-data correctness validation.

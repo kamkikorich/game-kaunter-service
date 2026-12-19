@@ -1,0 +1,100 @@
+{
+ "before": {
+  "phase": "briefing",
+  "difficulty": "practice",
+  "recordText": "Rekod terbaik Latihan: belum ada",
+  "recordEmpty": true,
+  "storage": null,
+  "result": null
+ },
+ "win": {
+  "phase": "ended",
+  "result": {
+   "served": 10,
+   "targetServed": 8,
+   "passed": true,
+   "stars": 3,
+   "rotationsUsed": 2,
+   "avgWaitSeconds": 41,
+   "maxWaitSeconds": 72.6,
+   "minCounterEnergy": 49,
+   "energyRequired": 30,
+   "elapsedSeconds": 120,
+   "activeRemaining": 10
+  },
+  "rotated1": {
+   "ok": true,
+   "message": "Puan Melissa R. mengambil alih Kaunter 1."
+  },
+  "rotated2": {
+   "ok": true,
+   "message": "Encik Azlan H. mengambil alih Kaunter 2."
+  },
+  "recordText": "Rekod terbaik Latihan: ★★★ · tenaga min 49% · purata 41 s",
+  "storage": "{\"practice\":{\"difficulty\":\"practice\",\"stars\":3,\"served\":10,\"targetServed\":8,\"minCounterEnergy\":49,\"avgWaitSeconds\":41,\"rotationsUsed\":2,\"passed\":true,\"achievedAt\":\"2026-12-19T16:53:21.782Z\"}}"
+ },
+ "afterReload": {
+  "phase": "briefing",
+  "difficulty": "practice",
+  "recordText": "Rekod terbaik Latihan: ★★★ · tenaga min 49% · purata 41 s",
+  "recordEmpty": false,
+  "storage": "{\"practice\":{\"difficulty\":\"practice\",\"stars\":3,\"served\":10,\"targetServed\":8,\"minCounterEnergy\":49,\"avgWaitSeconds\":41,\"rotationsUsed\":2,\"passed\":true,\"achievedAt\":\"2026-12-19T16:53:21.782Z\"}}",
+  "result": null
+ },
+ "peakBefore": {
+  "phase": "briefing",
+  "difficulty": "peak",
+  "recordText": "Rekod terbaik Puncak: belum ada",
+  "recordEmpty": true,
+  "storage": "{\"practice\":{\"difficulty\":\"practice\",\"stars\":3,\"served\":10,\"targetServed\":8,\"minCounterEnergy\":49,\"avgWaitSeconds\":41,\"rotationsUsed\":2,\"passed\":true,\"achievedAt\":\"2026-12-19T16:53:21.782Z\"}}",
+  "result": null
+ },
+ "failed": {
+  "phase": "ended",
+  "result": {
+   "served": 10,
+   "targetServed": 10,
+   "passed": false,
+   "stars": 0,
+   "rotationsUsed": 0,
+   "avgWaitSeconds": 41,
+   "maxWaitSeconds": 72.6,
+   "minCounterEnergy": 0,
+   "energyRequired": 40,
+   "elapsedSeconds": 120,
+   "activeRemaining": 10
+  },
+  "recordText": "Rekod terbaik Puncak: belum ada",
+  "storage": "{\"practice\":{\"difficulty\":\"practice\",\"stars\":3,\"served\":10,\"targetServed\":8,\"minCounterEnergy\":49,\"avgWaitSeconds\":41,\"rotationsUsed\":2,\"passed\":true,\"achievedAt\":\"2026-12-19T16:53:21.782Z\"}}"
+ },
+ "peakAfterFail": {
+  "phase": "ended",
+  "difficulty": "peak",
+  "recordText": "Rekod terbaik Puncak: belum ada",
+  "recordEmpty": true,
+  "storage": "{\"practice\":{\"difficulty\":\"practice\",\"stars\":3,\"served\":10,\"targetServed\":8,\"minCounterEnergy\":49,\"avgWaitSeconds\":41,\"rotationsUsed\":2,\"passed\":true,\"achievedAt\":\"2026-12-19T16:53:21.782Z\"}}",
+  "result": {
+   "served": 10,
+   "targetServed": 10,
+   "passed": false,
+   "stars": 0,
+   "rotationsUsed": 0,
+   "avgWaitSeconds": 41,
+   "maxWaitSeconds": 72.6,
+   "minCounterEnergy": 0,
+   "energyRequired": 40,
+   "elapsedSeconds": 120,
+   "activeRemaining": 10
+  }
+ },
+ "practiceAgain": {
+  "phase": "briefing",
+  "difficulty": "practice",
+  "recordText": "Rekod terbaik Latihan: ★★★ · tenaga min 49% · purata 41 s",
+  "recordEmpty": false,
+  "storage": "{\"practice\":{\"difficulty\":\"practice\",\"stars\":3,\"served\":10,\"targetServed\":8,\"minCounterEnergy\":49,\"avgWaitSeconds\":41,\"rotationsUsed\":2,\"passed\":true,\"achievedAt\":\"2026-12-19T16:53:21.782Z\"}}",
+  "result": null
+ },
+ "errors": []
+}
+SHIFT_RECORDS_RESULT PASS

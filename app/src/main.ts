@@ -25,6 +25,14 @@ import {
   type ShiftState,
 } from './game/ShiftGame';
 import {
+  isBetterShiftRecord,
+  readShiftRecords,
+  saveShiftRecords,
+  shiftRecordFromResult,
+  type ShiftRecord,
+  type ShiftRecordTable,
+} from './game/shiftRecords';
+import {
   COUNTER_ROLE_LABEL,
   COUNTER_STAFF_CONFIG,
   DEFAULT_OVERFLOW_CAPACITY,
@@ -103,6 +111,7 @@ let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
 let snapshot: QueueSnapshot | null = null;
 let shiftGame: ShiftGame | null = null;
+let shiftRecords: ShiftRecordTable = {};
 let shiftRotating = false;
 let shiftMessageText = '';
 let queueDirty = true;
@@ -448,6 +457,38 @@ function currentShiftDifficulty(): ShiftDifficultyDefinition {
   return shiftDifficulty(activeShiftDifficultyId);
 }
 
+function shiftStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function loadShiftRecords(): void {
+  shiftRecords = readShiftRecords(shiftStorage());
+}
+
+function formatShiftRecord(record: ShiftRecord | undefined): string {
+  if (!record) return 'belum ada';
+  const stars = '★'.repeat(record.stars) + '☆'.repeat(Math.max(0, 3 - record.stars));
+  const avg = record.avgWaitSeconds === null ? '–' : `${Math.round(record.avgWaitSeconds)} s`;
+  return `${stars} · tenaga min ${record.minCounterEnergy}% · purata ${avg}`;
+}
+
+/** Persist a new local best after a passed shift. Failed runs and worse scores do not overwrite records. */
+function recordShiftCompletion(): void {
+  if (!shiftGame) return;
+  const result = shiftGame.getState().result;
+  if (!result || !result.passed) return;
+  const def = currentShiftDifficulty();
+  const record = shiftRecordFromResult(def.id, result);
+  if (!record) return;
+  if (!isBetterShiftRecord(record, shiftRecords[def.id])) return;
+  shiftRecords = { ...shiftRecords, [def.id]: record };
+  saveShiftRecords(shiftRecords, shiftStorage());
+}
+
 function buildShiftDifficultyButtons(): void {
   const host = $('shift-difficulty');
   host.innerHTML = SHIFT_DIFFICULTIES.map((def) => {
@@ -479,7 +520,7 @@ function applyShiftConfigTexts(def: ShiftDifficultyDefinition): void {
   syncShiftDifficultyButtons(def);
   const helpCopy = document.getElementById('help-shift-copy');
   if (helpCopy) {
-    helpCopy.innerHTML = `Tab Shift (tahap <b>${esc(def.label)}</b>): tekan <b>Mula Syif</b>. Anda ada ${minutes} minit untuk menyelesaikan <b>${cfg.targetServed} pelanggan</b> dan memastikan tenaga terendah mana-mana staf kaunter sepanjang syif <b>≥${cfg.minEnergyToPass}%</b>. Tenaga turun semasa di kaunter dan pulih di meja; di bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Anda ada <b>${cfg.maxRotations} pertukaran</b> — pilih pengganti dan tekan <b>Ganti</b>. Kaunter sentiasa 1 pegawai + 1 kerani. Bintang: 1 untuk lulus, +1 jika purata menunggu ≤${cfg.calmWaitTarget} s, +1 jika tenaga terendah sepanjang syif ≥${cfg.calmEnergyTarget}%. Pilih tahap Latihan, Piawai atau Puncak sebelum syif bermula.`;
+    helpCopy.innerHTML = `Tab Shift (tahap <b>${esc(def.label)}</b>): tekan <b>Mula Syif</b>. Anda ada ${minutes} minit untuk menyelesaikan <b>${cfg.targetServed} pelanggan</b> dan memastikan tenaga terendah mana-mana staf kaunter sepanjang syif <b>≥${cfg.minEnergyToPass}%</b>. Tenaga turun semasa di kaunter dan pulih di meja; di bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Anda ada <b>${cfg.maxRotations} pertukaran</b> — pilih pengganti dan tekan <b>Ganti</b>. Kaunter sentiasa 1 pegawai + 1 kerani. Bintang: 1 untuk lulus, +1 jika purata menunggu ≤${cfg.calmWaitTarget} s, +1 jika tenaga terendah sepanjang syif ≥${cfg.calmEnergyTarget}%. Pilih tahap Latihan, Piawai atau Puncak sebelum syif bermula. Rekod terbaik setiap tahap disimpan secara setempat dalam pelayar ini sahaja.`;
   }
 }
 
@@ -707,7 +748,7 @@ function updateShiftCounters(state: ShiftState): void {
   }
 }
 
-function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficultyLabel: string): void {
+function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficultyLabel: string, record: ShiftRecord | undefined): void {
   const el = $('shift-result');
   el.hidden = false;
   el.classList.toggle('is-fail', !result.passed);
@@ -733,7 +774,8 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficulty
       <div><span>Purata menunggu</span><strong>${avg}</strong></div>
       <div><span>Tenaga terendah syif</span><strong>${result.minCounterEnergy}% · perlu ≥${result.energyRequired}%</strong></div>
       <div><span>Pertukaran digunakan</span><strong>${result.rotationsUsed} / ${cfg.maxRotations}</strong></div>
-    </div>`;
+    </div>
+    <div class="shift-record-line${record ? '' : ' is-empty'}"><span>Rekod setempat ${esc(difficultyLabel)}</span><strong>${esc(formatShiftRecord(record))}</strong></div>`;
 }
 
 function renderShiftUI(): void {
@@ -789,7 +831,11 @@ function renderShiftUI(): void {
     start.disabled = shiftRotating;
   }
 
-  if (state.phase === 'ended' && result) renderShiftResult(result, cfg, difficulty.label);
+  const record = shiftRecords[difficulty.id];
+  const recordLine = $('shift-record');
+  recordLine.textContent = `Rekod terbaik ${difficulty.label}: ${formatShiftRecord(record)}`;
+  recordLine.classList.toggle('is-empty', !record);
+  if (state.phase === 'ended' && result) renderShiftResult(result, cfg, difficulty.label, record);
   else {
     $('shift-result').hidden = true;
     $('shift-result').innerHTML = '';
@@ -876,6 +922,7 @@ function stepSimulation(seconds: number): void {
     scene?.syncCustomers(snapshot);
     if ((shiftGame.phase as string) === 'ended') {
       shiftMessageText = '';
+      recordShiftCompletion();
       if (!paused) {
         paused = true;
         updatePlayUi();
@@ -1111,6 +1158,7 @@ async function boot(): Promise<void> {
   bindShiftControls();
   bindExploreControls();
   setSpeed(initialSpeed);
+  loadShiftRecords();
   applyShiftConfigTexts(currentShiftDifficulty());
 
   sim = new QueueSimulation(scenarioById(scenarioId), simConfig);
@@ -1194,6 +1242,7 @@ async function boot(): Promise<void> {
       if (shiftFinished) {
         paused = true;
         shiftMessageText = '';
+        recordShiftCompletion();
         updatePlayUi();
         queueDirty = true;
       }
