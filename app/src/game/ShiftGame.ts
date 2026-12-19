@@ -28,8 +28,8 @@ export interface ShiftGameConfig {
   /** Below this stamina, service pace softens further. */
   fatigueHardAt: number;
   fatigueHardPace: number;
-  /** Pass requires the lowest energy of the two final counter staff to be at least this value. */
-  minEndEnergyToPass: number;
+  /** Pass requires the lowest energy recorded by any counter staff member during the shift to be at least this value. */
+  minEnergyToPass: number;
   /** "Calm" star thresholds shown on the result screen. */
   calmWaitTarget: number;
   calmEnergyTarget: number;
@@ -47,10 +47,59 @@ export const SHIFT_GAME_CONFIG: ShiftGameConfig = {
   fatigueSoftPace: 1.12,
   fatigueHardAt: 20,
   fatigueHardPace: 1.28,
-  minEndEnergyToPass: 35,
+  minEnergyToPass: 35,
   calmWaitTarget: 45,
-  calmEnergyTarget: 60,
+  calmEnergyTarget: 45,
 };
+
+export type ShiftDifficultyId = 'practice' | 'standard' | 'peak';
+
+export interface ShiftDifficultyDefinition {
+  id: ShiftDifficultyId;
+  label: string;
+  /** One-line summary derived from the config values at display time. */
+  config: ShiftGameConfig;
+}
+
+/**
+ * Three synthetic difficulty presets. They share the same shift scenario, drain/recovery and
+ * fatigue rules; they differ in guest target, minimum-energy requirements and rotation budget.
+ * They are gameplay tuning, not HR policy.
+ */
+export const SHIFT_DIFFICULTIES: readonly ShiftDifficultyDefinition[] = [
+  {
+    id: 'practice',
+    label: 'Latihan',
+    config: {
+      ...SHIFT_GAME_CONFIG,
+      targetServed: 8,
+      minEnergyToPass: 30,
+      calmWaitTarget: 50,
+      calmEnergyTarget: 40,
+    },
+  },
+  {
+    id: 'standard',
+    label: 'Piawai',
+    config: { ...SHIFT_GAME_CONFIG },
+  },
+  {
+    id: 'peak',
+    label: 'Puncak',
+    config: {
+      ...SHIFT_GAME_CONFIG,
+      targetServed: 10,
+      minEnergyToPass: 40,
+      maxRotations: 2,
+      calmWaitTarget: 45,
+      calmEnergyTarget: 45,
+    },
+  },
+];
+
+export function shiftDifficulty(id: string): ShiftDifficultyDefinition {
+  return SHIFT_DIFFICULTIES.find((d) => d.id === id) ?? SHIFT_DIFFICULTIES.find((d) => d.id === 'standard')!;
+}
 
 export type ShiftPhase = 'briefing' | 'running' | 'ended';
 export type ShiftFatigue = 'fresh' | 'tired' | 'exhausted';
@@ -86,8 +135,8 @@ export interface ShiftResult {
   rotationsUsed: number;
   avgWaitSeconds: number | null;
   maxWaitSeconds: number | null;
-  /** Lowest stamina among the two current counter staff at the final moment. */
-  counterEnergy: number;
+  /** Lowest stamina recorded by any counter staff member while the shift was running. */
+  minCounterEnergy: number;
   energyRequired: number;
   elapsedSeconds: number;
   activeRemaining: number;
@@ -104,6 +153,8 @@ export interface ShiftState {
   served: number;
   waiting: number;
   avgWaitSeconds: number | null;
+  /** Lowest stamina recorded by any counter staff member so far in this shift. */
+  minCounterEnergy: number;
   counters: ShiftCounterView[];
   staff: ShiftStaffStatus[];
   result: ShiftResult | null;
@@ -131,6 +182,7 @@ export class ShiftGame {
   private phaseValue: ShiftPhase = 'briefing';
   private elapsed = 0;
   private rotationsUsed = 0;
+  private minCounterEnergy = 0;
   private resultValue: ShiftResult | null = null;
 
   constructor(sim: QueueSimulation, eligible: EligibilityMap, config: ShiftGameConfig = SHIFT_GAME_CONFIG) {
@@ -140,6 +192,7 @@ export class ShiftGame {
       clerk: eligible.clerk.map((s) => ({ ...s })),
     };
     this.config = { ...config };
+    this.minCounterEnergy = this.config.staminaMax;
     if (this.eligible.officer.length === 0 || this.eligible.clerk.length === 0) {
       throw new Error('Shift game needs at least one eligible officer and one eligible clerk');
     }
@@ -196,6 +249,14 @@ export class ShiftGame {
     return this.stamina.get(id) ?? this.config.staminaMax;
   }
 
+  /** Track the lowest energy any counter staff member has reached while on a counter. */
+  private observeCounterEnergy(snap: QueueSnapshot): void {
+    for (const c of snap.counters) {
+      const value = this.currentStamina(c.staffId);
+      if (value < this.minCounterEnergy) this.minCounterEnergy = value;
+    }
+  }
+
   private applyPaces(): void {
     const snap = this.sim.getSnapshot();
     for (const c of snap.counters) {
@@ -209,6 +270,7 @@ export class ShiftGame {
     for (const s of this.allEligible()) this.stamina.set(s.id, this.config.staminaMax);
     this.elapsed = 0;
     this.rotationsUsed = 0;
+    this.minCounterEnergy = this.config.staminaMax;
     this.resultValue = null;
     this.phaseValue = 'running';
     this.applyPaces();
@@ -234,6 +296,7 @@ export class ShiftGame {
       const rate = onCounter ? -this.config.counterDrainPerSecond : this.config.offCounterRecoveryPerSecond;
       this.stamina.set(s.id, clamp(this.currentStamina(s.id) + rate * used, 0, this.config.staminaMax));
     }
+    this.observeCounterEnergy(snap);
     this.applyPaces();
     const everyoneGone = snap.stats.arrivalsComplete && snap.stats.active === 0;
     if (this.elapsed >= this.config.durationSeconds - 1e-6 || everyoneGone) this.finish(snap);
@@ -241,10 +304,11 @@ export class ShiftGame {
 
   private finish(snap: QueueSnapshot): void {
     this.phaseValue = 'ended';
-    const counterEnergy = Math.min(...snap.counters.map((c) => this.currentStamina(c.staffId)));
+    this.observeCounterEnergy(snap);
+    const counterEnergy = this.minCounterEnergy;
     const avgWait = snap.stats.avgWaitSeconds;
     const servedEnough = snap.stats.completed >= this.config.targetServed;
-    const energyEnough = counterEnergy >= this.config.minEndEnergyToPass;
+    const energyEnough = counterEnergy >= this.config.minEnergyToPass;
     const passed = servedEnough && energyEnough;
     let stars = 0;
     if (passed) {
@@ -260,8 +324,8 @@ export class ShiftGame {
       rotationsUsed: this.rotationsUsed,
       avgWaitSeconds: avgWait,
       maxWaitSeconds: snap.stats.maxWaitSeconds,
-      counterEnergy: Math.round(counterEnergy * 10) / 10,
-      energyRequired: this.config.minEndEnergyToPass,
+      minCounterEnergy: Math.round(counterEnergy * 10) / 10,
+      energyRequired: this.config.minEnergyToPass,
       elapsedSeconds: Math.round(this.elapsed * 10) / 10,
       activeRemaining: snap.stats.active,
     };
@@ -327,6 +391,7 @@ export class ShiftGame {
       served: snap.stats.completed,
       waiting: snap.stats.waiting,
       avgWaitSeconds: snap.stats.avgWaitSeconds,
+      minCounterEnergy: Math.round(this.minCounterEnergy * 10) / 10,
       counters,
       staff: this.allEligible().map((s) => ({
         id: s.id,

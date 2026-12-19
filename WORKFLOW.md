@@ -277,6 +277,6 @@ blender -b --python tools/blender/render_animation_storyboard.py -- renders/char
 - Environment: 10 final renders in `renders/environment/` at 1600×900, 44–52 samples, plus render timings in `renders/bench/blender_cpu_renders.jsonl` (Cycles CPU).
 - Characters: 21 studio cards, staff and customer boards, animation storyboard; all regenerated after the hair-atlas, customer-outfit and songkok fixes.
 - Web: 19 curated images in `renders/web/` — 01–12 cover Explore/Queue/Cast and the raw scene, 13–18 cover onboarding/help and the Shift briefing, in-progress, rotated and passed states. The earlier set was regenerated against the current four-tab UI. Benchmark JSONs are in `renders/bench/`; validation output is `renders/bench/gltf_validation.json`.
-- App checks: TypeScript, 30 Vitest tests, production build, e2e/UI/onboarding/Shift checks against the production build. Logs/results are summarised in `docs/EVIDENCE.md` and `PROGRESS.md`. QA-only screenshots go to `renders/qa/` (git-ignored).
+- App checks: TypeScript, 34 Vitest tests, production build, e2e/UI/onboarding/Shift checks against the production build (Shift check also covers difficulty presets). Logs/results are summarised in `docs/EVIDENCE.md` and `PROGRESS.md`. QA-only screenshots go to `renders/qa/` (git-ignored).
 
 See `docs/EVIDENCE.md` for the full index and exact interpretations.

@@ -2,7 +2,7 @@ queue_tab {"active":"Queue demo","paneVisible":true,"timer":"00:00"}
 scenario {"id":"surge","paused":false}
 paused {"paused":true,"label":"Play"}
 speed 4
-step {"t0":1.7,"t1":6.7}
+step {"t0":1.9,"t1":6.9}
 reset {"time":0,"state":["approach","approach"],"label":"Play"}
 view {"view":"counters","title":"Service counters","activeBtn":"counters"}
 labels {"labels":true,"layerOff":true}

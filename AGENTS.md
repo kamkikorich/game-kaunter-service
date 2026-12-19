@@ -12,7 +12,7 @@ You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional tra
 6. **Visual quality is mandatory.** After any visual change, render or screenshot, inspect the actual image, list defects and iterate. Do not use primitive humanoids as final-quality characters.
 7. **Update docs with the work.** Every meaningful change updates `PROGRESS.md`; architectural decisions go in `TECH_STACK.md` or `HANDOVER.md`; new open questions go in `PRD.md`.
 8. **Keep the invariant.** Exactly two counters are staffed at all times: **one officer + one clerk**, two distinct staff. See `app/src/sim/queue/QueueSimulation.ts` (`validateCounterStaffing`). Never silently relax it — including during Shift-game relief swaps.
-9. **The Shift game is synthetic too.** Energy rates, fatigue thresholds, targets, relief eligibility (officer = `Pegawai`; clerk = `Kerani`/general assistant; manager and unit head excluded), stars and rotation budget are invented game rules, not HR or operating policy.
+9. **The Shift game is synthetic too.** Energy rates, fatigue thresholds, difficulty presets (Latihan/Piawai/Puncak), whole-shift minimum-energy rule, relief eligibility (officer = `Pegawai`; clerk = `Kerani`/general assistant; manager and unit head excluded), stars and rotation budget are invented game rules, not HR or operating policy. A late swap must not be able to erase an early energy dip: pass/stars use the minimum energy reached while serving, not final energy.
 
 ## Environment facts (discovered 2026-12-19)
 
@@ -66,7 +66,7 @@ export npm_config_cache=/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/.tools/cach
 npm install                 # already installed
 npm run dev                 # http://127.0.0.1:4173/ (must be run as a managed background job if used by scripts)
 npm run build               # tsc --noEmit + vite build → app/dist (copies GLBs into dist)
-npm test                    # Vitest: queue, nav, roster, shift (30 tests)
+npm test                    # Vitest: queue, nav, roster, shift (34 tests)
 node scripts/e2e_check.mjs  # requires dev/preview server at 127.0.0.1:4173
 node scripts/ui_check.mjs
 node scripts/onboarding_check.mjs   # bare URL + help overlay
@@ -128,7 +128,7 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/src/sim/queue/*` — isolated domain (never import Three.js here). Includes game-only `shift` scenario and live counter staffing/pace hooks.
 - `app/src/game/ShiftGame.ts` — Shift Challenge rules, energy/rotation/result state machine; pure logic over `QueueSimulation` (no DOM/Three.js imports). While a shift is running, `ShiftGame.tick` owns advancing its attached simulation; do not also `sim.tick` in the same frame.
 - `app/src/data/roster.ts`, `layout.ts`, `office_layout.json` — roster, invariants, typed layout.
-- `app/tests/*.test.ts` — queue/nav/roster invariants plus 7 Shift-game tests.
+- `app/tests/*.test.ts` — queue/nav/roster invariants plus 11 Shift-game tests.
 - `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate.
 - `tools/blender/office_lib.py` — primitives, materials, plant/leaf/_frond helpers, `LB` local-space builder.
 - `tools/blender/office_architecture.py`, `office_public.py`, `office_staff.py`, `office_rear.py`, `office_furniture.py`, `office_spec.py`, `office_export.py`.
@@ -149,9 +149,9 @@ python3 scripts/compose_cast_boards.py                                         #
 - **Hair atlases**: each hair style (short01–04, long01, ponytail01, bob02) needs its own recoloured atlas. Sharing one texture across styles produced bald/transparent patches; the mapping lives at the end of `char_specs.py` and in the `make_character_textures.py` hair loop. Customer outfits are office-casual blazer/shirt sets; unused casual T-shirt textures contain a stock graphic and are not used. `songkok=False` for Rahman after fit issues.
 - **Evidence scripts**: `scripts/render_environment_set.sh`, `scripts/render_character_evidence.sh`, `scripts/compose_cast_boards.py`, `scripts/compose_animation_storyboard.py`, `app/scripts/capture.mjs`, `benchmark.mjs`, `e2e_check.mjs`, `ui_check.mjs`, `validate_assets.mjs` are the canonical evidence pipeline. Background render jobs in this sandbox once stalled without an active Blender process; run long render sets in the foreground or be ready to resume with `SKIP_EXISTING=1`.
 - **No homepage/API endpoints**: all functionality is client-side; there is no server or database. Don't add one without a PRD update.
-- **Shift timing**: the render loop uses a 0.1 s visual animation dt but a separate simulation dt (capped 1 s) so the 120 s shift clock stays near wall time under software WebGL. With a Shift running, the queue advances only through `shiftGame.tick(...)`; `scene.staffSystem.applyCounters(snapshot.counters)` keeps the 3D actors, counter cards and Cast labels aligned after a relief swap.
-- **Shift scenario visibility**: `shift` has `gameOnly: true`; the Queue dropdown is built from `SCENARIOS.filter(s => !s.gameOnly)` plus a disabled entry. If you add a new scenario, decide whether it belongs in the Queue demo or only the game.
-- **Follow-up checks**: `onboarding_check.mjs`, `shift_check.mjs`, and `shift_tabs_check.mjs` are required after touching overlays, Shift UI, roster labels, scenario selection or the game loop. QA screenshots are intentionally written to ignored `renders/qa/`; curated evidence is `renders/web/13`–`18` from `capture_showcase.mjs`.
+- **Shift timing**: the render loop uses a 0.1 s visual animation dt but a separate simulation dt (capped 1 s) so the 120 s shift clock stays near wall time under software WebGL. With a Shift running, the queue advances only through `shiftGame.tick(...)`; `scene.staffSystem.applyCounters(snapshot.counters)` keeps the 3D actors, counter cards and Cast labels aligned after a relief swap. Pass and star logic use `minCounterEnergy` (lowest energy while serving during the whole shift), not final energy.
+- **Shift scenario visibility**: `shift` has `gameOnly: true`; the Queue dropdown is built from `SCENARIOS.filter(s => !s.gameOnly)` plus a disabled entry. If you add a new scenario, decide whether it belongs in the Queue demo or only the game. Difficulty is a game-layer config (`SHIFT_DIFFICULTIES`, `shiftDifficulty(id).config`), selected in the Shift tab or via `?difficulty=`; the selected preset is locked while running and buttons reset to a briefing when changed between shifts.
+- **Follow-up checks**: `onboarding_check.mjs`, `shift_check.mjs`, and `shift_tabs_check.mjs` are required after touching overlays, Shift UI, roster labels, scenario selection, difficulty presets, the minimum-energy rule or the game loop. QA screenshots are intentionally written to ignored `renders/qa/`; curated evidence is `renders/web/13`–`18` from `capture_showcase.mjs`.
 
 ## Current state and next steps
 

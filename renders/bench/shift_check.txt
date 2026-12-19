@@ -23,6 +23,8 @@
    "Queue demo",
    "Cast 17"
   ],
+  "difficultyDisabled": true,
+  "minMetric": "100%",
   "counters": [
    {
     "id": "counter_1",
@@ -80,16 +82,20 @@
    "rotationsUsed": 1,
    "avgWaitSeconds": 41,
    "maxWaitSeconds": 72.6,
-   "counterEnergy": 0,
+   "minCounterEnergy": 0,
    "energyRequired": 35,
    "elapsedSeconds": 120,
    "activeRemaining": 10
   },
   "resultVisible": true,
-  "resultText": "KEPUTUSAN SYIF Belum lulus Tenaga kaunter terendah ialah 0%; perlu sekurang-kurangnya 35%. ★★★ SELESAI 10 / 9 pelanggan PURATA MENUNGGU 41 s TENAGA KAUNTER TERENDAH 0% · perlu ≥35% PERTUKARAN DIGUNAKAN 1 / 3",
+  "resultText": "KEPUTUSAN SYIF · PIAWAI Belum lulus Tenaga terendah sepanjang syif ialah 0%; perlu sekurang-kurangnya 35%. ★★★ SELESAI 10 / 9 pelanggan PURATA MENUNGGU 41 s TENAGA TERENDAH SYIF 0% · perlu ≥35% PERTUKARAN DIGUNAKAN 1 / 3",
   "startLabel": "Cuba Lagi",
   "startHidden": false,
-  "clock": "00:00"
+  "clock": "00:00",
+  "kicker": "Keputusan syif · Piawai",
+  "minMetric": "0%",
+  "minMetricDanger": true,
+  "minLive": 0
  },
  "replay": {
   "phase": "running",
@@ -101,7 +107,8 @@
  "help": {
   "visible": true,
   "hasShiftCopy": true,
-  "hasShiftButton": true
+  "hasShiftButton": true,
+  "mentionsDifficulty": true
  },
  "loopEnded": {
   "phase": "ended",
@@ -114,13 +121,93 @@
    "passed": false,
    "stars": 0,
    "rotationsUsed": 0,
-   "avgWaitSeconds": 41.8,
-   "maxWaitSeconds": 75.1,
-   "counterEnergy": 0,
+   "avgWaitSeconds": 41.9,
+   "maxWaitSeconds": 76.1,
+   "minCounterEnergy": 0,
    "energyRequired": 35,
    "elapsedSeconds": 120,
    "activeRemaining": 10
   }
+ },
+ "diffInitial": {
+  "active": "standard",
+  "activeLabel": "Piawai",
+  "targetText": "9",
+  "note": "Piawai: sasaran 9 pelanggan · tenaga min ≥35% · 3 pertukaran · 2 minit",
+  "phase": "briefing",
+  "targetServed": 9,
+  "rotationsLeft": 3,
+  "startLabel": "Mula Syif",
+  "disabled": [
+   false,
+   false,
+   false
+  ],
+  "buttons": [
+   "Latihan",
+   "Piawai",
+   "Puncak"
+  ]
+ },
+ "diffPeak": {
+  "active": "peak",
+  "activeLabel": "Puncak",
+  "targetText": "10",
+  "note": "Puncak: sasaran 10 pelanggan · tenaga min ≥40% · 2 pertukaran · 2 minit",
+  "phase": "briefing",
+  "targetServed": 10,
+  "rotationsLeft": 2,
+  "startLabel": "Mula Syif",
+  "disabled": [
+   false,
+   false,
+   false
+  ],
+  "buttons": [
+   "Latihan",
+   "Piawai",
+   "Puncak"
+  ]
+ },
+ "diffPractice": {
+  "active": "practice",
+  "activeLabel": "Latihan",
+  "targetText": "8",
+  "note": "Latihan: sasaran 8 pelanggan · tenaga min ≥30% · 3 pertukaran · 2 minit",
+  "phase": "briefing",
+  "targetServed": 8,
+  "rotationsLeft": 3,
+  "startLabel": "Mula Syif",
+  "disabled": [
+   false,
+   false,
+   false
+  ],
+  "buttons": [
+   "Latihan",
+   "Piawai",
+   "Puncak"
+  ]
+ },
+ "diffStarted": {
+  "active": "practice",
+  "activeLabel": "Latihan",
+  "targetText": "8",
+  "note": "Latihan: sasaran 8 pelanggan · tenaga min ≥30% · 3 pertukaran · 2 minit",
+  "phase": "running",
+  "targetServed": 8,
+  "rotationsLeft": 3,
+  "startLabel": "Mula Syif",
+  "disabled": [
+   true,
+   true,
+   true
+  ],
+  "buttons": [
+   "Latihan",
+   "Piawai",
+   "Puncak"
+  ]
  },
  "errors": []
 }

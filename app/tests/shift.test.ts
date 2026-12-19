@@ -13,7 +13,7 @@ import {
   SHIFT_ELIGIBLE_OFFICERS,
   STAFF_BY_ID,
 } from '../src/data/roster';
-import { SHIFT_GAME_CONFIG, ShiftGame } from '../src/game/ShiftGame';
+import { SHIFT_DIFFICULTIES, SHIFT_GAME_CONFIG, ShiftGame, shiftDifficulty } from '../src/game/ShiftGame';
 
 function makeShiftSim(): QueueSimulation {
   return new QueueSimulation(scenarioById('shift'), {
@@ -135,27 +135,111 @@ describe('shift challenge game', () => {
     const state = game.getState();
     const result = state.result!;
     expect(result.served).toBeGreaterThanOrEqual(result.targetServed);
-    expect(result.counterEnergy).toBeLessThan(result.energyRequired);
+    expect(result.minCounterEnergy).toBeLessThan(result.energyRequired);
     expect(result.passed).toBe(false);
     expect(result.stars).toBe(0);
     expect(result.rotationsUsed).toBe(0);
     expect(state.phase).toBe('ended');
   });
 
-  it('passes when both tired counters are relieved in good time', () => {
+  it('passes with three stars when both counters are relieved at the right time', () => {
     const sim = makeShiftSim();
     const game = new ShiftGame(sim, eligibility);
     game.start();
-    advanceTo(game, 80);
+    advanceTo(game, 60);
     expect(game.rotate('counter_1', 'staff_melissa').ok).toBe(true);
     expect(game.rotate('counter_2', 'staff_azlan').ok).toBe(true);
     finish(game);
     const result = game.getState().result!;
     expect(result.passed).toBe(true);
     expect(result.served).toBeGreaterThanOrEqual(result.targetServed);
-    expect(result.counterEnergy).toBeGreaterThanOrEqual(result.energyRequired);
+    expect(result.minCounterEnergy).toBeGreaterThanOrEqual(result.energyRequired);
     expect(result.rotationsUsed).toBe(2);
-    expect(result.stars).toBeGreaterThanOrEqual(2);
+    expect(result.stars).toBe(3);
+    expect(result.minCounterEnergy).toBeCloseTo(49, 0);
+  });
+
+  it('keeps the lowest energy for the whole shift, so a late relief cannot hide an energy dip', () => {
+    const sim = makeShiftSim();
+    const game = new ShiftGame(sim, eligibility);
+    game.start();
+    advanceTo(game, 80);
+    // Live minimum after 80 s with the original pair: 100 - 0.85 * 80 = 32%.
+    expect(game.getState().minCounterEnergy).toBeCloseTo(32, 0);
+    expect(game.rotate('counter_1', 'staff_melissa').ok).toBe(true);
+    expect(game.rotate('counter_2', 'staff_azlan').ok).toBe(true);
+    finish(game);
+    const result = game.getState().result!;
+    expect(result.served).toBeGreaterThanOrEqual(result.targetServed);
+    expect(result.minCounterEnergy).toBeCloseTo(32, 0);
+    expect(result.passed).toBe(false);
+    expect(result.stars).toBe(0);
+  });
+
+  it('defines three difficulty presets with distinct targets, energy requirements and rotation budgets', () => {
+    expect(SHIFT_DIFFICULTIES.map((d) => d.id)).toEqual(['practice', 'standard', 'peak']);
+    const practice = shiftDifficulty('practice');
+    const standard = shiftDifficulty('standard');
+    const peak = shiftDifficulty('peak');
+    expect(standard.config).toEqual(SHIFT_GAME_CONFIG);
+    expect(shiftDifficulty('unknown').id).toBe('standard');
+    expect(practice.label).toBe('Latihan');
+    expect(peak.label).toBe('Puncak');
+    expect(practice.config.targetServed).toBeLessThan(standard.config.targetServed);
+    expect(peak.config.targetServed).toBeGreaterThan(standard.config.targetServed);
+    expect(practice.config.minEnergyToPass).toBeLessThan(standard.config.minEnergyToPass);
+    expect(peak.config.minEnergyToPass).toBeGreaterThan(standard.config.minEnergyToPass);
+    expect(peak.config.maxRotations).toBeLessThan(standard.config.maxRotations);
+    for (const def of SHIFT_DIFFICULTIES) {
+      expect(def.config.minEnergyToPass).toBeLessThanOrEqual(def.config.calmEnergyTarget);
+      expect(def.config.targetServed).toBeGreaterThan(0);
+    }
+  });
+
+  it('makes each difficulty playable and makes a no-rotation shift fail on every difficulty', () => {
+    for (const def of SHIFT_DIFFICULTIES) {
+      const sim = makeShiftSim();
+      const game = new ShiftGame(sim, eligibility, def.config);
+      game.start();
+      advanceTo(game, 60);
+      expect(game.rotate('counter_1', 'staff_melissa').ok).toBe(true);
+      expect(game.rotate('counter_2', 'staff_azlan').ok).toBe(true);
+      finish(game);
+      const result = game.getState().result!;
+      expect(result.passed).toBe(true);
+      expect(result.served).toBeGreaterThanOrEqual(def.config.targetServed);
+      expect(result.minCounterEnergy).toBeGreaterThanOrEqual(def.config.minEnergyToPass);
+      expect(result.stars).toBe(3);
+    }
+    for (const def of SHIFT_DIFFICULTIES) {
+      const sim = makeShiftSim();
+      const game = new ShiftGame(sim, eligibility, def.config);
+      game.start();
+      finish(game);
+      const result = game.getState().result!;
+      expect(result.passed).toBe(false);
+      expect(result.minCounterEnergy).toBeLessThan(def.config.minEnergyToPass);
+    }
+  });
+
+  it('makes the peak preset stricter than the standard preset', () => {
+    const standard = makeShiftSim();
+    const standardGame = new ShiftGame(standard, eligibility, shiftDifficulty('standard').config);
+    standardGame.start();
+    advanceTo(standardGame, 45);
+    expect(standardGame.rotate('counter_1', 'staff_melissa').ok).toBe(true);
+    expect(standardGame.rotate('counter_2', 'staff_azlan').ok).toBe(true);
+    finish(standardGame);
+    expect(standardGame.getState().result?.passed).toBe(true);
+
+    const peak = makeShiftSim();
+    const peakGame = new ShiftGame(peak, eligibility, shiftDifficulty('peak').config);
+    peakGame.start();
+    advanceTo(peakGame, 45);
+    expect(peakGame.rotate('counter_1', 'staff_melissa').ok).toBe(true);
+    expect(peakGame.rotate('counter_2', 'staff_azlan').ok).toBe(true);
+    finish(peakGame);
+    expect(peakGame.getState().result?.passed).toBe(false);
   });
 
   it('clamps the shift at its duration and stops accepting rotations afterwards', () => {

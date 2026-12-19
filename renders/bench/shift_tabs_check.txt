@@ -57,7 +57,9 @@
   "phase": "briefing",
   "paused": true,
   "introHidden": true,
-  "startVisible": true
+  "startVisible": true,
+  "targetServed": 10,
+  "activeDifficulty": "peak"
  },
  "errors": []
 }

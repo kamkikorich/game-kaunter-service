@@ -27,7 +27,7 @@ await introPage.click('#btn-help');
 await shot(introPage, '14_help_guide.png');
 await introPage.close();
 
-// 2. Shift briefing, a mid-shift running state, a rotation and a winning result.
+// 2. Shift briefing, a mid-shift running state, a timely rotation and a winning result.
 const page = await open(base + '?tab=shift&view=entrance&autoplay=0&labels=0&quality=high');
 await shot(page, '15_shift_briefing.png');
 const runState = await page.evaluate(() => {
@@ -46,12 +46,12 @@ await shot(page, '16_shift_in_progress.png');
 const rotatedState = await page.evaluate(() => {
   const a = window.__OFFICE__;
   let guard = 0;
-  while (a.getShiftState().phase === 'running' && a.getShiftState().elapsedSeconds < 80 && guard++ < 60) a.step(5);
+  while (a.getShiftState().phase === 'running' && a.getShiftState().elapsedSeconds < 60 && guard++ < 60) a.step(5);
   const before = a.getShiftState().counters.map((c) => c.staffName);
   const r1 = a.rotateShift('counter_1', 'staff_melissa');
   const r2 = a.rotateShift('counter_2', 'staff_azlan');
   a.settle(7);
-  return { elapsed: a.getShiftState().elapsedSeconds, before, results: [r1, r2], after: a.getShiftState().counters.map((c) => c.staffName), energy: a.getShiftState().counters.map((c) => c.stamina) };
+  return { elapsed: a.getShiftState().elapsedSeconds, before, results: [r1, r2], after: a.getShiftState().counters.map((c) => c.staffName), energy: a.getShiftState().counters.map((c) => c.stamina), minEnergy: a.getShiftState().minCounterEnergy };
 });
 await frames(page, 3);
 await shot(page, '17_shift_rotated.png');

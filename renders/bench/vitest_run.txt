@@ -5,8 +5,8 @@ npm notice run 'vitest' run
 
 
  Test Files  4 passed (4)
-      Tests  30 passed (30)
-   Start at  23:47:34
-   Duration  1.31s (tests 57%, transform 29%, import 9%, worker 5%)
+      Tests  34 passed (34)
+   Start at  00:35:12
+   Duration  824ms (tests 71%, transform 23%, import 4%, worker 1%)
 
 EXIT=0

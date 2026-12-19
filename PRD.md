@@ -54,11 +54,11 @@ Out of scope for Phase 0: real customers, real staff, statutory decisions, case 
 | 10 | Detailed technical handover | **Done** | `HANDOVER.md`, `WORKFLOW.md`, `PROGRESS.md` |
 | 11 | Post-handover onboarding/help and playable Shift mini-game | **Done** (follow-up, 2026-12-19) | `docs/SHIFT_GAME.md`, `app/src/game/ShiftGame.ts`, screenshots 13–18, tests + browser checks |
 
-Acceptance checks actually run: `npx tsc --noEmit` pass; 30 Vitest tests pass (4 files); production Vite build pass; 22 GLBs validated with 0 errors (164 structural warnings); headless workflow, console, onboarding, Shift and Shift-tab checks pass; benchmark JSON and render timings recorded.
+Acceptance checks actually run: `npx tsc --noEmit` pass; 34 Vitest tests pass (4 files); production Vite build pass; 22 GLBs validated with 0 errors (164 structural warnings); headless workflow, console, onboarding, Shift and Shift-tab checks pass; benchmark JSON and render timings recorded.
 
 ### 3.1 Post-handover follow-up (2026-12-19)
 
-After the Phase 0 handover the owner reported that the prototype did not feel like a working game. Two sequential follow-up steps were delivered: (1) Malay-first first-run onboarding, persistent in-app help and focus-trapped overlays; (2) a playable two-minute **Shift Challenge** in a new Shift tab. The Shift game is a synthetic preview, not full Phase 1: 9-guest target plus final counter energy ≥35%, 3 relief swaps, star ratings, 3D counter handover, pause/speed and pass/fail results. Rules, evidence, tuning and limits are in `docs/SHIFT_GAME.md`; implementation status is in `PROGRESS.md` §8. Nothing in the follow-up adds production data, statutory logic or verified HR policy.
+After the Phase 0 handover the owner reported that the prototype did not feel like a working game. Two sequential follow-up steps were delivered: (1) Malay-first first-run onboarding, persistent in-app help and focus-trapped overlays; (2) a playable two-minute **Shift Challenge** in a new Shift tab. The Shift game is a synthetic preview, not full Phase 1: three difficulty presets (Latihan/Piawai/Puncak; targets 8/9/10 guests, whole-shift minimum counter energy ≥30/35/40%, rotation budgets 3/3/2), star ratings, 3D counter handover, pause/speed and pass/fail results. Step 3 added the whole-shift minimum-energy rule and presets; saved best records are planned next. Rules, evidence, tuning and limits are in `docs/SHIFT_GAME.md`; implementation status is in `PROGRESS.md` §8. Nothing in the follow-up adds production data, statutory logic or verified HR policy.
 
 ---
 
@@ -97,7 +97,7 @@ After the Phase 0 handover the owner reported that the prototype did not feel li
 - **FR-SIM-02 (P0, done):** Staffing invariant enforced by constructor/validator and tests.
 - **FR-SIM-03 (P0, done):** 3D customer actors sync to simulation snapshots: enter, stand at kiosks, wait in the lane or sit in seats, walk to assigned counters, talk while served, leave; queue positions compact when guests are called.
 - **FR-SIM-04 (P0, done; extended by follow-up):** Browser console exposes Shift, Explore, Queue demo and Cast tabs; pause/play/step/reset/speed/scenario controls; live counters, stats, ticket list and event stream; onboarding/help overlays.
-- **FR-SIM-05 (P1, minimal preview delivered in Shift Challenge):** Shift briefing, objectives (guest target + energy requirement), 120 s progression, up to 3 relief rotations, pausable/speed-adjustable sessions, star/pass/fail feedback and a result card. Richer scenario/difficulty variation, save/load, assessment modes and deeper player interactions remain Phase 1.
+- **FR-SIM-05 (P1, minimal preview delivered in Shift Challenge):** Shift briefing, three difficulty presets, objectives (guest target + whole-shift minimum counter-energy requirement), 120 s progression, relief rotations (3/3/2 per preset), pausable/speed-adjustable sessions, star/pass/fail feedback and a result card. Richer scenario variation, saved best records/save/load, assessment modes and deeper player interactions remain Phase 1.
 - **FR-SIM-06 (P1):** Persistent save/load of synthetic scenarios and staff assignments; scenario editor/JSON import.
 - **FR-SIM-07 (P1):** Accessible/assisted service representation beyond the synthetic timing multiplier.
 
@@ -142,7 +142,7 @@ These are intentionally **not** guessed in code:
 10. **Legal/licence sign-off** for using the fictionalised PERKESO Keningau name and any real-world symbols.
 11. **Audio, voice and language requirements** (Bahasa Melayu/English), and localization scope.
 12. **Data schema requirements** for saving sessions and reporting synthetic analytics.
-13. **Shift Challenge tuning inputs:** realistic energy/rotation/break assumptions, guest targets, wait/energy thresholds and star criteria if the game is ever intended to reflect or train real practice. Current values are synthetic (see `docs/SHIFT_GAME.md`).
+13. **Shift Challenge tuning inputs:** realistic energy/rotation/break assumptions, guest targets, whole-shift minimum-energy thresholds, wait/star criteria and any difficulty ladder if the game is ever intended to reflect or train real practice. Current Latihan/Piawai/Puncak values are synthetic (see `docs/SHIFT_GAME.md`).
 
 Until these are answered, all invented details must remain clearly marked synthetic and should be trivial to replace (scenario config, layout JSON, roster data).
 

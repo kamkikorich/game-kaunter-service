@@ -15,8 +15,11 @@ import {
 } from './data/roster';
 import { OFFICE_LAYOUT, ORDERED_SEAT_IDS } from './data/layout';
 import {
-  SHIFT_GAME_CONFIG,
+  SHIFT_DIFFICULTIES,
   ShiftGame,
+  shiftDifficulty,
+  type ShiftDifficultyDefinition,
+  type ShiftDifficultyId,
   type ShiftGameConfig,
   type ShiftResult,
   type ShiftState,
@@ -62,6 +65,7 @@ interface OfficeDebugApi {
   getShiftState: () => ReturnType<ShiftGame['getState']> | null;
   startShift: () => void;
   rotateShift: (counterId: string, staffId: string) => { ok: boolean; message: string };
+  setShiftDifficulty: (id: string) => void;
   getEvents: (limit?: number) => SimEvent[];
   getStats: () => Record<string, unknown>;
   settle: (seconds?: number) => number;
@@ -90,6 +94,11 @@ let activeTab: TabId = initialTab;
 let paused = initialTab === 'shift' || initialScenario === 'shift' || params.get('autoplay') === '0' || introPending;
 let speed = initialSpeed;
 let scenarioId = initialScenario;
+const initialDifficulty = params.get('difficulty');
+const startingDifficulty: ShiftDifficultyId = SHIFT_DIFFICULTIES.some((d) => d.id === initialDifficulty)
+  ? (initialDifficulty as ShiftDifficultyId)
+  : 'standard';
+let activeShiftDifficultyId: ShiftDifficultyId = startingDifficulty;
 let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
 let snapshot: QueueSnapshot | null = null;
@@ -435,15 +444,42 @@ function bindOnboarding(): void {
 }
 
 // ----------------------------------------------------------------------------- shift challenge
-function applyShiftConfigTexts(cfg: ShiftGameConfig): void {
-  $('shift-rule-target').textContent = `Selesaikan ${cfg.targetServed} pelanggan dan tamat dengan tenaga terendah staf kaunter sekurang-kurangnya ${cfg.minEndEnergyToPass}%.`;
+function currentShiftDifficulty(): ShiftDifficultyDefinition {
+  return shiftDifficulty(activeShiftDifficultyId);
+}
+
+function buildShiftDifficultyButtons(): void {
+  const host = $('shift-difficulty');
+  host.innerHTML = SHIFT_DIFFICULTIES.map((def) => {
+    const cfg = def.config;
+    const title = `${def.label}: sasaran ${cfg.targetServed} pelanggan, tenaga min ≥${cfg.minEnergyToPass}%, ${cfg.maxRotations} pertukaran`;
+    return `<button class="shift-diff" type="button" data-difficulty="${esc(def.id)}" aria-pressed="false" title="${esc(title)}">${esc(def.label)}</button>`;
+  }).join('');
+  syncShiftDifficultyButtons(currentShiftDifficulty());
+}
+
+function syncShiftDifficultyButtons(def: ShiftDifficultyDefinition): void {
+  document.querySelectorAll<HTMLButtonElement>('#shift-difficulty [data-difficulty]').forEach((button) => {
+    const active = button.dataset.difficulty === def.id;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+function applyShiftConfigTexts(def: ShiftDifficultyDefinition): void {
+  const cfg = def.config;
+  const minutes = cfg.durationSeconds / 60;
+  $('shift-rule-target').textContent = `Selesaikan ${cfg.targetServed} pelanggan dan pastikan tenaga terendah mana-mana staf kaunter sepanjang syif tidak jatuh bawah ${cfg.minEnergyToPass}%.`;
   $('shift-rule-energy').textContent = `Di kaunter: −${cfg.counterDrainPerSecond}% sesaat. Di meja: +${cfg.offCounterRecoveryPerSecond}% sesaat. Bawah ${cfg.fatigueSoftAt}% → perkhidmatan ${Math.round((cfg.fatigueSoftPace - 1) * 100)}% lebih perlahan; bawah ${cfg.fatigueHardAt}% → ${Math.round((cfg.fatigueHardPace - 1) * 100)}% lebih perlahan.`;
   $('shift-rule-turns').textContent = `Anda ada ${cfg.maxRotations} pertukaran. Pilih pengganti yang layak dan tekan Ganti. Kaunter mesti kekal 1 pegawai + 1 kerani.`;
+  $('shift-rule-stars').textContent = `1 bintang untuk lulus; +1 jika purata menunggu ≤${cfg.calmWaitTarget} s; +1 jika tenaga terendah sepanjang syif ≥${cfg.calmEnergyTarget}%.`;
   $('shift-target').textContent = String(cfg.targetServed);
+  $('shift-difficulty-note').textContent = `${def.label}: sasaran ${cfg.targetServed} pelanggan · tenaga min ≥${cfg.minEnergyToPass}% · ${cfg.maxRotations} pertukaran · ${minutes} minit`;
   $('shift-progress').setAttribute('aria-valuemax', String(cfg.durationSeconds));
+  syncShiftDifficultyButtons(def);
   const helpCopy = document.getElementById('help-shift-copy');
   if (helpCopy) {
-    helpCopy.innerHTML = `Tab Shift: tekan <b>Mula Syif</b>. Anda ada ${cfg.durationSeconds / 60} minit untuk menyelesaikan <b>${cfg.targetServed} pelanggan</b> dan menamatkan syif dengan tenaga terendah kedua-dua staf kaunter <b>≥${cfg.minEndEnergyToPass}%</b>. Tenaga turun semasa di kaunter dan pulih di meja; di bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Anda ada <b>${cfg.maxRotations} pertukaran</b> — pilih pengganti dan tekan <b>Ganti</b>. Kaunter sentiasa 1 pegawai + 1 kerani. Bintang: 1 untuk lulus, +1 jika purata menunggu ≤${cfg.calmWaitTarget} s, +1 jika tenaga kaunter terendah ≥${cfg.calmEnergyTarget}%.`;
+    helpCopy.innerHTML = `Tab Shift (tahap <b>${esc(def.label)}</b>): tekan <b>Mula Syif</b>. Anda ada ${minutes} minit untuk menyelesaikan <b>${cfg.targetServed} pelanggan</b> dan memastikan tenaga terendah mana-mana staf kaunter sepanjang syif <b>≥${cfg.minEnergyToPass}%</b>. Tenaga turun semasa di kaunter dan pulih di meja; di bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Anda ada <b>${cfg.maxRotations} pertukaran</b> — pilih pengganti dan tekan <b>Ganti</b>. Kaunter sentiasa 1 pegawai + 1 kerani. Bintang: 1 untuk lulus, +1 jika purata menunggu ≤${cfg.calmWaitTarget} s, +1 jika tenaga terendah sepanjang syif ≥${cfg.calmEnergyTarget}%. Pilih tahap Latihan, Piawai atau Puncak sebelum syif bermula.`;
   }
 }
 
@@ -458,7 +494,7 @@ function initializeShiftSimulation(): void {
   scenarioId = 'shift';
   sim = new QueueSimulation(scenarioById('shift'), simConfig);
   snapshot = sim.getSnapshot();
-  shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+  shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
   shiftRotating = false;
   shiftMessageText = '';
   paused = true;
@@ -474,13 +510,37 @@ function ensureShiftSetup(): ShiftGame | null {
   if (sim.scenario.id !== 'shift') {
     initializeShiftSimulation();
   } else if (!shiftGame) {
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
     shiftRotating = false;
     shiftMessageText = '';
     paused = true;
   }
   updatePlayUi();
   return shiftGame;
+}
+
+function selectShiftDifficulty(id: string): void {
+  if (!sim) return;
+  if (shiftGame?.phase === 'running') return;
+  const def = shiftDifficulty(id);
+  activeShiftDifficultyId = def.id;
+  if (sim.scenario.id !== 'shift') {
+    initializeShiftSimulation();
+  } else {
+    sim.reset();
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, def.config);
+    shiftRotating = false;
+    shiftMessageText = '';
+    paused = true;
+    document.getElementById('scene-wipe')?.classList.remove('is-on');
+    snapshot = sim.getSnapshot();
+    syncSceneToSim(true);
+  }
+  queueDirty = true;
+  applyShiftConfigTexts(def);
+  updatePlayUi();
+  renderQueueUI();
+  renderShiftUI();
 }
 
 function setShiftMessage(text: string): void {
@@ -550,6 +610,12 @@ function bindShiftControls(): void {
     startShift();
   });
   $('shift-pause').addEventListener('click', () => toggleShiftPause());
+  $('shift-difficulty').addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest<HTMLButtonElement>('[data-difficulty]');
+    if (!button || button.disabled) return;
+    selectShiftDifficulty(button.dataset.difficulty ?? 'standard');
+  });
   $('shift-counters').addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null;
     const button = target?.closest<HTMLButtonElement>('[data-field="relief-button"]');
@@ -641,7 +707,7 @@ function updateShiftCounters(state: ShiftState): void {
   }
 }
 
-function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig): void {
+function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficultyLabel: string): void {
   const el = $('shift-result');
   el.hidden = false;
   el.classList.toggle('is-fail', !result.passed);
@@ -650,22 +716,22 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig): void {
     .join('');
   const reasons: string[] = [];
   if (result.served < result.targetServed) reasons.push(`Sasaran pelanggan belum cukup (${result.served} / ${result.targetServed}).`);
-  if (result.counterEnergy < result.energyRequired) reasons.push(`Tenaga kaunter terendah ialah ${result.counterEnergy}%; perlu sekurang-kurangnya ${result.energyRequired}%.`);
+  if (result.minCounterEnergy < result.energyRequired) reasons.push(`Tenaga terendah sepanjang syif ialah ${result.minCounterEnergy}%; perlu sekurang-kurangnya ${result.energyRequired}%.`);
   const body = result.passed
     ? (result.stars >= 3
         ? 'Cemerlang — sasaran dicapai dan tenaga kaunter kekal tinggi sepanjang syif.'
-        : 'Anda mencapai sasaran dan memastikan kaunter tidak kehabisan tenaga sebelum syif tamat.')
+        : 'Anda mencapai sasaran dan memastikan tiada staf kaunter kehabisan tenaga sebelum syif tamat.')
     : reasons.join(' ');
   const avg = result.avgWaitSeconds === null ? '–' : `${Math.round(result.avgWaitSeconds)} s`;
   el.innerHTML = `
-    <div class="shift-result-kicker">Keputusan syif</div>
+    <div class="shift-result-kicker">Keputusan syif · ${esc(difficultyLabel)}</div>
     <h3>${result.passed ? 'Syif lulus' : 'Belum lulus'}</h3>
     <p>${esc(body)}</p>
     <div class="shift-stars" role="img" aria-label="${result.stars} daripada 3 bintang">${stars}</div>
     <div class="shift-result-grid">
       <div><span>Selesai</span><strong>${result.served} / ${result.targetServed} pelanggan</strong></div>
       <div><span>Purata menunggu</span><strong>${avg}</strong></div>
-      <div><span>Tenaga kaunter terendah</span><strong>${result.counterEnergy}% · perlu ≥${result.energyRequired}%</strong></div>
+      <div><span>Tenaga terendah syif</span><strong>${result.minCounterEnergy}% · perlu ≥${result.energyRequired}%</strong></div>
       <div><span>Pertukaran digunakan</span><strong>${result.rotationsUsed} / ${cfg.maxRotations}</strong></div>
     </div>`;
 }
@@ -674,6 +740,7 @@ function renderShiftUI(): void {
   if (!sim || !shiftGame || sim.scenario.id !== 'shift') return;
   const state = shiftGame.getState();
   const cfg = shiftGame.config;
+  const difficulty = currentShiftDifficulty();
   const result = state.result;
   const isRunning = state.phase === 'running';
   const clockSeconds = state.phase === 'briefing' ? state.durationSeconds : state.phase === 'ended' ? 0 : Math.ceil(state.remainingSeconds);
@@ -692,12 +759,20 @@ function renderShiftUI(): void {
   $('shift-target').textContent = String(state.targetServed);
   $('shift-served').textContent = String(state.served);
   $('shift-avg-wait').textContent = state.avgWaitSeconds === null ? '–' : `${Math.round(state.avgWaitSeconds)}s`;
+  $('shift-min-energy').textContent = `${Math.round(state.minCounterEnergy)}%`;
+  $('shift-min-metric').classList.toggle(
+    'is-danger',
+    state.phase !== 'briefing' && state.minCounterEnergy < cfg.minEnergyToPass,
+  );
   $('shift-turns').textContent = String(state.rotationsLeft);
   $('shift-brief').hidden = state.phase !== 'briefing';
+  document.querySelectorAll<HTMLButtonElement>('#shift-difficulty [data-difficulty]').forEach((button) => {
+    button.disabled = state.phase === 'running' || shiftRotating;
+  });
   $('shift-intro-copy').innerHTML = state.phase === 'briefing'
-    ? 'Pastikan dua kaunter sentiasa ada seorang <b>pegawai</b> dan seorang <b>kerani</b>. Capai sasaran dan tamatkan syif dengan tenaga kaunter yang cukup. Tekan <b>Mula Syif</b>.'
+    ? `Pilih tahap, kemudian tekan <b>Mula Syif</b>. Dua kaunter mesti sentiasa ada seorang <b>pegawai</b> dan seorang <b>kerani</b>; tenaga terendah sepanjang syif menentukan kelulusan (perlu ≥${cfg.minEnergyToPass}%).`
     : state.phase === 'running'
-      ? `Kaunter sedang berjalan. Perhatikan tenaga staf: di bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Tukar staf sebelum tenaga rendah. Anda masih ada ${state.rotationsLeft} pertukaran.`
+      ? `Kaunter sedang berjalan. Jangan biarkan tenaga mana-mana staf kaunter jatuh bawah ${cfg.minEnergyToPass}%. Bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Anda masih ada ${state.rotationsLeft} pertukaran.`
       : 'Syif tamat. Semak keputusan di atas dan tekan <b>Cuba Lagi</b> untuk mencuba semula.';
 
   const start = $<HTMLButtonElement>('shift-start');
@@ -714,7 +789,7 @@ function renderShiftUI(): void {
     start.disabled = shiftRotating;
   }
 
-  if (state.phase === 'ended' && result) renderShiftResult(result, cfg);
+  if (state.phase === 'ended' && result) renderShiftResult(result, cfg, difficulty.label);
   else {
     $('shift-result').hidden = true;
     $('shift-result').innerHTML = '';
@@ -764,7 +839,7 @@ function selectScenario(id: string): void {
   document.getElementById('scene-wipe')?.classList.remove('is-on');
   paused = Boolean(sc.gameOnly);
   snapshot = sim.getSnapshot();
-  if (sc.gameOnly) shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+  if (sc.gameOnly) shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
   syncSceneToSim(true);
   const sel = $<HTMLSelectElement>('scenario-select');
   sel.value = sc.id;
@@ -778,7 +853,7 @@ function resetSimulation(): void {
   if (!sim) return;
   sim.reset();
   if (shiftGame && sim.scenario.id === 'shift') {
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
     shiftRotating = false;
     shiftMessageText = '';
     paused = true;
@@ -1027,6 +1102,7 @@ async function boot(): Promise<void> {
   buildScenarioSelect();
   buildCounterCards();
   buildShiftCounters();
+  buildShiftDifficultyButtons();
   buildRosterList();
   buildLabels();
   bindTabs();
@@ -1035,12 +1111,12 @@ async function boot(): Promise<void> {
   bindShiftControls();
   bindExploreControls();
   setSpeed(initialSpeed);
-  applyShiftConfigTexts(SHIFT_GAME_CONFIG);
+  applyShiftConfigTexts(currentShiftDifficulty());
 
   sim = new QueueSimulation(scenarioById(scenarioId), simConfig);
   snapshot = sim.getSnapshot();
   if (sim.scenario.id === 'shift') {
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
     paused = true;
     $<HTMLSelectElement>('scenario-select').value = 'shift';
   }
@@ -1245,6 +1321,7 @@ function buildDebugApi(): OfficeDebugApi {
       }
       return result;
     },
+    setShiftDifficulty: (id) => selectShiftDifficulty(id),
     getEvents: (limit = 12) => sim!.getEvents(limit),
     getStats: () => ({
       ready,

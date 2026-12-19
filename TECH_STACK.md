@@ -16,7 +16,7 @@
 | Binary 3D format | glTF 2.0 binary (`.glb`) | Khronos glTF 2.0 | Web-friendly PBR, skins and animation clips in one file; validated with Khronos glTF Validator |
 | App shell | Vite + TypeScript (vanilla DOM) | vite 8.4.4, TypeScript 5.9.3 | Fast dev/build; minimal framework overhead; typed domain/UI code; no runtime CDN |
 | Simulation domain | Pure TypeScript classes | fixed-step 0.1 s, seeded Mulberry32 PRNG | Deterministic, testable, framework-independent; can be swapped or reused by future gameplay |
-| Gameplay layer | Pure TypeScript `ShiftGame` over `QueueSimulation` | follow-up mini-game; no DOM/Three.js imports | Keeps shift rules/tests independent of presentation; one scenario shipped as a preview |
+| Gameplay layer | Pure TypeScript `ShiftGame` over `QueueSimulation` | follow-up mini-game; difficulty presets and whole-shift minimum energy; no DOM/Three.js imports | Keeps shift rules/tests independent of presentation; one scenario with three presets shipped as a preview |
 | Navigation | Custom deterministic 2D grid A* | `navGrid.ts`, `publicNav.ts` | Simple, unit-testable for the single public floor; exactly enough for Phase 0 actor flows |
 | Animation | Procedural FK clips authored in Blender | 6 clips, 53-bone rig, 24 fps | No external paid animation sets; style is controlled; clips travel inside the GLB |
 | Tests | Vitest + Playwright-core + gltf-validator | vitest 5.1.2, playwright-core 1.66.1, gltf-validator 2.0.0-dev.3.10 | Pure-domain tests, browser workflow/UI checks, asset validation |
@@ -130,7 +130,7 @@ The resulting cast is intentionally documented as **semi-realistic prototypes**,
 | Tool | Role | Evidence |
 | --- | --- | --- |
 | TypeScript 5.9.3 | Type checking (`npx tsc --noEmit`) | clean build |
-| Vitest 5.1.2 | Pure-domain, nav, roster and Shift-game tests | 4 files, 30 tests pass |
+| Vitest 5.1.2 | Pure-domain, nav, roster and Shift-game tests | 4 files, 34 tests pass |
 | Playwright-core 1.66.1 + Chromium 159 | Headless browser workflow/UI/onboarding/game checks, screenshots, benchmarks | e2e, ui, onboarding, shift and shift-tabs checks pass; screenshots; benchmark JSON |
 | glTF Validator 2.0.0-dev.3.10 | Khronos asset validation | 22 GLBs: 0 errors, 164 structural warnings (0 environment) |
 | Vite 8.4.4 | Dev server and production build | build passes; JS ~996 kB / CSS ~38 kB pre-gzip (gzip ~296 kB JS, ~11.3 kB CSS) |

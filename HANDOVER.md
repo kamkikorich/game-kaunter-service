@@ -13,7 +13,7 @@
 
 1. Read `AGENTS.md` (rules, conventions, commands, gotchas) and `PROGRESS.md` (status, defects, next steps).
 2. Start the app: `cd app && export npm_config_cache=… && npm run dev` → open <http://127.0.0.1:4173/>. In this session it was served on that port via a managed background job; restart it if the job is gone.
-3. Run the verification suite: `npx tsc --noEmit`, `npm test` (30 tests), `npm run build`, then `node scripts/e2e_check.mjs`, `ui_check.mjs`, `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs` with the server running.
+3. Run the verification suite: `npx tsc --noEmit`, `npm test` (34 tests), `npm run build`, then `node scripts/e2e_check.mjs`, `ui_check.mjs`, `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs` with the server running.
 4. Look at three images to calibrate quality and layout:
    - `renders/environment/01_entrance_hero_populated.png` (hero office),
    - `renders/web/05_queue_demo_busy.png` (app UI + queue simulation),
@@ -36,13 +36,13 @@
 | Navigation (public grid + actor path following) | `app/src/scene/navGrid.ts`, `publicNav.ts`, `CustomerSystem.ts` | Complete for public zone |
 | Queue simulation + scenarios | `app/src/sim/queue/` | Complete isolated prototype + game-only shift/rotation/pace hooks |
 | Onboarding + help | `app/index.html`, `app/src/main.ts`, `app/src/styles.css` | Working; `scripts/onboarding_check.mjs` |
-| Shift Challenge mini-game | `app/src/game/ShiftGame.ts`, `docs/SHIFT_GAME.md` | Working; 30 unit tests incl. 7 Shift tests; browser checks pass |
+| Shift Challenge mini-game | `app/src/game/ShiftGame.ts`, `docs/SHIFT_GAME.md` | Working; 34 unit tests incl. 11 Shift tests; three difficulty presets; browser checks pass |
 | Tests | `app/tests/`, `app/scripts/{e2e,ui,onboarding,shift,shift_tabs}_check.mjs` | Passing (see PROGRESS) |
 | Validator/benchmarks | `app/scripts/validate_assets.mjs`, `benchmark.mjs`, `renders/bench/` | Run; GPU validation pending |
 | Final stills/cast boards/screenshots | `renders/` | Phase 0 evidence set |
 | Required docs + deep dives | root `*.md`, `docs/` incl. `docs/SHIFT_GAME.md` | Complete for Phase 0 + follow-up |
 
-**Not included (intentionally):** backend/API, accounts, database, real records, statutory logic, a full Phase 1 game loop (the follow-up ships only a minimal two-minute Shift preview, not a campaign/save/difficulty system), player avatar, audio, save/load, multiple rooms/floors, a full counter rotation/break scheduler (only 3 simple relief swaps in the Shift preview), Recast navmesh, final-AAA character fidelity.
+**Not included (intentionally):** backend/API, accounts, database, real records, statutory logic, a full Phase 1 game loop (the follow-up ships only a minimal two-minute Shift preview with three presets, not a campaign/save system), player avatar, audio, save/load, multiple rooms/floors, a full counter rotation/break scheduler (only 3/3/2 simple relief swaps in the Shift preview), Recast navmesh, final-AAA character fidelity.
 
 ---
 
@@ -79,8 +79,8 @@
 
 ### 3.5 Shift game layer (follow-up)
 
-- `app/src/game/ShiftGame.ts` is pure logic over a `QueueSimulation`. The main page creates it for the game-only `shift` scenario; its `tick(dt)` applies fatigue pace, advances the sim, drains/recovers energy and ends at 120 s or when all arrivals are complete and active guests are zero. It validates relief swaps, exposes per-counter options and computes pass/fail/stars. Rules and tuning are in `docs/SHIFT_GAME.md`.
-- UI: the Shift pane is in `index.html`; rendering and click handlers are in `main.ts` (`renderShiftUI`, `updateShiftCounters`, `rotateShiftStaff`; bound in `bindShiftControls`). A short `.scene-wipe` masks the 3D relocation. The Queue demo's Play button delegates to Shift start/pause when the shift scenario is active, and its scenario option for shift is disabled.
+- `app/src/game/ShiftGame.ts` is pure logic over a `QueueSimulation`. The main page creates it for the game-only `shift` scenario using the selected preset config (`shiftDifficulty(id).config`); its `tick(dt)` applies fatigue pace, advances the sim, drains/recovers energy, tracks the lowest energy reached by any counter staff member while the shift runs, and ends at 120 s or when all arrivals are complete and active guests are zero. It validates relief swaps, exposes per-counter options and computes pass/fail/stars from the whole-shift minimum energy. Rules and tuning are in `docs/SHIFT_GAME.md`.
+- UI: the Shift pane is in `index.html`; rendering and click handlers are in `main.ts` (`renderShiftUI`, `updateShiftCounters`, `rotateShiftStaff`, `selectShiftDifficulty`; bound in `bindShiftControls`). The pane renders difficulty buttons built from `SHIFT_DIFFICULTIES`, the live whole-shift minimum metric, and a result card labelled with the active preset. Preset buttons are disabled while running; selecting another preset between shifts resets to a new briefing. A short `.scene-wipe` masks the 3D relocation. The Queue demo's Play button delegates to Shift start/pause when the shift scenario is active, and its scenario option for shift is disabled. `?difficulty=practice|standard|peak` can deep-link a preset.
 - Live data surfaces: counter cards in Queue show live staff names; Cast recalculates each person's current location when opened; the Shift tab shows stamina, pace and a relief dropdown per counter. Roster eligibility lives in `roster.ts` (`eligibleCounterStaff`, `SHIFT_ELIGIBLE_OFFICERS`, `SHIFT_ELIGIBLE_CLERKS`).
 
 ---
@@ -100,7 +100,7 @@
 cd app
 export npm_config_cache=/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/.tools/cache/npm
 npx tsc --noEmit            # pass
-npm test                    # 4 files · 30 tests pass
+npm test                    # 4 files · 34 tests pass
 npm run build               # pass
 node scripts/validate_assets.mjs   # 22 GLBs · 0 errors · 164 structural warnings
 node scripts/e2e_check.mjs         # PASS (needs server at 127.0.0.1:4173)
@@ -122,7 +122,7 @@ Current evidence files and numbers are indexed in `docs/EVIDENCE.md` and `PROGRE
 - **Browser visuals vs Blender** — WebGL scene is flatter and brighter than Cycles renders; no HDR GI; shadows optional. Software rendering 1–2 fps; full GPU performance unknown.
 - **Software-only automation caveats** — loading overlay needed forced hide; CSS transitions may lag; timeouts generous; browser checks use swiftshader flags and remove the overlay. Playwright path is machine-specific (`/home/walt/.cache/ms-playwright/...`), override CHROME_PATH.
 - **Queue/actor divergence at high speed** — 4× playback advances simulation faster than actor walking; no interpolation catch-up. Use pause/step/settle for screenshots; consider slowing simulation to actor speed or interpolating in Phase 1. In Shift, the shift timer/sim uses a wall-time dt (capped 1 s) while 3D walking uses a 0.1 s visual cap, so actors can lag under slow software rendering even though the game clock is accurate.
-- **Shift preview limitations** — deterministic two-minute preset, final-energy-only scoring (late swaps can inflate it), 3 simple swaps with synthetic eligibility, no save/audio/dialogue/difficulty; the Shift tab shares the simulation lane so switching scenarios abandons an active shift; 3D swap is an instant reposition behind a fade. See `docs/SHIFT_GAME.md` §6.
+- **Shift preview limitations** — three presets over one deterministic two-minute scenario; whole-shift minimum energy is now scored (Step 3, closing the late-swap loophole); synthetic eligibility; no saved records/audio/dialogue/campaign; the Shift tab shares the simulation lane so switching scenarios abandons an active shift; 3D swap is an instant reposition behind a fade. See `docs/SHIFT_GAME.md` §6.
 - **No abandonment etc.** — queue is a synthetic FIFO model; categories/timings invented; don't treat as policy.
 - **Uniform/identity polish** — staff badges are unique, but uniforms can look similar; planned improvements in `CHARACTERS.md`.
 - **Rendering script reliability** — the final environment render set was resumed once after the background process appeared to stall on `08_exterior_entrance`; no root cause found. Check logs under `../.tools/cache/final_env_set`, rerun missing views. Output JPEG/PNG sizes are large (2–3 MB each).
@@ -170,7 +170,7 @@ The workstation has an RTX 4080 16 GB (PCI `01:00.0`, AD103), but the sandbox ha
 ## 8. Immediate next steps for Phase 1 (beyond host validation)
 
 1. **Requirements workshop** from `PRD.md` §6; record answers before implementing any real-sounding procedure or category.
-2. **Extend the shipped Shift preview** — multiple/different scenarios, difficulty, lowest-energy metric, richer briefing/debrief, playtests; then a fuller relief/break scheduler with carried fatigue and Queue-demo support, still preserving 1 officer + 1 clerk.
+2. **Extend the shipped Shift preview** — the three difficulty presets and whole-shift minimum-energy rule shipped in Step 3; next add saved best records (Step 4), multiple/different scenarios, richer briefing/debrief, playtests; then a fuller relief/break scheduler with carried fatigue and Queue-demo support, still preserving 1 officer + 1 clerk.
 3. **Save/load and scenario tooling** — localStorage for synthetic sessions, scenario editor/JSON import, and (once requirements are signed off) assessment/reporting.
 4. **Navigation upgrade** — Recast Navigation JS for staff/back-of-house and dynamic doors; keep grid until parity. Add free-roam player controller when requirements land.
 5. **Character realism and inclusion** — visual variety, faces/expressions/blinking/lip-sync, more garment/hair options incl. hijab, glasses, accessibility aids; fix residual shirt emblem.

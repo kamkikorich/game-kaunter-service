@@ -1,4 +1,4 @@
-// Browser check for the Shift Challenge mini-game: welcome screen -> start -> pause -> rotate -> finish -> replay.
+// Browser check for the Shift Challenge mini-game: welcome -> start/pause/rotate -> finish -> replay -> live-loop end -> difficulty presets.
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -35,6 +35,8 @@ const started = await page.evaluate(() => {
     startHidden: document.getElementById('shift-start').hidden,
     pauseHidden: document.getElementById('shift-pause').hidden,
     tabs: [...document.querySelectorAll('.tab')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()),
+    difficultyDisabled: [...document.querySelectorAll('#shift-difficulty [data-difficulty]')].every((b) => b.disabled),
+    minMetric: document.getElementById('shift-min-energy')?.textContent,
     counters: s.counters.map((c) => ({ id: c.id, staff: c.staffName, stamina: c.stamina, options: c.options.length })),
   };
 });
@@ -80,6 +82,10 @@ const ended = await page.evaluate(() => {
     startLabel: document.getElementById('shift-start').textContent,
     startHidden: document.getElementById('shift-start').hidden,
     clock: document.getElementById('shift-clock').textContent,
+    kicker: document.querySelector('.shift-result-kicker')?.textContent,
+    minMetric: document.getElementById('shift-min-energy')?.textContent,
+    minMetricDanger: document.getElementById('shift-min-metric')?.classList.contains('is-danger'),
+    minLive: s.minCounterEnergy,
   };
 });
 await shot(join(QA_DIR, 'shift_result.png'));
@@ -93,7 +99,7 @@ await page.evaluate(() => window.__OFFICE__.setPaused(true));
 // Help overlay still opens and points to the game.
 await page.click('#btn-help');
 await page.waitForTimeout(200);
-const help = await page.evaluate(() => ({ visible: !document.getElementById('help').hidden, hasShiftCopy: Boolean(document.getElementById('help-shift-copy')?.textContent), hasShiftButton: Boolean(document.getElementById('help-open-shift')) }));
+const help = await page.evaluate(() => ({ visible: !document.getElementById('help').hidden, hasShiftCopy: Boolean(document.getElementById('help-shift-copy')?.textContent), hasShiftButton: Boolean(document.getElementById('help-open-shift')), mentionsDifficulty: /Latihan|Piawai|Puncak/.test(document.getElementById('help-shift-copy')?.textContent ?? '') }));
 await page.keyboard.press('Escape');
 // Real main-loop finish check: resume at 4x and wait for the loop (not the debug stepper) to end the shift.
 await page.evaluate(() => { window.__OFFICE__.setSpeed(4); window.__OFFICE__.setPaused(false); });
@@ -102,16 +108,56 @@ const loopEnded = await page.evaluate(() => {
   const s = window.__OFFICE__.getShiftState();
   return { phase: s.phase, elapsedSeconds: s.elapsedSeconds, paused: window.__OFFICE__.getStats().paused, resultVisible: !document.getElementById('shift-result').hidden, result: s.result };
 });
-console.log(JSON.stringify({ intro, started, paused, selectValue, rotated, ended, replay, help, loopEnded, errors }, null, 1));
+// Close the busy main page before loading a second page under software WebGL.
+await page.close();
+// Separate briefing page: exercise the three difficulty presets before starting.
+const diffPage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+diffPage.on('pageerror', (e) => errors.push('diff pageerror: ' + String(e)));
+diffPage.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push('diff console: ' + m.text()); });
+await diffPage.goto(base + '?tab=shift&autoplay=0&quality=lite', { waitUntil: 'domcontentloaded', timeout: 120000 });
+await diffPage.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
+await diffPage.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
+const diffPageState = async () => diffPage.evaluate(() => {
+  const s = window.__OFFICE__.getShiftState();
+  const active = document.querySelector('#shift-difficulty .is-active');
+  return {
+    active: active?.getAttribute('data-difficulty') ?? null,
+    activeLabel: active?.textContent ?? null,
+    targetText: document.getElementById('shift-target')?.textContent,
+    note: document.getElementById('shift-difficulty-note')?.textContent ?? '',
+    phase: s?.phase ?? null,
+    targetServed: s?.targetServed ?? null,
+    rotationsLeft: s?.rotationsLeft ?? null,
+    startLabel: document.getElementById('shift-start')?.textContent ?? null,
+    disabled: [...document.querySelectorAll('#shift-difficulty [data-difficulty]')].map((b) => b.disabled),
+    buttons: [...document.querySelectorAll('#shift-difficulty [data-difficulty]')].map((b) => b.textContent),
+  };
+});
+const diffInitial = await diffPageState();
+await diffPage.click('#shift-difficulty [data-difficulty="peak"]');
+const diffPeak = await diffPageState();
+await diffPage.click('#shift-difficulty [data-difficulty="practice"]');
+const diffPractice = await diffPageState();
+await diffPage.click('#shift-start');
+await diffPage.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'running', null, { timeout: 15000 });
+const diffStarted = await diffPageState();
+await diffPage.close();
+console.log(JSON.stringify({ intro, started, paused, selectValue, rotated, ended, replay, help, loopEnded, diffInitial, diffPeak, diffPractice, diffStarted, errors }, null, 1));
 const ok = intro.visible && intro.focused === 'intro-shift-choice' && intro.tabs.length === 4 && intro.paused
-  && started.tab === 'shift' && started.phase === 'running' && started.paused === false && started.startHidden && !started.pauseHidden
-  && started.counters.length === 2 && started.counters.every((c) => c.options > 0)
+  && started.tab === 'shift' && started.phase === 'running' && started.paused === false && started.startHidden && !started.pauseHidden && started.difficultyDisabled
+  && started.counters.length === 2 && started.counters.every((c) => c.options > 0) && started.minMetric === '100%'
   && paused.phaseLabel === 'Dijeda' && paused.simPaused && paused.pauseLabel === 'Sambung'
   && rotated.rotationsUsed === 1 && rotated.rotationsLeft === 2 && rotated.counter1ActorIsAtCounter && rotated.queueStaffing.officerStaffId === rotated.chosenId
   && ended.phase === 'ended' && ended.resultVisible && ended.startLabel === 'Cuba Lagi' && ended.startHidden === false && ended.result && errors.length === 0
+  && ended.result.minCounterEnergy === 0 && ended.kicker?.includes('Piawai') && ended.minMetric === '0%' && ended.minMetricDanger === true
   && replay.phase === 'running' && replay.rotationsLeft === 3 && replay.resultHidden && replay.paused === false
-  && help.visible && help.hasShiftCopy && help.hasShiftButton
-  && loopEnded.phase === 'ended' && loopEnded.paused === true && loopEnded.resultVisible && errors.length === 0;
+  && help.visible && help.hasShiftCopy && help.hasShiftButton && help.mentionsDifficulty
+  && loopEnded.phase === 'ended' && loopEnded.paused === true && loopEnded.resultVisible && loopEnded.result.minCounterEnergy === 0
+  && diffInitial.active === 'standard' && diffInitial.targetText === '9' && diffInitial.phase === 'briefing' && diffInitial.disabled.every((d) => d === false)
+  && diffPeak.active === 'peak' && diffPeak.targetText === '10' && diffPeak.targetServed === 10 && diffPeak.rotationsLeft === 2 && diffPeak.note.includes('Puncak') && diffPeak.note.includes('40%')
+  && diffPractice.active === 'practice' && diffPractice.targetText === '8' && diffPractice.targetServed === 8 && diffPractice.note.includes('Latihan') && diffPractice.note.includes('30%')
+  && diffStarted.phase === 'running' && diffStarted.targetServed === 8 && diffStarted.note.includes('Latihan') && diffStarted.disabled.every((d) => d === true)
+  && errors.length === 0;
 console.log('SHIFT_UI_RESULT', ok ? 'PASS' : 'FAIL');
 await browser.close();
 process.exit(ok ? 0 : 1);

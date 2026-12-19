@@ -69,14 +69,15 @@ Guests visibly arrive inside the entrance, walk to a kiosk (check-in), move to a
 
 The **Shift** tab turns the floor into a two-minute solo game. The player is a Floor Coordinator who must:
 
-- complete at least **9 guests** and finish with the lower of the two counter-staff energy values at **≥35%**;
+- choose one of three difficulty presets: **Latihan** (8 guests, minimum energy ≥30%, 3 swaps), **Piawai** (9 guests, ≥35%, 3 swaps) or **Puncak** (10 guests, ≥40%, 2 swaps);
+- complete the preset's guest target and keep the **lowest energy reached by any counter staff member during the whole shift** at or above the preset threshold (the live "Tenaga min" tile shows the running minimum);
 - keep exactly one officer and one clerk on the two counters (structurally enforced);
 - watch staff energy drain on counter (−0.85%/s) and recover off counter (+1.5%/s); below 45%/20% energy, new tickets receive 12%/28% slower service;
-- use up to **3 relief swaps** from the eligible pools (9 officers, 6 clerks; manager/unit head excluded); the outgoing staff member returns to their own pod desk and the incoming colleague takes the counter in the 3D scene;
+- use up to the preset's relief swaps from the eligible pools (9 officers, 6 clerks; manager/unit head excluded); the outgoing staff member returns to their own pod desk and the incoming colleague takes the counter in the 3D scene;
 - use pause and 1×/2×/4× controls; the 120 s timer stops while paused; and
-- read a result card with pass/fail reasons, metrics and up to three stars (pass; average wait ≤45 s; final energy ≥60%).
+- read a result card with difficulty label, pass/fail reasons, metrics and up to three stars (pass; average wait below the preset target; whole-shift minimum energy at or above the preset star threshold).
 
-Full rules, tuning, balance evidence and limits are in `docs/SHIFT_GAME.md`. It is synthetic gameplay, not a verified operating procedure. The Queue demo still uses its four scenario presets; the Shift tab uses a separate `gameOnly` scenario and shares the simulation lane, so switching to a Queue scenario abandons an active shift.
+Preset values: Latihan = 8 guests / ≥30% minimum / 3 swaps / stars at avg wait ≤50 s and minimum ≥40%; Piawai = 9 / ≥35% / 3 swaps / stars at ≤45 s and ≥45%; Puncak = 10 / ≥40% / 2 swaps / stars at ≤45 s and ≥45%. Difficulty is locked while a shift is running; selecting another preset between shifts starts a fresh briefing. Full rules, tuning, balance evidence and limits are in `docs/SHIFT_GAME.md`. It is synthetic gameplay, not a verified operating procedure. The Queue demo still uses its four scenario presets; the Shift tab uses a separate `gameOnly` scenario and shares the simulation lane, so switching to a Queue scenario abandons an active shift.
 
 ### 3.4 Cast ("Cast" tab)
 
@@ -99,7 +100,7 @@ Arrive → Self check-in at kiosk → Wait (lane, seat, or overflow)
 
 ### 4.2 Counter staffing
 
-- **Hard rule:** exactly two people are on the counters at any moment: one **officer** and one **clerk**. The Queue demo keeps Daniel (officer) at Counter 1 and Farah (clerk) at Counter 2. In the Shift mini-game the player can swap in other eligible officers/clerks (up to 3 swaps in a two-minute session); the outgoing person returns to their own pod desk and the incoming person takes the counter. The invariant holds through every transition.
+- **Hard rule:** exactly two people are on the counters at any moment: one **officer** and one **clerk**. The Queue demo keeps Daniel (officer) at Counter 1 and Farah (clerk) at Counter 2. In the Shift mini-game the player can swap in other eligible officers/clerks (up to 3 swaps on Latihan/Piawai, 2 on Puncak in a two-minute session); the outgoing person returns to their own pod desk and the incoming person takes the counter. The invariant holds through every transition.
 - **Still Phase 1+:** a fuller relief/break schedule across shifts, actual break rules, preferences/constraints, fatigue carried between shifts, and verified policies. The current eligibility and energy model is a synthetic scheduling puzzle, not HR policy.
 - Only two counters exist, so counter roles and queue throughput are tightly linked. Scenarios test both.
 
@@ -116,7 +117,7 @@ Arrive → Self check-in at kiosk → Wait (lane, seat, or overflow)
 
 ### 4.5 Shift / objective layer (minimal preview shipped; fuller Phase 1 proposal)
 
-The Shift Challenge now ships a first slice: briefing, a live two-minute floor, up to three relief decisions, pause/speed, a pass/fail requirement (guest target + counter energy), result metrics and up to three stars. The larger session structure below remains a Phase 1 proposal (all synthetic):
+The Shift Challenge now ships a first slice: difficulty presets, briefing, a live two-minute floor, relief decisions, pause/speed, a pass/fail requirement (guest target + whole-shift minimum counter energy), result metrics and up to three stars. The larger session structure below remains a Phase 1 proposal (all synthetic):
 
 - **Briefing:** a short shift brief with a scenario, planned counter pair and any relief constraints.
 - **Live floor:** the player watches the real 3D office and console, with pause/speed controls for planning.
@@ -158,7 +159,7 @@ Full coordinates and dimensions are in `OFFICE_LAYOUT.md`.
 ## 7. UX / UI design intent
 
 - The 3D office is the hero; the right-hand **glass operations console** is a calm navy/cream/gold instrument panel, not a wall of debug switches.
-- **Progressive disclosure:** Explore for orientation, Shift for the mini-game, Queue for the live simulation, Cast for people. More advanced controls (scenario editor, full shift planner, save/load) belong in Phase 1+ panels.
+- **Progressive disclosure:** Explore for orientation, Shift for the mini-game, Queue for the live simulation, Cast for people. More advanced controls (scenario editor, full shift planner, save/load, records) belong in Phase 1+ panels.
 - **Always honest:** persistent chips "Fictional prototype" and "Synthetic data only"; the loading screen and console notes restate this; queue footnotes explain the prototype policy.
 - **Accessibility:** keyboard-focusable controls, ARIA tabs, reduced-motion handling, high contrast on dark glass. Future: full keyboard camera control, captions, language switch (BM/EN), adjustable text size, colour-blind-safe category labels (currently differentiated by text and diamond markers as well as colour).
 - **Performance-aware:** automatic Lite mode for software renderers; High quality preserves shadows and antialiasing; quality selector remains user-visible with the active GPU/software renderer shown in the footer.
@@ -178,7 +179,7 @@ Full coordinates and dimensions are in `OFFICE_LAYOUT.md`.
 ## 9. What the current foundation/preview still leaves out
 
 - Player avatar / free-roam walking.
-- A full game campaign: the Shift preview has one deterministic two-minute objective with pass/fail and stars, but no difficulty ladder, unlocks, currency, progression, save files or assessment reporting.
+- A full game campaign: the Shift preview has three difficulty presets with one deterministic two-minute scenario each, pass/fail and stars, but no unlocks, currency, progression, saved records, save files or assessment reporting.
 - Dialogue trees, voiced lines, audio design.
 - A full counter rotation/break scheduler (the Shift preview offers three simple relief swaps; the Queue demo keeps a fixed pair), statutory or document-check workflows.
 - Back-of-house navigation, physical interactions, archive retrieval.

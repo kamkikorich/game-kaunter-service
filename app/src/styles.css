@@ -1425,6 +1425,56 @@ button {
   color: var(--cream-soft);
 }
 
+.shift-difficulty {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.shift-diff {
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--muted);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.shift-diff:hover:not(:disabled) {
+  color: var(--cream-soft);
+  border-color: rgba(226, 182, 101, 0.3);
+}
+
+.shift-diff.is-active {
+  color: #152a42;
+  border-color: var(--gold-400);
+  background: linear-gradient(135deg, #e7c27d, #c69549);
+}
+
+.shift-diff:focus-visible {
+  outline: 2px solid var(--gold-400);
+  outline-offset: 2px;
+}
+
+.shift-diff:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.shift-difficulty-note {
+  margin: 0 0 8px;
+  color: var(--muted-2);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
 .shift-brief {
   display: flex;
   flex-direction: column;
@@ -1490,8 +1540,8 @@ button {
 
 .shift-metrics {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
   margin: 0 0 8px;
 }
 
@@ -1500,7 +1550,7 @@ button {
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-  padding: 7px 7px 6px;
+  padding: 7px 5px 6px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.055);
   background: rgba(255, 255, 255, 0.032);
@@ -1508,19 +1558,27 @@ button {
 
 .shift-metrics span {
   color: var(--muted-2);
-  font-size: 8px;
+  font-size: 7px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .shift-metrics strong {
   color: #f8f2e6;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 800;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
+}
+
+.shift-metrics > div.is-danger strong {
+  color: #f0a28e;
+}
+
+.shift-metrics > div.is-danger span {
+  color: #dc9786;
 }
 
 .shift-counters {

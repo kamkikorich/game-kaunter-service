@@ -1,4 +1,4 @@
-// Checks scenario/tab interplay for the Shift game, live relief cast labels and direct ?tab=shift entry.
+// Checks scenario/tab interplay for the Shift game, live relief cast labels and direct ?tab=shift&difficulty=peak entry.
 import { chromium } from 'playwright-core';
 const base = process.env.APP_URL || 'http://127.0.0.1:4173/';
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/home/walt/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome', args: ['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-webgl','--disable-dev-shm-usage'] });
@@ -69,11 +69,13 @@ await page.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'b
 const reEntered = await page.evaluate(() => ({ tab: window.__OFFICE__.getStats().tab, phase: window.__OFFICE__.getShiftState().phase, paused: window.__OFFICE__.getStats().paused }));
 await page.close();
 // Direct URL entry
-const direct = await newPage(base + '?tab=shift');
+const direct = await newPage(base + '?tab=shift&difficulty=peak');
 const directState = await direct.evaluate(() => ({
   tab: window.__OFFICE__.getStats().tab, phase: window.__OFFICE__.getShiftState()?.phase ?? null,
   paused: window.__OFFICE__.getStats().paused, introHidden: document.getElementById('intro').hidden,
   startVisible: !document.getElementById('shift-start').hidden,
+  targetServed: window.__OFFICE__.getShiftState()?.targetServed ?? null,
+  activeDifficulty: document.querySelector('#shift-difficulty .is-active')?.getAttribute('data-difficulty') ?? null,
 }));
 await direct.close();
 console.log(JSON.stringify({ initial, briefing, rotation, roster, inQueue, afterSwitch, reEntered, directState, errors }, null, 1));
@@ -86,7 +88,7 @@ const ok = initial.tab === 'queue' && initial.shift === null && initial.scenario
   && afterSwitch.scenario === 'busy' && afterSwitch.shift === null
   && afterSwitch.staffCounterNames.length === 2 && afterSwitch.staffCounterNames.includes('Encik Daniel M.') && afterSwitch.staffCounterNames.includes('Puan Farah N.')
   && reEntered.tab === 'shift' && reEntered.phase === 'briefing' && reEntered.paused
-  && directState.tab === 'shift' && directState.phase === 'briefing' && directState.paused && directState.introHidden && directState.startVisible
+  && directState.tab === 'shift' && directState.phase === 'briefing' && directState.paused && directState.introHidden && directState.startVisible && directState.targetServed === 10 && directState.activeDifficulty === 'peak'
   && errors.length === 0;
 console.log('SHIFT_TABS_RESULT', ok ? 'PASS' : 'FAIL');
 await browser.close();
