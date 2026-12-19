@@ -32,6 +32,7 @@
       <aside class="panel glass" aria-label="Operations console">
         <div class="tabbar">
           <nav class="tabs" role="tablist" aria-label="Console sections">
+            <button class="tab" data-tab="shift" role="tab" aria-selected="false" id="tab-btn-shift">Shift</button>
             <button class="tab is-active" data-tab="explore" role="tab" aria-selected="true" id="tab-btn-explore">Explore</button>
             <button class="tab" data-tab="queue" role="tab" aria-selected="false" id="tab-btn-queue">
               Queue demo <span class="tab-pulse" id="tab-pulse" aria-hidden="true"></span>
@@ -44,6 +45,78 @@
         </div>
 
         <div class="panel-body" id="panel-body">
+          <!-- Shift game ---------------------------------------------------------->
+          <section class="tabpane" id="pane-shift" role="tabpanel" aria-labelledby="tab-btn-shift" hidden>
+            <div class="section-head">
+              <span>Shift challenge</span>
+              <span class="section-meta">2-minute synthetic game</span>
+            </div>
+
+            <div class="shift-status">
+              <div class="shift-status-block">
+                <span class="shift-clock mono" id="shift-clock">02:00</span>
+                <span class="shift-phase" id="shift-phase-label">Briefing</span>
+              </div>
+              <div class="shift-status-block shift-status-right">
+                <strong id="shift-served-headline">0 / 9</strong>
+                <span>pelanggan selesai</span>
+              </div>
+            </div>
+            <div class="shift-progress" id="shift-progress" role="progressbar" aria-label="Shift time remaining" aria-valuemin="0" aria-valuemax="120" aria-valuenow="120">
+              <div id="shift-progress-fill"></div>
+            </div>
+
+            <p class="shift-intro" id="shift-intro-copy">
+              Pastikan dua kaunter sentiasa ada seorang <b>pegawai</b> dan seorang <b>kerani</b>. Capai sasaran
+              pelanggan dan tamatkan syif dengan tenaga kaunter yang cukup. Tekan <b>Mula Syif</b>.
+            </p>
+
+            <div class="shift-brief" id="shift-brief">
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Sasaran</strong><small id="shift-rule-target">Selesaikan 9 pelanggan dan tamat dengan tenaga terendah staf kaunter sekurang-kurangnya 35%.</small></div>
+              </div>
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Tenaga</strong><small id="shift-rule-energy">Di kaunter: −0.85% sesaat. Di meja: +1.5% sesaat. Bawah 45% → perkhidmatan 12% lebih perlahan; bawah 20% → 28% lebih perlahan.</small></div>
+              </div>
+              <div class="shift-brief-row">
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Pertukaran</strong><small id="shift-rule-turns">Anda ada 3 pertukaran. Pilih pengganti yang layak dan tekan <b>Ganti</b>. Kaunter mesti kekal 1 pegawai + 1 kerani.</small></div>
+              </div>
+            </div>
+
+            <div class="shift-controls">
+              <button id="shift-start" class="btn btn-primary" type="button">Mula Syif</button>
+              <button id="shift-pause" class="btn" type="button" hidden>Jeda</button>
+              <div class="speed-group" role="group" aria-label="Shift speed">
+                <button class="speed is-active" data-speed="1" aria-label="Normal speed">1×</button>
+                <button class="speed" data-speed="2" aria-label="Double speed">2×</button>
+                <button class="speed" data-speed="4" aria-label="Quadruple speed">4×</button>
+              </div>
+            </div>
+            <div class="shift-message" id="shift-message" role="status" aria-live="polite"></div>
+            <div class="shift-result" id="shift-result" hidden></div>
+
+            <div class="shift-metrics">
+              <div><span>Target</span><strong id="shift-target">9</strong></div>
+              <div><span>Selesai</span><strong id="shift-served">0</strong></div>
+              <div><span>Purata tunggu</span><strong id="shift-avg-wait">–</strong></div>
+              <div><span>Pertukaran</span><strong id="shift-turns">3</strong></div>
+            </div>
+
+            <div class="section-head compact">
+              <span>Counter coverage</span>
+              <span class="section-meta" id="shift-counter-meta">1 officer + 1 clerk</span>
+            </div>
+            <div class="shift-counters" id="shift-counters"></div>
+
+            <div class="footnote">
+              Shift challenge ialah permainan mini sintetik untuk prototaip latihan. Peraturan tenaga, tempo
+              perkhidmatan dan pertukaran staf direka untuk permainan ini sahaja — bukan dasar PERKESO sebenar.
+            </div>
+          </section>
+
           <!-- Explore ------------------------------------------------------------->
           <section class="tabpane is-active" id="pane-explore" role="tabpanel" aria-labelledby="tab-btn-explore">
             <div class="section-head">
@@ -217,11 +290,17 @@
           <div class="intro-kicker">PERKESO Keningau · Prototaip Fasa 0 · Fiksyen</div>
           <h2 id="intro-title">Selamat datang ke pejabat latihan</h2>
           <p class="intro-lead" id="intro-lead">
-            Ini <strong>bukan lagi permainan penuh</strong>. Buat masa ini anda boleh meneroka pejabat 3D dan menonton
-            simulasi giliran pelanggan. Pilih cara untuk mula:
+            Ini <strong>prototaip fiksyen dengan satu permainan mini</strong>. Cuba Shift Challenge untuk mengurus
+            kaunter dan pelanggan, atau teroka pejabat 3D dan tonton simulasi giliran. Pilih cara untuk mula:
           </p>
           <div class="intro-choices">
-            <button class="intro-choice" id="intro-queue-choice" type="button" data-autofocus>
+            <button class="intro-choice intro-choice-primary" id="intro-shift-choice" type="button" data-autofocus>
+              <span class="intro-choice-tag">Permainan mini · 2 minit</span>
+              <strong>Main Shift Challenge</strong>
+              <small>Jadi Floor Coordinator: pastikan dua kaunter sentiasa ada 1 pegawai + 1 kerani, tukar staf sebelum tenaga mereka rendah, dan capai sasaran pelanggan.</small>
+              <span class="intro-choice-cta">Mula syif →</span>
+            </button>
+            <button class="intro-choice" id="intro-queue-choice" type="button">
               <span class="intro-choice-tag">Demo langsung</span>
               <strong>Tengok simulasi pelanggan</strong>
               <small>Buka <b>Queue demo</b>. Pelanggan masuk, menunggu dan dipanggil ke dua kaunter. Tekan <b>Play</b> atau <b>+5 s</b>.</small>
@@ -252,6 +331,10 @@
           </div>
           <div class="help-grid">
             <article>
+              <h3>Shift · main permainan mini</h3>
+              <p id="help-shift-copy">Tab Shift: tekan <b>Mula Syif</b>. Anda ada 2 minit untuk menyelesaikan <b>9 pelanggan</b> dan menamatkan syif dengan tenaga terendah kedua-dua staf kaunter <b>≥35%</b>. Tenaga turun semasa di kaunter dan pulih di meja; di bawah 45% perkhidmatan jadi lebih perlahan. Anda ada <b>3 pertukaran</b> — pilih pengganti dan tekan <b>Ganti</b>. Kaunter sentiasa 1 pegawai + 1 kerani.</p>
+            </article>
+            <article>
               <h3>Explore · lihat pejabat</h3>
               <p>Pilih pandangan seperti <b>Entrance</b>, <b>Counters</b> atau <b>Top-down</b>. Di 3D: seret untuk pusing, skrol untuk zum, klik kanan + seret untuk pan. <b>Cutaway ceiling</b> dan <b>Scene labels</b> membantu melihat susun atur. Tab ini pameran sahaja.</p>
             </article>
@@ -264,17 +347,20 @@
               <p>Senarai 17 kakitangan rekaan dengan peranan, kod badge sintetik dan tempat kerja. Setiap orang ada model 3D sendiri.</p>
             </article>
             <article>
-              <h3>Sedang dibina</h3>
-              <p>Versi ini ialah asas Fasa 0. Belum ada pemain, misi atau skor — anda memerhati pejabat dan simulasi giliran. Mod permainan sebenar akan ditambah selepas ini.</p>
+              <h3>Had prototaip</h3>
+              <p>Ini permainan mini sintetik pertama, bukan simulasi operasi sebenar. Semua nama, badge, kategori tiket, masa dan peraturan tenaga adalah rekaan. Ia belum ada pemain 3D bebas, dialog atau simpanan data.</p>
             </article>
           </div>
           <div class="help-callout"><strong>Tip:</strong> Jika animasi kelihatan perlahan, peranti ini mungkin menggunakan WebGL perisian (SwiftShader/llvmpipe); status GPU tertera di bawah panel. Ini bukan kerosakan aplikasi.</div>
           <div class="overlay-actions">
             <button class="btn" id="help-close-2" type="button">Tutup</button>
-            <button class="btn btn-primary" id="help-open-queue" type="button">Buka Queue demo</button>
+            <button class="btn" id="help-open-queue" type="button">Buka Queue demo</button>
+            <button class="btn btn-primary" id="help-open-shift" type="button">Buka Shift Challenge</button>
           </div>
         </section>
       </div>
+
+      <div id="scene-wipe" class="scene-wipe" aria-hidden="true"></div>
 
       <div id="loading" class="loading">
         <div class="loading-inner">

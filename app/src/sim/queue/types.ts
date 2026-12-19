@@ -54,6 +54,8 @@ export interface ScenarioDefinition {
   name: string;
   shortName: string;
   description: string;
+  /** Present only for synthetic gameplay scenarios used by the Shift mode. */
+  gameOnly?: boolean;
   seed: number;
   initialWaiting: number;
   initialWaitingSpacingSeconds: number;
@@ -184,6 +186,7 @@ export type SimEventType =
   | 'service_start'
   | 'service_complete'
   | 'exit'
+  | 'staff_change'
   | 'reset';
 
 export interface SimEvent {

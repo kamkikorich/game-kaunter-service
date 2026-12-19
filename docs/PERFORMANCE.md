@@ -1,7 +1,7 @@
-# Performance Report — Phase 0
+# Performance Report — Phase 0 + follow-up
 
 - **Date:** 2026-12-19 (Asia/Kuching)
-- **Status:** CPU / software-WebGL baselines recorded. **RTX 4080 measurement not possible inside the sandbox; host validation is the top open verification step.**
+- **Status:** CPU / software-WebGL baselines recorded and re-run after the follow-up Shift game/onboarding pass. **RTX 4080 measurement not possible inside the sandbox; host validation is the top open verification step.**
 - **Raw evidence:** `renders/bench/hardware_probe.txt`, `renders/bench/web_swiftshader_*.json`, `renders/bench/blender_cpu_renders.jsonl`, `renders/bench/gltf_validation.json`.
 
 ---
@@ -32,20 +32,21 @@ Full command outputs: `renders/bench/hardware_probe.txt`. The limitation is envi
 - `runBenchmark` records main-loop frame intervals for the requested duration (samples are limited on software rendering because each frame takes hundreds of ms), then times 12 synchronous renders with `gl.finish()`. It records renderer info, quality, draw calls, triangles, pixel ratio, load time and errors.
 - Benchmark runs: Lite 1440×900 for 10 s; Balanced, High and Lite-1280×720 for 8 s. One run per configuration; small sample counts mean these are indicators, not statistically robust distributions.
 - Under SwiftShader, antialiasing is disabled in Lite; the app auto-selects Lite when it detects a software renderer. Quality was forced with `setQuality` for comparisons.
+- The follow-up separates the visual animation dt (0.1 s cap) from the simulation dt (1 s cap) so that low-fps/software runs advance the Shift clock and queue near wall time. This means the benchmark's 8–10 s window now includes more simulated guests/passes than the earlier baseline; draw calls, triangles and fps are not directly comparable to the prior numbers. The figures below are the final follow-up run.
 
 ### Results (software WebGL — not GPU results)
 
 | Run | Quality | Viewport (CSS) | Internal pixel ratio | FPS | Avg frame | p95 frame | Avg sync-render | Draw calls | Triangles (incl. shadow pass) | Load to ready |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `web_swiftshader_lite_1440x900.json` | Lite | 1440×900 | 0.82 | **1.40** | 712.8 ms | 883.3 ms | 288.5 ms | 527 | 898,306 | 6.95 s |
-| `web_swiftshader_balanced_1440x900.json` | Balanced | 1440×900 | 1.0 | **0.77** | 1299.95 ms | 1350.0 ms | 316.2 ms | 1027 | 1,761,238 | 7.58 s |
-| `web_swiftshader_high_1440x900.json` | High | 1440×900 | 1.0 | **0.93** | 1071.37 ms | 1266.7 ms | 288.5 ms | 1027 | 1,761,238 | 6.90 s |
-| `web_swiftshader_lite_1280x720.json` | Lite | 1280×720 | 0.82 | **1.63** | 612.79 ms | 633.3 ms | 151.0 ms | 533 | 899,990 | 6.77 s |
+| `web_swiftshader_lite_1440x900.json` | Lite | 1440×900 | 0.82 | **1.14** | 880.27 ms | 900.0 ms | 198.96 ms | 542 | 941,806 | 7.35 s |
+| `web_swiftshader_balanced_1440x900.json` | Balanced | 1440×900 | 1.0 | **0.89** | 1123.76 ms | 1333.3 ms | 320.67 ms | 1055 | 1,848,234 | 7.57 s |
+| `web_swiftshader_high_1440x900.json` | High | 1440×900 | 1.0 | **0.87** | 1155.52 ms | 1416.6 ms | 266.5 ms | 1041 | 1,801,922 | 7.49 s |
+| `web_swiftshader_lite_1280x720.json` | Lite | 1280×720 | 0.82 | **1.55** | 645.8 ms | 666.7 ms | 145.12 ms | 547 | 943,488 | 6.79 s |
 
 **Interpretation**
-- These numbers describe CPU rasterisation via SwiftShader on 16 threads, not GPU throughput. ~1.4 fps at Lite and sub-1 fps with shadows is expected for a 0.9–1.8 M-triangle scene with hundreds of draw calls under software rendering. Frame time is 0.6–1.3 s; 12 synchronous renders take 0.15–0.32 s each.
+- These numbers describe CPU rasterisation via SwiftShader on 16 threads, not GPU throughput. ~1.1–1.6 fps at Lite and ~0.9 fps with shadows is expected for a ~0.9–1.8 M-triangle scene with hundreds of draw calls under software rendering. Frame time is 0.6–1.4 s; 12 synchronous renders take 0.15–0.32 s each. Sample counts are small (6–12 frames over 8–10 s); treat these as indicators only.
 - The internal pixel ratio is 0.82 in Lite, so the actual backbuffer at 1440×900 is ≈1181×738; High/Balanced render at 1.0 (1440×900 pre-DPR cap) in this test.
-- Shadows roughly double draw calls/triangles (527→1027; 0.90M→1.76M tris) because the shadow pass is included in renderer.info. High and Balanced report the same draw counts because both enable a directional shadow map; the map resolution/settings differ.
+- Shadows roughly double draw calls/triangles (Lite 542 → Balanced 1055; ~0.94M → ~1.85M tris) because the shadow pass is included in renderer.info. High and Balanced report similar draw counts because both enable a directional shadow map; map resolution/settings and the particular guests active at the sample time differ. Follow-up baselines include more simulated guests than the earlier run because the sim clock now tracks wall time more closely.
 - Load-to-ready ~6.8–7.6 s on software WebGL with 39 MB of character GLBs + 19.9 MB environment; under a hardware GPU, decompression/upload and shader compilation are still expected to dominate local load time. No network throttling was applied.
 - These results do **not** demonstrate the PRD target (60 fps at 1440p High on an RTX 4080). They establish that the application is fully runnable and testable in a CPU-only environment and provide reference configurations (draw calls, triangle counts) for optimizing on a real GPU.
 
@@ -161,6 +162,9 @@ npm run build
 node scripts/validate_assets.mjs
 node scripts/e2e_check.mjs        # requires the server on 127.0.0.1:4173
 node scripts/ui_check.mjs
+node scripts/onboarding_check.mjs
+node scripts/shift_check.mjs
+node scripts/shift_tabs_check.mjs
 node scripts/benchmark.mjs <out.json> '?scenario=busy&autoplay=1&labels=0' <seconds>
 ```
 

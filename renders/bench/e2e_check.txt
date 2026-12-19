@@ -1,5 +1,5 @@
 BOOT {"ready":true,"error":null}
-INITIAL {"staffActors":17,"customers":6,"tabs":["Explore","Queue demo","Cast 17"],"views":10,"cards":2,"rosterRows":17}
+INITIAL {"staffActors":17,"customers":6,"tabs":["Shift","Explore","Queue demo","Cast 17"],"views":10,"cards":2,"rosterRows":17}
 SIM_CHUNKS
 {"time":10,"waiting":5,"seated":3,"queue":2,"completed":0,"active":8,"actors":8,"seatedOk":3,"seatedBad":0,"queueOk":2,"counterOk":2,"problems":[],"clips":{"Talk":2,"Idle":3,"SitIdle":3}}
 {"time":20,"waiting":6,"seated":3,"queue":3,"completed":0,"active":9,"actors":9,"seatedOk":3,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"Idle":4,"SitIdle":3}}

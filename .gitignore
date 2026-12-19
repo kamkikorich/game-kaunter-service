@@ -16,3 +16,6 @@ renders/web/.capture_*.log
 
 # Blender backup files
 *.blend1
+
+# QA screenshots produced by browser checks (not curated evidence)
+renders/qa/

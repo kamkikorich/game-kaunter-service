@@ -1,0 +1,31 @@
+{
+ "introBefore": {
+  "introVisible": true,
+  "helpVisible": false,
+  "paused": true,
+  "focused": "intro-shift-choice",
+  "tab": "explore",
+  "tabs": 4
+ },
+ "afterQueue": {
+  "introVisible": false,
+  "paused": false,
+  "tab": "queue",
+  "activeTabLabel": "Queue demo",
+  "playLabel": "Pause"
+ },
+ "simMoves": true,
+ "helpOpen": {
+  "helpVisible": true,
+  "focusedInside": true
+ },
+ "afterEsc": {
+  "helpVisible": false,
+  "panelCollapsed": false,
+  "focusId": "btn-help"
+ },
+ "helpViaKey": true,
+ "panelAfterEscape": true,
+ "errors": []
+}
+ONBOARDING_RESULT PASS

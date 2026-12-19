@@ -1,0 +1,127 @@
+{
+ "intro": {
+  "visible": true,
+  "focused": "intro-shift-choice",
+  "tabs": [
+   "Shift",
+   "Explore",
+   "Queue demo",
+   "Cast 17"
+  ],
+  "phase": null,
+  "paused": true
+ },
+ "started": {
+  "tab": "shift",
+  "phase": "running",
+  "paused": false,
+  "startHidden": true,
+  "pauseHidden": false,
+  "tabs": [
+   "Shift",
+   "Explore",
+   "Queue demo",
+   "Cast 17"
+  ],
+  "counters": [
+   {
+    "id": "counter_1",
+    "staff": "Encik Daniel M.",
+    "stamina": 100,
+    "options": 8
+   },
+   {
+    "id": "counter_2",
+    "staff": "Puan Farah N.",
+    "stamina": 100,
+    "options": 5
+   }
+  ]
+ },
+ "paused": {
+  "phaseLabel": "Dijeda",
+  "pauseLabel": "Sambung",
+  "simPaused": true,
+  "preCounters": [
+   "staff_daniel",
+   "staff_farah"
+  ]
+ },
+ "selectValue": "staff_farhan",
+ "rotated": {
+  "rotationsUsed": 1,
+  "rotationsLeft": 2,
+  "counter1Staff": "Encik Farhan I.",
+  "counter1StaffId": "staff_farhan",
+  "chosenId": "staff_farhan",
+  "actorLocation": {
+   "kind": "counter",
+   "counterId": "counter_1",
+   "label": "Kaunter 1 · Officer"
+  },
+  "counter1ActorIsAtCounter": true,
+  "message": "Encik Farhan I. mengambil alih Kaunter 1.",
+  "queueStaffing": {
+   "counterStaffCount": 2,
+   "officerStaffId": "staff_farhan",
+   "clerkStaffId": "staff_farah",
+   "invariant": "Exactly 2 counter staff at all times: 1 officer + 1 clerk"
+  }
+ },
+ "ended": {
+  "phase": "ended",
+  "elapsed": 120,
+  "paused": true,
+  "result": {
+   "served": 10,
+   "targetServed": 9,
+   "passed": false,
+   "stars": 0,
+   "rotationsUsed": 1,
+   "avgWaitSeconds": 41,
+   "maxWaitSeconds": 72.6,
+   "counterEnergy": 0,
+   "energyRequired": 35,
+   "elapsedSeconds": 120,
+   "activeRemaining": 10
+  },
+  "resultVisible": true,
+  "resultText": "KEPUTUSAN SYIF Belum lulus Tenaga kaunter terendah ialah 0%; perlu sekurang-kurangnya 35%. ★★★ SELESAI 10 / 9 pelanggan PURATA MENUNGGU 41 s TENAGA KAUNTER TERENDAH 0% · perlu ≥35% PERTUKARAN DIGUNAKAN 1 / 3",
+  "startLabel": "Cuba Lagi",
+  "startHidden": false,
+  "clock": "00:00"
+ },
+ "replay": {
+  "phase": "running",
+  "rotationsLeft": 3,
+  "elapsed": 0,
+  "paused": false,
+  "resultHidden": true
+ },
+ "help": {
+  "visible": true,
+  "hasShiftCopy": true,
+  "hasShiftButton": true
+ },
+ "loopEnded": {
+  "phase": "ended",
+  "elapsedSeconds": 120,
+  "paused": true,
+  "resultVisible": true,
+  "result": {
+   "served": 10,
+   "targetServed": 9,
+   "passed": false,
+   "stars": 0,
+   "rotationsUsed": 0,
+   "avgWaitSeconds": 41.8,
+   "maxWaitSeconds": 75.1,
+   "counterEnergy": 0,
+   "energyRequired": 35,
+   "elapsedSeconds": 120,
+   "activeRemaining": 10
+  }
+ },
+ "errors": []
+}
+SHIFT_UI_RESULT PASS

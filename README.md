@@ -1,10 +1,10 @@
 # PERKESO Keningau — 3D Office Simulator
 
-**Phase 0 foundation · original fictional training prototype**
+**Phase 0 foundation + playable Shift mini-game · original fictional training prototype**
 
 ![Populated entrance view of the 3D PERKESO Keningau office prototype](renders/environment/01_entrance_hero_populated.png)
 
-A reusable, documented and interactive foundation for a 3D simulation of a fictional PERKESO Keningau office. It contains an original 3D office environment, 17 staff prototypes and 4 synthetic customer prototypes, a procedural animation library, a navigation grid, and an isolated customer-queue simulation.
+A reusable, documented and interactive foundation for a 3D simulation of a fictional PERKESO Keningau office — with a **playable Shift Challenge mini-game**. It contains an original 3D office environment, 17 staff prototypes and 4 synthetic customer prototypes, a procedural animation library, a navigation grid, an isolated customer-queue simulation and a small game layer where you manage two service counters for two minutes.
 
 > **Important:** This is an unofficial, fictional prototype. All people, badges, names, ticket numbers, scenarios and service-time policies are synthetic. It is not connected to any PERKESO production system, does not contain real personal data, and does not make statutory eligibility decisions. Dimensions, finishes and queue rules are creative Phase 0 proposals, not verified operating facts.
 
@@ -31,16 +31,26 @@ npm run preview     # http://127.0.0.1:4173/
 
 The app loads its GLB assets from `../assets/gltf` (configured as Vite's `publicDir`), so there is a single canonical binary asset location shared with Blender.
 
+### Mula bermain (Bahasa Melayu)
+
+1. Buka `http://127.0.0.1:4173/` — kad alu-aluan akan muncul. Tekan **Main Shift Challenge**.
+2. Tekan **Mula Syif**. Sasaran: selesaikan **9 pelanggan** dan tamatkan syif dengan tenaga terendah kedua-dua staf kaunter **≥35%** dalam **2 minit**.
+3. Tenaga turun semasa di kaunter dan pulih di meja. Bila tenaga menghampiri 45%, pilih pengganti pada kad kaunter dan tekan **Ganti** (maksimum 3 pertukaran).
+4. Guna **Jeda/Sambung** untuk merancang dan **1×/2×/4×** untuk laju. Keputusan dan bintang dipaparkan pada akhir syif; tekan **Cuba Lagi** untuk mengulang.
+5. Tab lain: **Explore** (lawatan 3D), **Queue demo** (simulasi giliran) dan **Cast** (17 kakitangan rekaan). Butang **?** membuka panduan pada bila-bila masa.
+
 ### Controls
 
 - **Drag** to orbit, **scroll** to zoom, **right-drag** to pan.
+- **Shift** tab: a two-minute synthetic game — start/pause, 1×/2×/4×, live energy for the two counter staff, up to three relief swaps, objective/result card and stars. See [docs/SHIFT_GAME.md](docs/SHIFT_GAME.md).
 - **Explore** tab: ten camera viewpoints, cutaway ceiling, scene labels, quality selector and a brief-requirements checklist.
 - **Queue demo** tab: four synthetic scenarios, Play/Pause, +5 s, Reset, 1×/2×/4× speed, two counter cards, live tickets and event stream.
 - **Cast** tab: the 17-person fictional roster and where each person is working.
 - Press **Esc** to hide or show the right-hand console.
-- On a bare URL, a Malay-first welcome card explains what works now and offers **Tengok simulasi pelanggan** (opens Queue demo and starts it) or **Teroka pejabat**. Press **?** or the **?** button in the panel at any time for the in-app guide.
-- URL parameters: `?tab=explore|queue|cast`, `?view=entrance|public_left|counters|staff|consult|manager|archive|pantry|top|exterior`, `?scenario=calm|busy|surge|assisted`, `?quality=lite|balanced|high`, `?labels=1`, `?autoplay=0`, `?speed=2`.
+- On a bare URL, a Malay-first welcome card explains the prototype and offers **Main Shift Challenge** (opens Shift mode and starts playing), **Tengok simulasi pelanggan** (opens Queue demo and starts it) or **Teroka pejabat**. Press **?** or the **?** button in the panel at any time for the in-app guide.
+- URL parameters: `?tab=shift|explore|queue|cast`, `?view=entrance|public_left|counters|staff|consult|manager|archive|pantry|top|exterior`, `?scenario=calm|busy|surge|assisted`, `?quality=lite|balanced|high`, `?labels=1`, `?autoplay=0`, `?speed=2`.
 
+![Shift Challenge winning result](renders/web/18_shift_passed.png)
 ![Queue demo tab](renders/web/05_queue_demo_busy.png)
 ![Cutaway floor plan with labels](renders/web/04_explore_topdown_labels.png)
 
@@ -56,6 +66,7 @@ The app loads its GLB assets from `../assets/gltf` (configured as Vite's `public
 | Animation | Idle, Walk, SitIdle, SitType, Talk, Serve; procedural FK clips baked in Blender | `tools/blender/char_animations.py` · `renders/characters/animation_storyboard.png` |
 | Navigation | Deterministic 2D grid, A* with corner-cut prevention and line-of-sight smoothing; public-zone nav plan | `app/src/scene/navGrid.ts`, `app/src/scene/publicNav.ts` · `app/tests/nav.test.ts` |
 | Queue prototype | Isolated deterministic domain model with synthetic scenarios, staff-role invariant, queue/seats/overflow and a 3D actor layer | `app/src/sim/queue/` · `app/src/scene/CustomerSystem.ts` · `app/tests/queue.test.ts` |
+| Shift Challenge game | Two-minute playable mini-game: 9-guest target, staff energy/fatigue, 3 relief swaps, 3D counter handover, one-officer + one-clerk invariant, pass/fail result and stars | `app/src/game/ShiftGame.ts` · `docs/SHIFT_GAME.md` · `renders/web/15`–`18` |
 | Web foundation | Three.js + Vite + TypeScript app with camera director, character library, quality levels, labels, accessibility and debug API | `app/` · `renders/web/` |
 | Research & evaluation | Stack, rendering, character, navigation and performance evaluations with sources | `TECH_STACK.md`, `docs/RESEARCH.md` |
 | Performance | Reproducible benchmarks and honest limitations of the sandbox | `docs/PERFORMANCE.md`, `renders/bench/` |
@@ -74,7 +85,7 @@ The app loads its GLB assets from `../assets/gltf` (configured as Vite's `public
 - [WORKFLOW.md](WORKFLOW.md) — reproducible asset, code, validation and evidence workflow.
 - [TECH_STACK.md](TECH_STACK.md) — stack decisions and evaluations (Blender, Three.js, WebGL, WebGPU, navigation).
 
-Deep-dive notes: [RESEARCH.md](docs/RESEARCH.md), [PERFORMANCE.md](docs/PERFORMANCE.md), [ASSET_LICENSES.md](docs/ASSET_LICENSES.md), [EVIDENCE.md](docs/EVIDENCE.md).
+Deep-dive notes: [SHIFT_GAME.md](docs/SHIFT_GAME.md), [RESEARCH.md](docs/RESEARCH.md), [PERFORMANCE.md](docs/PERFORMANCE.md), [ASSET_LICENSES.md](docs/ASSET_LICENSES.md), [EVIDENCE.md](docs/EVIDENCE.md).
 
 ### Repository map
 
@@ -92,7 +103,7 @@ Deep-dive notes: [RESEARCH.md](docs/RESEARCH.md), [PERFORMANCE.md](docs/PERFORMA
 ├── tools/
 │   ├── blender/              environment/character/animations/render scripts
 │   └── textures/             original texture, clothing, sign and art generators
-├── app/                      Vite + TypeScript + Three.js application, domain model, tests, browser scripts
+├── app/                      Vite + TypeScript + Three.js application, domain model, game layer, tests, browser scripts
 ├── scripts/                  environment/character render sets, cast & storyboard compositors
 └── renders/                  screenshots, cast boards, benchmark JSON and validation reports
 ```
@@ -102,11 +113,14 @@ Deep-dive notes: [RESEARCH.md](docs/RESEARCH.md), [PERFORMANCE.md](docs/PERFORMA
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `cd app && npx tsc --noEmit` | pass |
-| Unit tests | `cd app && npm test` | 20 tests / 3 files pass |
+| Unit tests | `cd app && npm test` | 30 tests / 4 files pass |
 | Production build | `cd app && npm run build` | pass |
 | glTF validation | `cd app && node scripts/validate_assets.mjs` | 22 GLBs, 0 errors, 164 warnings (all `NODE_SKINNED_MESH_NON_ROOT` from Blender's skinned hierarchy) |
 | End-to-end workflow | `node app/scripts/e2e_check.mjs` | pass — 17 staff actors, guest actors matched all seat/lane/counter expectations over a 180 s simulated run |
 | Console controls | `node app/scripts/ui_check.mjs` | pass — tabs, scenario, pause, speed, step, reset, views, labels, cutaway, quality, cast and Esc |
+| Onboarding & help | `node app/scripts/onboarding_check.mjs` | pass — welcome card, focus trap, Escape handling, help button and `?` shortcut |
+| Shift gameplay | `node app/scripts/shift_check.mjs` | pass — start, pause, real UI rotation, finish, replay, main-loop 120 s end |
+| Shift/Queue/Cast interplay | `node app/scripts/shift_tabs_check.mjs` | pass — live counter relief, roster updates, scenario switching, direct `?tab=shift` |
 | Web benchmark | `node app/scripts/benchmark.mjs` | recorded; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
 
 ### Known Phase 0 limitations (summary)
@@ -114,7 +128,8 @@ Deep-dive notes: [RESEARCH.md](docs/RESEARCH.md), [PERFORMANCE.md](docs/PERFORMA
 - **RTX 4080 validation is pending host-level access.** The build sandbox exposes the GPU on PCI but not `/dev/nvidia*` or `/dev/dri`; all renders here used Cycles CPU and all web tests used SwiftShader software WebGL. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for the exact evidence and the host rerun procedure.
 - Characters are semi-realistic MPFB prototypes with shared body topology; they are not final AAA humans. See [CHARACTERS.md](CHARACTERS.md).
 - Queue policies, service times, layout dimensions and signage are fictional placeholders.
-- Counter staff are fixed in this phase (Daniel = officer, Farah = clerk). Rotation is designed as a Phase 1 feature and is not yet implemented.
+- The Queue demo keeps the original counter pair (Daniel = officer, Farah = clerk). Relief rotation exists only inside the Shift game (3 swaps, 9 officer / 6 clerk candidates) and is a synthetic gameplay rule, not verified HR policy.
+- Shift Challenge is a small game layer, not the full Phase 1 game: one deterministic two-minute scenario, no save/load, audio, dialogue or free-roam player; rotating at any time can game the "final energy" criterion; see [docs/SHIFT_GAME.md](docs/SHIFT_GAME.md) for rules and limits.
 - Navigation covers the public customer zone; staff/back-of-house paths, dynamic obstacle avoidance and Recast navmesh integration are Phase 1 work.
 
 ### Licences and credits

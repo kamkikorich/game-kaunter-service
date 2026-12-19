@@ -1,5 +1,10 @@
 // Validates the first-run welcome screen and help overlay.
 import { chromium } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const QA_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'renders', 'qa');
+mkdirSync(QA_DIR, { recursive: true });
 const base = process.env.APP_URL || 'http://127.0.0.1:4173/';
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/home/walt/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome', args: ['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-webgl','--disable-dev-shm-usage'] });
 const errors = [];
@@ -16,8 +21,9 @@ const introBefore = await page.evaluate(() => ({
   paused: window.__OFFICE__.getStats().paused,
   focused: document.activeElement?.id,
   tab: window.__OFFICE__.getStats().tab,
+  tabs: document.querySelectorAll('.tab').length,
 }));
-await page.screenshot({ path: '../renders/web/onboarding_dev.png' });
+await page.screenshot({ path: join(QA_DIR, 'onboarding.png') });
 await page.click('#intro-queue-choice');
 await page.waitForTimeout(350);
 const afterQueue = await page.evaluate(() => ({
@@ -36,7 +42,7 @@ const helpOpen = await page.evaluate(() => ({
   helpVisible: !document.getElementById('help').hidden,
   focusedInside: document.getElementById('help').contains(document.activeElement),
 }));
-await page.screenshot({ path: '../renders/web/help_dev.png' });
+await page.screenshot({ path: join(QA_DIR, 'help.png') });
 await page.keyboard.press('Escape');
 const afterEsc = await page.evaluate(() => ({
   helpVisible: !document.getElementById('help').hidden,
@@ -51,7 +57,7 @@ await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 const panelAfterEscape = await page.evaluate(() => document.querySelector('.panel').classList.contains('is-collapsed'));
 console.log(JSON.stringify({ introBefore, afterQueue, simMoves, helpOpen, afterEsc, helpViaKey, panelAfterEscape, errors }, null, 1));
-const ok = introBefore.introVisible && introBefore.paused && introBefore.focused === 'intro-queue-choice' && introBefore.tab === 'explore'
+const ok = introBefore.introVisible && introBefore.paused && introBefore.focused === 'intro-shift-choice' && introBefore.tab === 'explore' && introBefore.tabs === 4
   && !afterQueue.introVisible && !afterQueue.paused && afterQueue.tab === 'queue' && simMoves
   && helpOpen.helpVisible && helpOpen.focusedInside && !afterEsc.helpVisible && !afterEsc.panelCollapsed && helpViaKey && panelAfterEscape && errors.length === 0;
 console.log('ONBOARDING_RESULT', ok ? 'PASS' : 'FAIL');

@@ -93,6 +93,7 @@ export class QueueSimulation {
   private nextArrivalAt = Infinity;
   private burstLeft = 0;
   private arrivalScheduleComplete = false;
+  private counterServiceMultipliers = new Map<string, number>();
   private stats = {
     arrivedTotal: 0,
     completed: 0,
@@ -130,6 +131,7 @@ export class QueueSimulation {
     this.scheduledArrivals = 0;
     this.burstLeft = this.scenario.burst?.count ?? 0;
     this.arrivalScheduleComplete = false;
+    this.counterServiceMultipliers = new Map();
     this.stats = { arrivedTotal: 0, completed: 0, totalWait: 0, maxWait: 0, waitSamples: 0 };
     this.counters = this.config.counters.map((c) => ({ ...c, phase: 'idle', ticketId: null, since: 0, served: 0 }));
     this.seedInitialWaiting();
@@ -377,7 +379,8 @@ export class QueueSimulation {
     next.calledAt = this.time;
     next.location = { kind: 'counter', counterId: counter.id };
     next.serviceStartsAt = round2(this.time + next.timings.approach);
-    next.serviceEndsAt = round2(next.serviceStartsAt + next.timings.service);
+    const pace = this.counterServiceMultipliers.get(counter.id) ?? 1;
+    next.serviceEndsAt = round2(next.serviceStartsAt + round1(next.timings.service * pace));
     next.leavingEndsAt = null;
     counter.phase = 'approach';
     counter.ticketId = next.id;
@@ -438,6 +441,39 @@ export class QueueSimulation {
     for (let i = 0; i < steps; i += 1) this.stepOnce();
   }
 
+  /**
+   * Affects the service duration of tickets that are called after this call. It is intended for the
+   * synthetic Shift game (tired staff work slower); the queue demo leaves it at 1.
+   */
+  setCounterServiceMultiplier(counterId: string, multiplier: number): void {
+    if (!this.counters.some((c) => c.id === counterId)) throw new Error(`Unknown counter: ${counterId}`);
+    const clamped = Number.isFinite(multiplier) ? Math.min(3, Math.max(1, multiplier)) : 1;
+    if (Math.abs(clamped - 1) < 1e-9) this.counterServiceMultipliers.delete(counterId);
+    else this.counterServiceMultipliers.set(counterId, clamped);
+  }
+
+  /**
+   * Move a relief staff member onto a counter. The officer/clerk roles stay attached to their
+   * counters, so changing the person cannot change the role mix; distinctness and roster IDs
+   * are still validated. The base queue demo keeps its original staffing on reset().
+   */
+  setCounterStaff(counterId: string, staffId: string): void {
+    const counter = this.counters.find((c) => c.id === counterId);
+    if (!counter) throw new Error(`Unknown counter: ${counterId}`);
+    if (!staffId.startsWith('staff_')) {
+      throw new Error('Counter staffing invariant violated: every counter staff member must come from the staff roster');
+    }
+    const other = this.counters.find((c) => c.id !== counterId);
+    if (other && other.staffId === staffId) {
+      throw new Error('Counter staffing invariant violated: the officer and clerk must be two distinct staff members');
+    }
+    const previous = counter.staffId;
+    if (previous === staffId) return;
+    counter.staffId = staffId;
+    validateCounterStaffing(this.counters.map((c) => ({ id: c.id, label: c.label, role: c.role, staffId: c.staffId })));
+    this.recordEvent('staff_change', `${counter.label}: relief staff changed`, undefined, undefined, counter.id);
+  }
+
   getEvents(limit = 12): SimEvent[] {
     return this.events.slice(-limit).map((e) => ({ ...e }));
   }
@@ -486,8 +522,8 @@ export class QueueSimulation {
       location: { ...t.location },
       timings: { ...t.timings },
     }));
-    const officer = this.config.counters.find((c) => c.role === 'officer')!;
-    const clerk = this.config.counters.find((c) => c.role === 'clerk')!;
+    const officer = this.counters.find((c) => c.role === 'officer')!;
+    const clerk = this.counters.find((c) => c.role === 'clerk')!;
     return {
       time: round2(this.time),
       scenarioId: this.scenario.id,

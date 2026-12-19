@@ -1,8 +1,8 @@
 # Product Requirements Document — PERKESO Keningau 3D Office Simulator
 
-- **Version:** 0.1 — Phase 0 foundation
+- **Version:** 0.2 — Phase 0 foundation + post-handover preview
 - **Date:** 2026-12-19
-- **Status:** Phase 0 delivered; Phase 1 not started
+- **Status:** Phase 0 delivered; post-handover onboarding + a minimal Shift Challenge game preview delivered; full Phase 1 not started
 - **Owner:** Phase 0 engineering foundation (handover to the next AI engineering agent)
 - **Classification:** Fictional training prototype; synthetic data only
 
@@ -52,8 +52,13 @@ Out of scope for Phase 0: real customers, real staff, statutory decisions, case 
 | 8 | Performance evaluation on the local RTX 4080 | **Partially done — blocked by sandbox** | Environment discovery + CPU/software benchmarks complete; GPU device inaccessible inside sandbox. Host rerun procedure in `docs/PERFORMANCE.md` |
 | 9 | Screenshots and actual visual evidence | **Done** (final evidence set assembled) | `renders/environment`, `renders/characters`, `renders/web`, `docs/EVIDENCE.md` |
 | 10 | Detailed technical handover | **Done** | `HANDOVER.md`, `WORKFLOW.md`, `PROGRESS.md` |
+| 11 | Post-handover onboarding/help and playable Shift mini-game | **Done** (follow-up, 2026-12-19) | `docs/SHIFT_GAME.md`, `app/src/game/ShiftGame.ts`, screenshots 13–18, tests + browser checks |
 
-Acceptance checks actually run: `npx tsc --noEmit` pass; 20 Vitest tests pass; production Vite build pass; 22 GLBs validated with 0 errors (164 structural warnings); headless workflow and UI checks pass; benchmark JSON and render timings recorded.
+Acceptance checks actually run: `npx tsc --noEmit` pass; 30 Vitest tests pass (4 files); production Vite build pass; 22 GLBs validated with 0 errors (164 structural warnings); headless workflow, console, onboarding, Shift and Shift-tab checks pass; benchmark JSON and render timings recorded.
+
+### 3.1 Post-handover follow-up (2026-12-19)
+
+After the Phase 0 handover the owner reported that the prototype did not feel like a working game. Two sequential follow-up steps were delivered: (1) Malay-first first-run onboarding, persistent in-app help and focus-trapped overlays; (2) a playable two-minute **Shift Challenge** in a new Shift tab. The Shift game is a synthetic preview, not full Phase 1: 9-guest target plus final counter energy ≥35%, 3 relief swaps, star ratings, 3D counter handover, pause/speed and pass/fail results. Rules, evidence, tuning and limits are in `docs/SHIFT_GAME.md`; implementation status is in `PROGRESS.md` §8. Nothing in the follow-up adds production data, statutory logic or verified HR policy.
 
 ---
 
@@ -64,7 +69,7 @@ Acceptance checks actually run: `npx tsc --noEmit` pass; 20 Vitest tests pass; p
 - **FR-ORG-01 (P0, done):** 17 staff members exist as fictional, individually identified prototypes: 1 female manager; 1 male enforcement unit head; 2 male enforcement officers; 1 male employer registration clerk; 1 male senior benefits officer; 2 female benefits & EI officers; 1 female benefits Synergy officer; 1 female senior benefits clerk; 1 male benefits clerk; 2 female ES officers; 1 male ES officer; 1 female accounts clerk; 1 female senior administration clerk; 1 male general assistant. Counts: 9 female, 8 male.
 - **FR-ORG-02 (P0, done):** Every staff member has a unique synthetic badge code and a dedicated rigged GLB with a matching badge.
 - **FR-ORG-03 (P0, done):** The roster, desk map, counter map and manager assignment are machine-checked against the layout.
-- **FR-ORG-04 (P1):** Counter staff rotation over a shift, preserving exactly one officer and one clerk on the counters and freeing/occupying their pod desks accordingly.
+- **FR-ORG-04 (P1, partially delivered as a game preview):** Counter staff rotation during a shift, preserving exactly one officer and one clerk and freeing/occupying pod desks. The Shift mini-game implements 3 player-triggered swaps from synthetic eligibility pools (officer = `Pegawai`, clerk = `Kerani`/general assistant; manager and unit head excluded). Breaks, preferences, a full scheduler and real policy sign-off remain open.
 
 ### 4.2 Office layout (FR-LAY)
 
@@ -91,8 +96,8 @@ Acceptance checks actually run: `npx tsc --noEmit` pass; 20 Vitest tests pass; p
 - **FR-SIM-01 (P0, done):** Isolated, deterministic queue domain with configurable synthetic scenarios, fixed 0.1 s steps, snapshot and event API, and no UI/Three.js imports.
 - **FR-SIM-02 (P0, done):** Staffing invariant enforced by constructor/validator and tests.
 - **FR-SIM-03 (P0, done):** 3D customer actors sync to simulation snapshots: enter, stand at kiosks, wait in the lane or sit in seats, walk to assigned counters, talk while served, leave; queue positions compact when guests are called.
-- **FR-SIM-04 (P0, done):** Browser console exposes Explore, Queue demo and Cast tabs; pause/play/step/reset/speed/scenario controls; live counters, stats, ticket list and event stream.
-- **FR-SIM-05 (P1):** Game objectives, shift progression, counter rotation, player interactions, scoring and feedback.
+- **FR-SIM-04 (P0, done; extended by follow-up):** Browser console exposes Shift, Explore, Queue demo and Cast tabs; pause/play/step/reset/speed/scenario controls; live counters, stats, ticket list and event stream; onboarding/help overlays.
+- **FR-SIM-05 (P1, minimal preview delivered in Shift Challenge):** Shift briefing, objectives (guest target + energy requirement), 120 s progression, up to 3 relief rotations, pausable/speed-adjustable sessions, star/pass/fail feedback and a result card. Richer scenario/difficulty variation, save/load, assessment modes and deeper player interactions remain Phase 1.
 - **FR-SIM-06 (P1):** Persistent save/load of synthetic scenarios and staff assignments; scenario editor/JSON import.
 - **FR-SIM-07 (P1):** Accessible/assisted service representation beyond the synthetic timing multiplier.
 
@@ -127,7 +132,7 @@ These are intentionally **not** guessed in code:
 
 1. **Real organisational structure, unit names, role grades and staff counts** for a production-grade simulation, and whether 17 staff remains the target.
 2. **Real service categories, ticket prefixes, priority rules and eligibility routing** at a Keningau office. Phase 0 categories (`Faedah`, `Majikan`, `Penguatkuasaan`) are synthetic labels only.
-3. **Counter operating model:** fixed officer/clerk pairing vs rotation, break/relief coverage, opening hours, appointment vs walk-in mix, queueing technology and kiosk check-in flow.
+3. **Counter operating model:** fixed officer/clerk pairing vs rotation, break/relief coverage, opening hours, appointment vs walk-in mix, queueing technology and kiosk check-in flow. The Shift preview's 3-swap rotation and relief eligibility are placeholder game rules awaiting real policy input.
 4. **Verified office procedures** for greeting, triage, document checks, escalation and hand-off. None are implemented.
 5. **Accessibility and inclusion requirements:** wheelchair access, priority seating, interpretation/language needs, sensory needs, assisted-service timing, and whether these affect queue priority.
 6. **Physical layout facts:** actual floor area, room adjacency, accessibility compliance, occupancy, security and data-protection constraints, CCTV/signage rules and permitted use of the PERKESO name/identity.
@@ -137,6 +142,7 @@ These are intentionally **not** guessed in code:
 10. **Legal/licence sign-off** for using the fictionalised PERKESO Keningau name and any real-world symbols.
 11. **Audio, voice and language requirements** (Bahasa Melayu/English), and localization scope.
 12. **Data schema requirements** for saving sessions and reporting synthetic analytics.
+13. **Shift Challenge tuning inputs:** realistic energy/rotation/break assumptions, guest targets, wait/energy thresholds and star criteria if the game is ever intended to reflect or train real practice. Current values are synthetic (see `docs/SHIFT_GAME.md`).
 
 Until these are answered, all invented details must remain clearly marked synthetic and should be trivial to replace (scenario config, layout JSON, roster data).
 
@@ -146,7 +152,7 @@ Until these are answered, all invented details must remain clearly marked synthe
 
 | Phase | Theme | Tentative outcomes |
 | --- | --- | --- |
-| 1 | Playable core & host validation | RTX 4080 benchmark, host GPU QA, counter rotation, player movement/interactions, objectives, save/load, navmesh upgrade |
+| 1 | Playable core & host validation | RTX 4080 benchmark, host GPU QA, deepen the shipped Shift preview (more scenarios, richer rotation/break model), player movement/interactions, save/load, navmesh upgrade |
 | 2 | Content & narrative | More characters/hair/attire, dialogue and scenario writing, guided tutorial, audio, localisation, richer office props |
 | 3 | Systems depth | Staff scheduling, realistic triage flows only after domain sign-off, accessibility scenarios, reporting/analytics, scenario editor |
 | 4 | Polish & delivery | WebGPU/KTX2/LOD optimization, final character fidelity, automated visual regression, deployment packaging |

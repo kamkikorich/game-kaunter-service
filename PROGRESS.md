@@ -1,24 +1,25 @@
 # Progress — Phase 0 foundation
 
 - **Status date:** 2026-12-19
-- **Phase:** 0 (foundation) — delivered; Phase 1 not started
+- **Phase:** 0 (foundation) — delivered; post-handover follow-up delivered onboarding + a minimal Shift game preview; full Phase 1 not started
 - **Repository:** `/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/perkeso-keningau-office-simulator`
-- **Headline:** The office, 21 rigged characters, six animation clips, navigation, queue prototype, browser app, tests, performance baselines, renders and required documentation are in place. The only Phase 0 item that could not be fully completed is direct RTX 4080 measurement inside this sandbox (GPU device nodes are unavailable); a host rerun procedure is documented.
+- **Headline:** The office, 21 rigged characters, six animation clips, navigation, queue prototype, browser app, tests, performance baselines, renders and required documentation are in place. A follow-up pass now adds first-run onboarding/help and a playable two-minute **Shift Challenge** mini-game. The only Phase 0 item that could not be fully completed is direct RTX 4080 measurement inside this sandbox (GPU device nodes are unavailable); a host rerun procedure is documented.
 
 ---
 
 ## 1. Deliverables checklist
 
-- [x] Project documentation: `AGENTS.md`, `PRD.md`, `HANDOVER.md`, `PROGRESS.md`, `GAME_DESIGN.md`, `OFFICE_LAYOUT.md`, `CHARACTERS.md`, `CUSTOMER_SCENARIOS.md`, `WORKFLOW.md`, `TECH_STACK.md`, plus `README.md`, `docs/RESEARCH.md`, `docs/PERFORMANCE.md`, `docs/ASSET_LICENSES.md`, `docs/EVIDENCE.md`, `THIRD_PARTY_NOTICES.md`.
+- [x] Project documentation: `AGENTS.md`, `PRD.md`, `HANDOVER.md`, `PROGRESS.md`, `GAME_DESIGN.md`, `OFFICE_LAYOUT.md`, `CHARACTERS.md`, `CUSTOMER_SCENARIOS.md`, `WORKFLOW.md`, `TECH_STACK.md`, plus `README.md`, `docs/SHIFT_GAME.md`, `docs/RESEARCH.md`, `docs/PERFORMANCE.md`, `docs/ASSET_LICENSES.md`, `docs/EVIDENCE.md`, `THIRD_PARTY_NOTICES.md`.
 - [x] Repository structure: `references/`, `docs/`, `assets/{source,gltf}`, `tools/{blender,textures}`, `app/`, `scripts/`, `renders/`.
 - [x] Original 3D office environment built and exported: 24 × 18 × 3.3 m, 18 GLB nodes, 395,872 tris, 19.9 MB; editable `.blend` and generator scripts.
 - [x] Reusable 17 staff + 4 customer prototypes: 21 rigged GLBs, unique staff badges, 6 animation clips each; validation 0 errors.
 - [x] Animation foundations: procedural clips, runtime animator with crossfades, storyboard evidence.
 - [x] Navigation foundations: 0.2 m grid, A* + smoothing, public nav plan, seat/kiosk/counter/exit integration, tests.
 - [x] Isolated queue prototype: pure domain, deterministic scenarios, staffing invariant, snapshot/events, 3D actors, UI.
+- [x] Post-handover onboarding, in-app help and playable Shift Challenge mini-game (see §8).
 - [x] Blender / Three.js / WebGL / WebGPU evaluation: decisions and sources in `TECH_STACK.md` + `docs/RESEARCH.md`.
 - [ ] **RTX 4080 performance numbers measured on the GPU** — blocked in sandbox; baseline CPU/software numbers + host rerun instructions delivered; see `docs/PERFORMANCE.md`.
-- [x] Screenshots and visible evidence: 10 Blender environment renders, cast boards, animation storyboard, browser screenshots (final set).
+- [x] Screenshots and visible evidence: 10 Blender environment renders, cast boards, animation storyboard, browser screenshots (final set: 18 numbered images plus a raw scene, including onboarding, help and Shift gameplay).
 - [x] Detailed technical handover.
 
 ---
@@ -28,12 +29,15 @@
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `cd app && npx tsc --noEmit` | pass |
-| Unit tests | `cd app && npm test` | 3 files, 20 tests pass (queue, nav, roster) |
-| Production build | `cd app && npm run build` | pass (JS ~973 kB / gzip ~290 kB; CSS ~27.6 kB) |
+| Unit tests | `cd app && npm test` | 4 files, 30 tests pass (queue, nav, roster, shift) |
+| Production build | `cd app && npm run build` | pass (JS ~996 kB / gzip ~296 kB; CSS ~38 kB / gzip ~11.3 kB) |
 | glTF validation | `cd app && node scripts/validate_assets.mjs` | 22 GLBs, 0 errors, 164 warnings (all `NODE_SKINNED_MESH_NON_ROOT`) |
 | E2E browser workflow | `node app/scripts/e2e_check.mjs` | PASS: 17 staff actors, busy scenario over 180 s; 10 completed, 22 guest actors; every simulated seat/lane/counter matched actor position/clip; 0 errors |
 | UI controls | `node app/scripts/ui_check.mjs` | PASS: tabs, scenario, pause, speed, +5 s, reset, views, labels, cutaway, quality, cast, Esc; 0 errors |
-| Web benchmark | `node app/scripts/benchmark.mjs` | Lite 1440×900 1.40 fps; Balanced 0.77 fps; High 0.93 fps (SwiftShader; not RTX data) |
+| Onboarding & help | `node app/scripts/onboarding_check.mjs` | PASS: welcome card, primary Shift CTA, focus trap, Escape, help button and `?` shortcut |
+| Shift gameplay | `node app/scripts/shift_check.mjs` | PASS: start, pause, real UI rotation, debug-stepped finish, replay, and main-loop 4× finish at 120 s |
+| Shift/Queue/Cast interplay | `node app/scripts/shift_tabs_check.mjs` | PASS: live relief names, roster locations, scenario switching, direct `?tab=shift` |
+| Web benchmark | `node app/scripts/benchmark.mjs` | Lite 1440×900 1.14 fps; Balanced 0.89 fps; High 0.87 fps; Lite 1280×720 1.55 fps (SwiftShader; not RTX data) |
 | Blender final renders | `./scripts/render_environment_set.sh` | 10 stills, Cycles CPU; timings recorded (see `renders/bench/blender_cpu_renders.jsonl`) |
 | Character evidence | `./scripts/render_character_evidence.sh` | 21 cards, staff board, customer board, storyboard (rendered 22:14; Rahman card refreshed after songkok removal) |
 
@@ -46,17 +50,18 @@
 | Item | Value |
 | --- | --- |
 | Interior | 24 × 18 × 3.3 m, 432 m² |
-| Counters | 2 (staffed: Daniel officer / Farah clerk); 16 pod desks + 1 manager desk |
+| Counters | 2 (Queue demo: Daniel officer / Farah clerk; Shift can rotate among 9 officer + 6 clerk relief candidates); 16 pod desks + 1 manager desk |
+| Shift Challenge | 2 min, target 9 guests, final lowest counter energy ≥35%, 3 rotations, 3 stars; 9 officer + 6 clerk candidates |
 | Waiting seats / queue places / overflow | 16 / 3 / 4 |
 | Staff prototypes | 17 (9F/8M), avg 22,602 tris, 30.29 MB total |
 | Customer prototypes | 4, avg 21,640 tris, 7.03 MB total |
 | All character GLBs | 37.33 MB, avg 1.78 MB, 470,794 tris total, 6 clips each |
 | Environment GLB | 19.91 MB, 395,872 tris, 18 mesh nodes, 107 materials, 42 images |
 | Busy scenario peak observed in e2e run | 24 active tickets around 170 s; 16 seated + 3 lane + overflow at peak |
-| Software WebGL (Lite, 1440×900) | 1.40 fps, avg 713 ms/frame, 527 draw calls, 898k tris, load 6.9 s |
-| Software WebGL (Balanced, 1440×900) | 0.77 fps, 1027 draw calls (shadow pass), 1.76M tris |
-| Software WebGL (High, 1440×900) | 0.93 fps, 1027 draw calls, 1.76M tris |
-| Software WebGL (Lite, 1280×720) | 1.63 fps, avg 613 ms/frame |
+| Software WebGL (Lite, 1440×900) | 1.14 fps, avg 880 ms/frame, 542 draw calls, 942k tris, load 7.3 s |
+| Software WebGL (Balanced, 1440×900) | 0.89 fps, 1055 draw calls (shadow pass), 1.85M tris |
+| Software WebGL (High, 1440×900) | 0.87 fps, 1041 draw calls, 1.80M tris |
+| Software WebGL (Lite, 1280×720) | 1.55 fps, avg 646 ms/frame |
 | GPU (RTX 4080) | **Not measurable inside the sandbox**; host protocol available |
 | Blender final stills | 1600×900, 44–52 samples, Cycles CPU (times vary 25–106 s incl. GLB import) |
 
@@ -101,7 +106,8 @@
 - Only the fixed public-zone nav grid; staff/back-of-house navigation absent; seat approach/slide is scripted.
 
 ### App/UI
-- No game objectives, save/load, free-roam avatar, audio or settings persistence.
+- The Shift mini-game now has objectives/result feedback; still no save/load, free-roam avatar, audio, difficulty selector or settings persistence.
+- Shift weaknesses: only final counter energy is scored (a very late swap can inflate it); the game is deterministic with one preset; rotation is allowed mid-service; 3D actors lag at 4× speeds; the Shift tab shares the Queue simulation lane, so switching to a Queue scenario abandons an active shift.
 - Software WebGL is extremely slow (~1–2 fps); loading takes ~7 s from local dev server. GPU host performance is unknown.
 - Extreme viewport sizes not fully audited; right console covers ~28% of a 1440 px screen. Mobile layout is responsive at basic CSS breakpoints but not tested on devices.
 - A11y: keyboard/ARIA basics implemented, reduced-motion CSS, but no formal WCAG/axe audit. Labels have pointer-events disabled; fine.
@@ -126,8 +132,8 @@
 
 ### P1 — Phase 1 playable core
 4. Requirements workshop using `PRD.md` §6 (real categories, procedures, accessibility, legal use of name). Do not implement statutory logic until signed off.
-5. Counter rotation/relief scheduler preserving one officer + one clerk; desk ↔ counter actor transitions; tests for the invariant through rotations/breaks.
-6. Player-facing shift loop: objectives, pause/plan/speed controls, scoring based on flow/coverage/comfort (synthetic); save/load localStorage; scenario editor.
+5. Extend the Shift relief prototype into a fuller rotation/break system (breaks, per-staff preferences/constraints, lowest-energy tracking, Queue demo rotation); preserve the one officer + one clerk invariant and desk ↔ counter transitions.
+6. Extend the Shift game: multiple synthetic scenarios/difficulties, save/load localStorage, scenario editor, deeper briefing/debrief, and playtest with target users for clarity and fairness.
 7. Upgrade navigation to Recast Navigation JS for staff/back-of-house, dynamic gate/doors, crowd avoidance; keep grid tests until parity proven.
 8. Character/animation upgrades: sit/stand one-shots, facial expressions/blinking/lip-sync, more guest/staff diversity (hijab, glasses, age, body size), cleanup any residual emblem, better walk foot planting.
 9. Performance work after host baseline: merge materials/primitives, LODs, KTX2, texture atlases, instancing, shadow tuning; evaluate WebGPU branch.
@@ -153,4 +159,8 @@ Real org structure/roles; real categories/priority/eligibility routing; counter 
 The owner reported that the Phase 0 prototype did not feel like a working game. A follow-up pass is being added sequentially.
 
 - [x] **Step 1 — First-run onboarding and in-app help (2026-12-19).** Bare URL now opens a Malay-first welcome card explaining that this is a prototype (not a full game yet) with two choices: **Tengok simulasi pelanggan** (opens Queue demo and starts the simulation) or **Teroka pejabat**. Simulation is frozen while the welcome card is open. A persistent **?** button / **?** key opens a bilingual-leaning guide describing Explore, Queue demo, Cast and the current limits. Focus is moved into overlays, Tab is trapped, Escape closes an overlay before it collapses the console. Tested by new `app/scripts/onboarding_check.mjs` (pass). All existing UI/E2E/type/tests still pass.
-- [ ] **Step 2 — Playable Shift mode.** See next section / working notes. (To be completed in this follow-up pass.)
+- [x] **Step 2 — Playable Shift Challenge mode (2026-12-19).** A new **Shift** tab provides a two-minute deterministic game: complete at least 9 guests and finish with the lower of the two counter-staff energy values at ≥35%. Staff lose 0.85 energy/second on a counter and recover 1.5/second off it; below 45%/20% service pace becomes 12%/28% slower for new tickets; the player has up to 3 relief swaps from the eligible pools (9 officers, 6 clerks; manager/head excluded). Rotation updates the live `QueueSimulation` staffing, the 3D staff positions (`StaffSystem.applyCounters`), the counter cards, the roster tab and a very brief scene wipe. The Shift tab shows a briefing, countdown/progress, metrics, two generated counter cards with energy bars and relief dropdowns, pause/replay, 1×/2×/4× speeds, a pass/fail result card with reasons, stars based on average wait ≤45 s and final energy ≥60%, and a synthetic-only footnote. The 120 s timer follows a separate simulation clock so slow/software rendering still advances near wall time.
+  - **Files:** `app/src/game/ShiftGame.ts` (new game state/rules), `app/src/sim/queue/{types,scenarios,QueueSimulation}.ts` (game-only scenario, live staffing and service-pace hooks), `app/src/data/roster.ts` (eligibility pools), `app/src/scene/StaffSystem.ts` (live counter placement), `app/src/main.ts`, `app/index.html`, `app/src/styles.css`, tests `app/tests/{shift,queue,roster}.test.ts`, browser checks `scripts/{onboarding,shift,shift_tabs}_check.mjs`, final capture `scripts/capture_showcase.mjs`.
+  - **Balance evidence (deterministic):** no rotation → 10/9 served but final energy 0% → fail; both counters relieved around 80–84 s → pass with 3 stars (avg wait ~41 s, final energy 66–69%); both at 55 s → pass 2 stars (energy ~45%); counter 1 at 40 s + counter 2 at 60 s → fail (lowest 32%); both at 30 s plus one at 70 s → fail (lowest 23.5%).
+  - **Verification:** all 30 Vitest tests pass (7 new Shift tests plus queue/roster hook tests); `onboarding_check`, `shift_check` and `shift_tabs_check` pass on the production build; TypeScript and production build pass. `shift_check` covers real UI clicks for pause/rotation/resume plus a live-loop 4× finish; `shift_tabs_check` verifies clearing/rebuilding through tab and scenario changes. Screenshots: `renders/web/13_onboarding_welcome.png`, `14_help_guide.png`, `15_shift_briefing.png`, `16_shift_in_progress.png`, `17_shift_rotated.png`, `18_shift_passed.png`. Full rules and limits: `docs/SHIFT_GAME.md`.
+  - **Decisions/limits:** gameplay, energy, energy thresholds, star targets and relief eligibility are synthetic prototypes, not HR policy. Only final energy is scored, so a very late swap can game the energy threshold; 3D actors lag at high speed/low fps; switching to a normal Queue scenario abandons the shift. See `docs/SHIFT_GAME.md` §6.

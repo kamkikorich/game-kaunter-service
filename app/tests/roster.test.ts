@@ -87,3 +87,20 @@ describe('staff roster and organisation', () => {
     expect(statSync(env).size).toBeGreaterThan(5_000_000);
   });
 });
+
+describe('shift relief eligibility pools', () => {
+  it('provides officer and clerk relief pools without overlap or management staff', async () => {
+    const { SHIFT_ELIGIBLE_OFFICERS, SHIFT_ELIGIBLE_CLERKS } = await import('../src/data/roster');
+    const officers = new Set(SHIFT_ELIGIBLE_OFFICERS.map((s) => s.id));
+    const clerks = new Set(SHIFT_ELIGIBLE_CLERKS.map((s) => s.id));
+    expect(officers.size).toBe(9);
+    expect(clerks.size).toBe(6);
+    expect([...officers].some((id) => clerks.has(id))).toBe(false);
+    expect(officers.has('staff_daniel')).toBe(true);
+    expect(clerks.has('staff_farah')).toBe(true);
+    expect(officers.has('staff_diana')).toBe(false);
+    expect(officers.has('staff_adrian')).toBe(false);
+    expect(SHIFT_ELIGIBLE_OFFICERS.every((s) => s.role.startsWith('Pegawai'))).toBe(true);
+    expect(SHIFT_ELIGIBLE_CLERKS.every((s) => s.role.includes('Kerani') || s.role === 'Pembantu Am Rendah')).toBe(true);
+  });
+});

@@ -276,3 +276,45 @@ describe('QueueSimulation', () => {
     expect(JSON.stringify(snap)).toBe(frozen);
   });
 });
+
+describe('shift-game simulation hooks', () => {
+  it('reassigns counter staff while preserving one officer + one clerk and the roster invariant', () => {
+    const sim = new QueueSimulation(scenarioById('calm'), makeConfig());
+    sim.setCounterStaff('counter_1', 'staff_melissa');
+    let snap = sim.getSnapshot();
+    expect(snap.staffing.officerStaffId).toBe('staff_melissa');
+    expect(snap.counters.find((c) => c.id === 'counter_1')?.staffId).toBe('staff_melissa');
+    expect(snap.staffing.clerkStaffId).toBe('staff_farah');
+    assertInvariants(snap, makeConfig());
+    sim.setCounterStaff('counter_2', 'staff_azlan');
+    snap = sim.getSnapshot();
+    expect(snap.counters.map((c) => c.role).sort()).toEqual(['clerk', 'officer']);
+    expect(new Set(snap.counters.map((c) => c.staffId)).size).toBe(2);
+    expect(() => sim.setCounterStaff('counter_1', 'staff_azlan')).toThrow(/distinct/);
+    expect(() => sim.setCounterStaff('counter_1', 'not_a_staff_id')).toThrow(/staff roster/);
+    expect(() => sim.setCounterStaff('counter_9', 'staff_melissa')).toThrow(/Unknown counter/);
+    sim.reset();
+    snap = sim.getSnapshot();
+    expect(snap.counters.map((c) => c.staffId).sort()).toEqual(['staff_daniel', 'staff_farah']);
+  });
+
+  it('applies a counter service multiplier to tickets called after it is set, and resets it', () => {
+    const sim = new QueueSimulation(scenarioById('busy'), makeConfig());
+    const initial = sim.getSnapshot();
+    const initialCalled = new Set(initial.tickets.filter((t) => t.counterId).map((t) => t.id));
+    expect(initialCalled.size).toBe(2);
+    sim.setCounterServiceMultiplier('counter_1', 2);
+    sim.advance(60);
+    const snap = sim.getSnapshot();
+    const delayed = snap.tickets.filter((t) => t.counterId === 'counter_1' && !initialCalled.has(t.id));
+    expect(delayed.length).toBeGreaterThan(0);
+    for (const t of delayed) {
+      expect(t.serviceEndsAt! - t.serviceStartsAt!).toBeCloseTo(Math.round(t.timings.service * 2 * 10) / 10, 1);
+    }
+    expect(() => sim.setCounterServiceMultiplier('counter_9', 2)).toThrow(/Unknown counter/);
+    sim.reset();
+    const afterReset = sim.getSnapshot();
+    const called1 = afterReset.tickets.find((t) => t.counterId === 'counter_1' && t.state !== 'leaving')!;
+    expect(called1.serviceEndsAt! - called1.serviceStartsAt!).toBeCloseTo(called1.timings.service, 1);
+  });
+});

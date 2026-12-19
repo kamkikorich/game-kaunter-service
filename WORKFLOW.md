@@ -62,17 +62,21 @@ tools/blender/generate_characters.py (MPFB) ──► assets/source/blender/char
         │                                     assets/gltf/characters/*.glb
         │                                     docs/data/character_export_stats.json
         ▼
-app/src/data/roster.ts  +  app/src/sim/queue/*  (pure domain)
+app/src/data/roster.ts  +  app/src/sim/queue/*  +  app/src/game/ShiftGame.ts  (pure domain/game logic)
         │
         ▼
 app/src/scene/*  (Three.js)
+        │
+        ▼
+app/src/main.ts  (console UI, Shift UI, onboarding/help, render loop)
         │  Vite dev/build (publicDir = ../assets/gltf)
         ▼
 browser app at http://127.0.0.1:4173/
         │
         ├─ unit tests (Vitest)      app/tests/*.test.ts
         ├─ E2E checks               app/scripts/e2e_check.mjs, ui_check.mjs
-        ├─ capture                  app/scripts/capture.mjs
+        ├─ onboarding/game checks   app/scripts/{onboarding,shift,shift_tabs}_check.mjs
+        ├─ capture                  app/scripts/capture.mjs, capture_showcase.mjs
         ├─ benchmark                app/scripts/benchmark.mjs
         └─ validation               app/scripts/validate_assets.mjs
         ▼
@@ -93,17 +97,20 @@ npm test
 npm run build
 node scripts/e2e_check.mjs
 node scripts/ui_check.mjs
+node scripts/onboarding_check.mjs
+node scripts/shift_check.mjs
+node scripts/shift_tabs_check.mjs
 ```
 
 Quality gates before committing:
 
 1. TypeScript clean.
-2. All unit tests pass (queue/nav/roster) and any new tests for new features.
-3. Browser e2e and UI checks pass with zero console/page errors.
+2. All unit tests pass (queue/nav/roster/shift) and any new tests for new features.
+3. Browser e2e, UI, onboarding and Shift checks pass with zero console/page errors.
 4. Screenshot inspection for visual changes — the actual image, not just "the test passed".
 5. Docs updated: `PROGRESS.md` always; `HANDOVER.md`/`TECH_STACK.md` for architecture changes; `PRD.md` for new open questions.
 
-Development URL parameters are useful for reproducible states: `?autoplay=0&scenario=busy&view=counters&tab=queue&labels=1&quality=balanced`. The debug API `window.__OFFICE__` exposes `setView`, `setTab`, `selectScenario`, `setPaused`, `setSpeed`, `step`, `settle`, `reset`, `setCutaway`, `setLabels`, `setQuality`, `getSnapshot`, `getEvents`, `getStats`, `runBenchmark`.
+Development URL parameters are useful for reproducible states: `?autoplay=0&scenario=busy&view=counters&tab=queue&labels=1&quality=balanced`, or `?tab=shift&autoplay=0&quality=high` for the Shift briefing. The debug API `window.__OFFICE__` exposes `setView`, `setTab`, `selectScenario`, `setPaused`, `setSpeed`, `step`, `settle`, `reset`, `setCutaway`, `setLabels`, `setQuality`, `getSnapshot`, `getEvents`, `getStats`, `runBenchmark`, plus `getShiftState`, `startShift`, `rotateShift`.
 
 **Note on software rendering:** at ~1 fps, CSS fades may not complete before an automated screenshot. The app hides the loading overlay via a timeout; capture scripts also remove `#loading`. Use `await page.evaluate(() => window.__OFFICE__.settle(seconds))` to advance actor movement without waiting for real-time frames.
 
@@ -206,10 +213,13 @@ blender -b --python tools/blender/render_animation_storyboard.py -- renders/char
 | glTF validation | `cd app && node scripts/validate_assets.mjs` | `renders/bench/gltf_validation.json` (0 errors expected) |
 | E2E workflow | `node app/scripts/e2e_check.mjs` (server running) | console; PASS/FAIL |
 | UI controls | `node app/scripts/ui_check.mjs` | console |
+| Onboarding & help | `node app/scripts/onboarding_check.mjs` | console; QA images under ignored `renders/qa/` |
+| Shift gameplay | `node app/scripts/shift_check.mjs` | console; QA images under ignored `renders/qa/` |
+| Shift/Queue/Cast interplay | `node app/scripts/shift_tabs_check.mjs` | console |
 | Web benchmark | `cd app && node scripts/benchmark.mjs ../renders/bench/<name>.json '<query>' <seconds>` | JSON with fps, frame ms, draw calls, triangle counts, quality, renderer, load time |
 | Environment renders | `./scripts/render_environment_set.sh` | `renders/environment/*.png`, `renders/bench/blender_cpu_renders.jsonl` |
 | Character cards | `render_character_cards.py` + `scripts/compose_cast_boards.py` | `renders/characters/*.png` |
-| Web screenshots | `app/scripts/capture.mjs` / final-shot script | `renders/web/*.png` |
+| Web screenshots | `app/scripts/capture.mjs` / `capture_showcase.mjs` | curated `renders/web/*.png`; QA-only shots in ignored `renders/qa/` |
 
 ### Benchmark protocol
 
@@ -266,7 +276,7 @@ blender -b --python tools/blender/render_animation_storyboard.py -- renders/char
 
 - Environment: 10 final renders in `renders/environment/` at 1600×900, 44–52 samples, plus render timings in `renders/bench/blender_cpu_renders.jsonl` (Cycles CPU).
 - Characters: 21 studio cards, staff and customer boards, animation storyboard; all regenerated after the hair-atlas, customer-outfit and songkok fixes.
-- Web: 13 screenshots in `renders/web/` (Explore views, Queue demo, Cast, top-down, raw scene); benchmark JSONs in `renders/bench/`; validation output `renders/bench/gltf_validation.json`.
-- App checks: TypeScript, Vitest, e2e and UI checks against the production build. Logs/results summarised in `docs/EVIDENCE.md` and `PROGRESS.md`.
+- Web: 19 curated images in `renders/web/` — 01–12 cover Explore/Queue/Cast and the raw scene, 13–18 cover onboarding/help and the Shift briefing, in-progress, rotated and passed states. The earlier set was regenerated against the current four-tab UI. Benchmark JSONs are in `renders/bench/`; validation output is `renders/bench/gltf_validation.json`.
+- App checks: TypeScript, 30 Vitest tests, production build, e2e/UI/onboarding/Shift checks against the production build. Logs/results are summarised in `docs/EVIDENCE.md` and `PROGRESS.md`. QA-only screenshots go to `renders/qa/` (git-ignored).
 
 See `docs/EVIDENCE.md` for the full index and exact interpretations.

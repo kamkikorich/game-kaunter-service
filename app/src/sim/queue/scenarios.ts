@@ -86,6 +86,29 @@ export const SCENARIOS: ScenarioDefinition[] = [
     assistedChance: 0.48,
     assistedMultiplier: 1.55,
   },
+  {
+    // Shadow-work scenario for the interactive Shift game (see app/src/game/ShiftGame.ts).
+    // The numbers are tuned for a 120-second fictional training challenge, not measured service data.
+    id: 'shift',
+    name: 'Keningau morning shift (game)',
+    shortName: 'Shift',
+    description: 'A two-minute fictional shift challenge: serve the target number of guests while rotating tired counter staff.',
+    gameOnly: true,
+    seed: 20260521,
+    initialWaiting: 4,
+    initialWaitingSpacingSeconds: 1.0,
+    initialDelaySeconds: 1.5,
+    arrivalInterval: { min: 4.2, max: 6.4 },
+    maxTickets: 16,
+    arrivalWindowSeconds: 84,
+    categoryWeights: { faedah: 0.5, majikan: 0.3, penguatkuasaan: 0.2 },
+    serviceRanges: { faedah: { min: 12, max: 17 }, majikan: { min: 9, max: 13 }, penguatkuasaan: { min: 14, max: 20 } },
+    checkinSeconds: 5.0,
+    approachSeconds: 3.5,
+    leaveSeconds: 4.5,
+    assistedChance: 0.16,
+    assistedMultiplier: 1.35,
+  },
 ];
 
 /** Fixed counter staffing: exactly two staff, one officer and one clerk. */

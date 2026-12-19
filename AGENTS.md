@@ -1,6 +1,6 @@
 # AGENTS.md — working instructions for the next agent
 
-You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional training prototype. Phase 0 (foundation) is complete; Phase 1 is not started. Read this file first, then `PROGRESS.md`, `HANDOVER.md`, and the document relevant to your task.
+You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional training prototype. Phase 0 (foundation) is complete; a post-handover follow-up added first-run onboarding and a minimal playable **Shift Challenge** game preview. Full Phase 1 is not started. Read this file first, then `PROGRESS.md`, `HANDOVER.md`, and the document relevant to your task (for the game, `docs/SHIFT_GAME.md`).
 
 ## Non-negotiable rules
 
@@ -11,7 +11,8 @@ You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional tra
 5. **Do not overwrite unrelated projects or the supplied references.** `references/` is the user-supplied concept baseline (commit `48980fc`). Keep it untouched.
 6. **Visual quality is mandatory.** After any visual change, render or screenshot, inspect the actual image, list defects and iterate. Do not use primitive humanoids as final-quality characters.
 7. **Update docs with the work.** Every meaningful change updates `PROGRESS.md`; architectural decisions go in `TECH_STACK.md` or `HANDOVER.md`; new open questions go in `PRD.md`.
-8. **Keep the invariant.** Exactly two counters are staffed at all times: **one officer + one clerk**, two distinct staff. See `app/src/sim/queue/QueueSimulation.ts` (`validateCounterStaffing`). Never silently relax it.
+8. **Keep the invariant.** Exactly two counters are staffed at all times: **one officer + one clerk**, two distinct staff. See `app/src/sim/queue/QueueSimulation.ts` (`validateCounterStaffing`). Never silently relax it — including during Shift-game relief swaps.
+9. **The Shift game is synthetic too.** Energy rates, fatigue thresholds, targets, relief eligibility (officer = `Pegawai`; clerk = `Kerani`/general assistant; manager and unit head excluded), stars and rotation budget are invented game rules, not HR or operating policy.
 
 ## Environment facts (discovered 2026-12-19)
 
@@ -44,7 +45,7 @@ You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional tra
 
 ### Queue domain
 
-- `app/src/sim/queue/` is pure TypeScript and must stay independent of Three.js/DOM. It has four synthetic scenarios (`calm`, `busy`, `surge`, `assisted`), deterministic seeds, fixed 0.1 s time steps, a fixed counter config with Daniel (officer) and Farah (clerk), FIFO waiting order and a work-conserving dispatcher that alternates between idle counters.
+- `app/src/sim/queue/` is pure TypeScript and must stay independent of Three.js/DOM. It has four Queue demo scenarios (`calm`, `busy`, `surge`, `assisted`) plus a game-only `shift` scenario for the Shift Challenge, deterministic seeds, fixed 0.1 s time steps, base counters Daniel (officer) and Farah (clerk), FIFO waiting order and a work-conserving dispatcher that alternates between idle counters. Live relief staffing (`setCounterStaff`) and fatigue pacing (`setCounterServiceMultiplier`) are game hooks; `reset()` restores the base pair/paces.
 - Ticket state machine: `checkin → waiting → called (approach) → serving → leaving → removed`. Waiting places: 3 lane places, then 16 seats, then 4 overflow places; if all are full the ticket waits in `checkin` with `heldForCapacity = true`.
 - State is in `QueueSimulation`; 3D actors are driven by snapshots in `app/src/scene/CustomerSystem.ts`. Do not let 3D code mutate simulation state.
 
@@ -65,10 +66,13 @@ export npm_config_cache=/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/.tools/cach
 npm install                 # already installed
 npm run dev                 # http://127.0.0.1:4173/ (must be run as a managed background job if used by scripts)
 npm run build               # tsc --noEmit + vite build → app/dist (copies GLBs into dist)
-npm test                    # Vitest: queue, nav, roster
+npm test                    # Vitest: queue, nav, roster, shift (30 tests)
 node scripts/e2e_check.mjs  # requires dev/preview server at 127.0.0.1:4173
 node scripts/ui_check.mjs
 node scripts/onboarding_check.mjs   # bare URL + help overlay
+node scripts/shift_check.mjs        # Shift game UI flow + live-loop end
+node scripts/shift_tabs_check.mjs   # Shift/Queue/Cast interplay and ?tab=shift
+node scripts/capture_showcase.mjs   # onboarding/help/Shift final screenshots
 node scripts/benchmark.mjs ../renders/bench/web.json '?scenario=busy&autoplay=1&labels=0' 10
 USE_GPU=1 node scripts/benchmark.mjs ../renders/bench/web_rtx.json '?scenario=busy&autoplay=1&labels=0' 30  # host RTX run
 node scripts/validate_assets.mjs
@@ -121,15 +125,17 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/src/scene/StaffSystem.ts` — placement of 17 staff with `Serve`/`SitType`/`SitIdle`.
 - `app/src/scene/CustomerSystem.ts` — simulation-driven guest actors, path following, seating slides, kiosk spot reservations, exit/orphan cleanup, light separation.
 - `app/src/scene/navGrid.ts`, `publicNav.ts` — generic A* grid + public-zone walkability/obstacles/waypoints.
-- `app/src/sim/queue/*` — isolated domain (never import Three.js here).
+- `app/src/sim/queue/*` — isolated domain (never import Three.js here). Includes game-only `shift` scenario and live counter staffing/pace hooks.
+- `app/src/game/ShiftGame.ts` — Shift Challenge rules, energy/rotation/result state machine; pure logic over `QueueSimulation` (no DOM/Three.js imports). While a shift is running, `ShiftGame.tick` owns advancing its attached simulation; do not also `sim.tick` in the same frame.
 - `app/src/data/roster.ts`, `layout.ts`, `office_layout.json` — roster, invariants, typed layout.
-- `app/tests/*.test.ts` — queue/nav/roster invariants.
+- `app/tests/*.test.ts` — queue/nav/roster invariants plus 7 Shift-game tests.
 - `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate.
 - `tools/blender/office_lib.py` — primitives, materials, plant/leaf/_frond helpers, `LB` local-space builder.
 - `tools/blender/office_architecture.py`, `office_public.py`, `office_staff.py`, `office_rear.py`, `office_furniture.py`, `office_spec.py`, `office_export.py`.
 - `tools/blender/char_animations.py` — all six clips.
 - `docs/data/*` — machine-generated layout/stats JSON used by docs and tests.
-- `renders/bench/*` — benchmark and validator outputs.
+- `renders/bench/*` — benchmark and validator outputs; `renders/qa/` is git-ignored QA-only screenshots.
+- `docs/SHIFT_GAME.md` — single source of truth for the game's rules, tuning, evidence and limitations.
 
 ## Gotchas learned in Phase 0
 
@@ -143,7 +149,10 @@ python3 scripts/compose_cast_boards.py                                         #
 - **Hair atlases**: each hair style (short01–04, long01, ponytail01, bob02) needs its own recoloured atlas. Sharing one texture across styles produced bald/transparent patches; the mapping lives at the end of `char_specs.py` and in the `make_character_textures.py` hair loop. Customer outfits are office-casual blazer/shirt sets; unused casual T-shirt textures contain a stock graphic and are not used. `songkok=False` for Rahman after fit issues.
 - **Evidence scripts**: `scripts/render_environment_set.sh`, `scripts/render_character_evidence.sh`, `scripts/compose_cast_boards.py`, `scripts/compose_animation_storyboard.py`, `app/scripts/capture.mjs`, `benchmark.mjs`, `e2e_check.mjs`, `ui_check.mjs`, `validate_assets.mjs` are the canonical evidence pipeline. Background render jobs in this sandbox once stalled without an active Blender process; run long render sets in the foreground or be ready to resume with `SKIP_EXISTING=1`.
 - **No homepage/API endpoints**: all functionality is client-side; there is no server or database. Don't add one without a PRD update.
+- **Shift timing**: the render loop uses a 0.1 s visual animation dt but a separate simulation dt (capped 1 s) so the 120 s shift clock stays near wall time under software WebGL. With a Shift running, the queue advances only through `shiftGame.tick(...)`; `scene.staffSystem.applyCounters(snapshot.counters)` keeps the 3D actors, counter cards and Cast labels aligned after a relief swap.
+- **Shift scenario visibility**: `shift` has `gameOnly: true`; the Queue dropdown is built from `SCENARIOS.filter(s => !s.gameOnly)` plus a disabled entry. If you add a new scenario, decide whether it belongs in the Queue demo or only the game.
+- **Follow-up checks**: `onboarding_check.mjs`, `shift_check.mjs`, and `shift_tabs_check.mjs` are required after touching overlays, Shift UI, roster labels, scenario selection or the game loop. QA screenshots are intentionally written to ignored `renders/qa/`; curated evidence is `renders/web/13`–`18` from `capture_showcase.mjs`.
 
 ## Current state and next steps
 
-Phase 0 is complete per `PROGRESS.md` (RTX 4080 host validation is the one open verification step). The top priority for the next agent is **host-level RTX 4080 validation** (see `HANDOVER.md` → "Immediate next steps" and `docs/PERFORMANCE.md`), then Phase 1 features. Keep the Phase 0 docs truthful when you change things: update status, metrics, defects and evidence.
+Phase 0 is complete and the follow-up usability pass now provides onboarding + the playable Shift mini-game (see `PROGRESS.md` §8 and `docs/SHIFT_GAME.md`). **Host-level RTX 4080 validation is still the top open verification step** (see `HANDOVER.md` and `docs/PERFORMANCE.md`), followed by deeper Phase 1 gameplay and refinement of the Shift rules. Keep the Phase 0 docs truthful when you change things: update status, metrics, defects and evidence.

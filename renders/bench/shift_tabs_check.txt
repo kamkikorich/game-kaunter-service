@@ -1,0 +1,64 @@
+{
+ "initial": {
+  "tab": "queue",
+  "paused": true,
+  "scenario": "busy",
+  "shift": null,
+  "select": "busy"
+ },
+ "briefing": {
+  "tab": "shift",
+  "phase": "briefing",
+  "paused": true,
+  "scenario": "shift",
+  "selectValue": "shift",
+  "shiftOptionPresent": true,
+  "startVisible": true,
+  "briefVisible": true,
+  "startLabel": "Mula Syif"
+ },
+ "rotation": {
+  "ok": true,
+  "message": "Puan Melissa R. mengambil alih Kaunter 1."
+ },
+ "roster": {
+  "melissa": "MR Puan Melissa R. FD-07 Pegawai Faedah & EI · Faedah & EI Kaunter 1 · Officer",
+  "daniel": "DM Encik Daniel M. FD-06 Pegawai Kanan Faedah · Faedah Pod B · Desk B1",
+  "farah": "FN Puan Farah N. FD-10 Kerani Kanan Faedah · Faedah Kaunter 2 · Clerk"
+ },
+ "inQueue": {
+  "tab": "queue",
+  "scenario": "shift",
+  "selectValue": "shift",
+  "selectedText": "Shift Challenge (game tab)",
+  "shiftStillThere": true,
+  "counterNames": [
+   "Puan Melissa R.",
+   "Puan Farah N."
+  ],
+  "playLabel": "Resume"
+ },
+ "afterSwitch": {
+  "scenario": "busy",
+  "shift": null,
+  "staffCounterNames": [
+   "Encik Daniel M.",
+   "Puan Farah N."
+  ],
+  "tab": "queue"
+ },
+ "reEntered": {
+  "tab": "shift",
+  "phase": "briefing",
+  "paused": true
+ },
+ "directState": {
+  "tab": "shift",
+  "phase": "briefing",
+  "paused": true,
+  "introHidden": true,
+  "startVisible": true
+ },
+ "errors": []
+}
+SHIFT_TABS_RESULT PASS

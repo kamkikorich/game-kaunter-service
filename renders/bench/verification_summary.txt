@@ -1,17 +1,21 @@
-PERKESO Keningau 3D Office Simulator — final Phase 0 verification summary
+PERKESO Keningau 3D Office Simulator — final verification summary (Phase 0 + follow-up)
 Date: 2026-12-19 (Asia/Kuching)
 Environment: Linux CachyOS; AMD Ryzen 7 7800X3D (16 threads); 30 GiB RAM; RTX 4080 present on PCI but no /dev/nvidia* or /dev/dri inside sandbox.
 Browser: headless Chromium 159 (Playwright chromium-1259) with SwiftShader software WebGL.
 Blender: 5.3.1, Cycles CPU.
 
-Commands run (final):
+Commands run (final production build):
   cd app && npx tsc --noEmit                          -> EXIT=0
-  cd app && npm test                                  -> 3 files, 20 tests passed, EXIT=0
-  cd app && npm run build                             -> pass (JS 973.80 kB / gzip 290.33 kB; CSS 27.56 kB)
+  cd app && npm test                                  -> 4 files, 30 tests passed, EXIT=0
+  cd app && npm run build                             -> pass (JS 995.69 kB / gzip 296.45 kB; CSS 38.01 kB / gzip 11.34 kB)
   cd app && node scripts/validate_assets.mjs          -> 22 GLBs, 0 errors, 164 warnings (NODE_SKINNED_MESH_NON_ROOT)
   node app/scripts/e2e_check.mjs                      -> PASS (busy scenario, 180 s simulated, 10 completed, 22 guest actors)
   node app/scripts/ui_check.mjs                       -> pass (0 errors)
-  benchmarks (preview build, 1440x900): Lite 1.40 fps, Balanced 0.77 fps, High 0.93 fps; Lite 1280x720 1.63 fps (all SwiftShader)
+  node app/scripts/onboarding_check.mjs               -> PASS (welcome, focus trap, help, keyboard)
+  node app/scripts/shift_check.mjs                    -> PASS (start/pause/UI rotation/finish/replay + live-loop 4x finish)
+  node app/scripts/shift_tabs_check.mjs               -> PASS (Shift/Queue/Cast interplay, relief labels, ?tab=shift)
+  benchmarks (preview build, 1440x900): Lite 1.14 fps, Balanced 0.89 fps, High 0.87 fps; Lite 1280x720 1.55 fps (all SwiftShader)
+  Shift evidence: tests/shift.test.ts 7 tests; deterministic passing run 10/9 served, 3 stars, lowest energy 69.4%; no-rotation run fails on energy (0%).
   environment renders: 10 images, 1600x900, Cycles CPU, 44-52 samples
   character evidence: 21 cards, staff/customer boards, animation storyboard
 
@@ -20,6 +24,9 @@ Detailed logs/artifacts:
   renders/bench/vitest_run.txt
   renders/bench/e2e_check.txt
   renders/bench/ui_check.txt
+  renders/bench/onboarding_check.txt
+  renders/bench/shift_check.txt
+  renders/bench/shift_tabs_check.txt
   renders/bench/gltf_validation.json
   renders/bench/web_swiftshader_lite_1440x900.json
   renders/bench/web_swiftshader_balanced_1440x900.json
@@ -27,6 +34,7 @@ Detailed logs/artifacts:
   renders/bench/web_swiftshader_lite_1280x720.json
   renders/bench/blender_cpu_renders.jsonl
   renders/bench/hardware_probe.txt
+  renders/qa/ (gitignored QA screenshots from the check scripts)
 
 Open verification item: host RTX 4080 web/Blender benchmarks (protocol in docs/PERFORMANCE.md section 5).
 No GPU numbers were measured in the sandbox.

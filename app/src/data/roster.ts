@@ -160,3 +160,21 @@ export const COUNTER_STAFF_ROLES: Record<'counter_1' | 'counter_2', CounterRole>
   counter_1: 'officer',
   counter_2: 'clerk',
 };
+
+
+/**
+ * Synthetic relief pools for the Shift game. Officers are staff whose fictional role starts with
+ * "Pegawai"; clerks are staff with "Kerani" in the role or the general assistant. The manager and
+ * the enforcement unit head stay in their own roles. This is a gameplay rule, not a verified HR policy.
+ */
+export function eligibleCounterStaff(role: CounterRole): StaffMember[] {
+  return STAFF_ROSTER.filter((s) => {
+    if (s.role === 'Pengurus' || s.role === 'Ketua Unit Penguatkuasaan') return false;
+    return role === 'officer'
+      ? s.role.startsWith('Pegawai')
+      : s.role.includes('Kerani') || s.role === 'Pembantu Am Rendah';
+  });
+}
+
+export const SHIFT_ELIGIBLE_OFFICERS = eligibleCounterStaff('officer');
+export const SHIFT_ELIGIBLE_CLERKS = eligibleCounterStaff('clerk');

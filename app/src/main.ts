@@ -6,12 +6,21 @@ import { CAMERA_VIEWS, VIEW_BY_ID } from './scene/cameraViews';
 import { loadCharacterLibrary } from './scene/CharacterLibrary';
 import {
   ALL_CHARACTER_ARCHETYPES,
+  SHIFT_ELIGIBLE_CLERKS,
+  SHIFT_ELIGIBLE_OFFICERS,
   STAFF_BY_ID,
   STAFF_ROSTER,
   STAFF_SUMMARY,
   assertRosterInvariants,
 } from './data/roster';
-import { ORDERED_SEAT_IDS } from './data/layout';
+import { OFFICE_LAYOUT, ORDERED_SEAT_IDS } from './data/layout';
+import {
+  SHIFT_GAME_CONFIG,
+  ShiftGame,
+  type ShiftGameConfig,
+  type ShiftResult,
+  type ShiftState,
+} from './game/ShiftGame';
 import {
   COUNTER_ROLE_LABEL,
   COUNTER_STAFF_CONFIG,
@@ -50,6 +59,9 @@ interface OfficeDebugApi {
   reset: () => void;
   step: (seconds: number) => void;
   getSnapshot: () => QueueSnapshot;
+  getShiftState: () => ReturnType<ShiftGame['getState']> | null;
+  startShift: () => void;
+  rotateShift: (counterId: string, staffId: string) => { ok: boolean; message: string };
   getEvents: (limit?: number) => SimEvent[];
   getStats: () => Record<string, unknown>;
   settle: (seconds?: number) => number;
@@ -58,25 +70,32 @@ interface OfficeDebugApi {
   sim: QueueSimulation | null;
 }
 
-type TabId = 'explore' | 'queue' | 'cast';
-const TABS: TabId[] = ['explore', 'queue', 'cast'];
+type TabId = 'shift' | 'explore' | 'queue' | 'cast';
+const TABS: TabId[] = ['shift', 'explore', 'queue', 'cast'];
 const QUALITIES: QualityLevel[] = ['high', 'balanced', 'lite'];
 
 const params = new URLSearchParams(window.location.search);
 const initialTab = TABS.includes(params.get('tab') as TabId) ? (params.get('tab') as TabId) : 'explore';
 const initialView = VIEW_BY_ID.has(params.get('view') ?? '') ? (params.get('view') as string) : 'entrance';
-const initialScenario = SCENARIOS.some((s) => s.id === params.get('scenario')) ? (params.get('scenario') as string) : 'busy';
+const initialScenario = initialTab === 'shift'
+  ? 'shift'
+  : SCENARIOS.some((s) => s.id === params.get('scenario') && !s.gameOnly)
+    ? (params.get('scenario') as string)
+    : 'busy';
 const initialSpeed = [1, 2, 4].includes(Number(params.get('speed'))) ? Number(params.get('speed')) : 1;
 /** Show the welcome screen only on a bare URL (or when explicitly requested). Scripts use query params and skip it. */
 const introPending = (params.toString() === '' || params.get('intro') === '1') && params.get('intro') !== '0';
 let labelsEnabled = params.get('labels') === '1';
 let activeTab: TabId = initialTab;
-let paused = params.get('autoplay') === '0' || introPending;
+let paused = initialTab === 'shift' || initialScenario === 'shift' || params.get('autoplay') === '0' || introPending;
 let speed = initialSpeed;
 let scenarioId = initialScenario;
 let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
 let snapshot: QueueSnapshot | null = null;
+let shiftGame: ShiftGame | null = null;
+let shiftRotating = false;
+let shiftMessageText = '';
 let queueDirty = true;
 let ready = false;
 let fatalError: string | null = null;
@@ -89,6 +108,12 @@ let cutawayState = Boolean(VIEW_BY_ID.get(initialView)?.cutaway);
 let benchmark: { active: boolean; start: number; intervals: number[] } | null = null;
 let debugApi: OfficeDebugApi | null = null;
 let overlayReturnFocus: HTMLElement | null = null;
+
+const SHIFT_ELIGIBILITY = { officer: SHIFT_ELIGIBLE_OFFICERS, clerk: SHIFT_ELIGIBLE_CLERKS };
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -180,7 +205,9 @@ function applyViewUi(id: string, cutaway: boolean): void {
 
 function buildScenarioSelect(): void {
   const sel = $<HTMLSelectElement>('scenario-select');
-  sel.innerHTML = SCENARIOS.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  const normal = SCENARIOS.filter((s) => !s.gameOnly);
+  sel.innerHTML = normal.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')
+    + '<option value="shift" disabled>Shift Challenge (game tab)</option>';
   sel.value = scenarioId;
   sel.addEventListener('change', () => selectScenario(sel.value));
 }
@@ -218,9 +245,18 @@ function buildRosterList(): void {
     <span class="mini-chip"><strong>${STAFF_SUMMARY.managers}</strong> manager</span>
     <span class="mini-chip"><strong>${STAFF_SUMMARY.deskStaff}</strong> at pod desks</span>`;
   $('cast-summary-meta').textContent = `${STAFF_SUMMARY.total} fictional people · 4 customer prototypes`;
+  const liveCounters = snapshot?.counters ?? [];
   list.innerHTML = STAFF_ROSTER.map((s, i) => {
-    const loc = staffLocation(s);
-    const roleTag = loc.label;
+    const liveCounter = liveCounters.find((c) => c.staffId === s.id);
+    let roleTag: string;
+    if (liveCounter) {
+      roleTag = `${liveCounter.label} · ${COUNTER_ROLE_LABEL[liveCounter.role]}`;
+    } else if (s.assignment.kind === 'counter') {
+      const desk = OFFICE_LAYOUT.desks.find((d) => d.id === s.deskId);
+      roleTag = desk ? `Pod ${desk.pod} · Desk ${s.deskId}` : 'Pod desk';
+    } else {
+      roleTag = staffLocation(s).label;
+    }
     return `
       <div class="roster-row" style="--i:${i}">
         <div class="avatar" aria-hidden="true">${esc(initialsFor(s.name))}</div>
@@ -294,9 +330,15 @@ function setTab(tab: TabId): void {
     pane.classList.toggle('is-active', id === tab);
   }
   $('panel-body').scrollTop = 0;
-  if (tab === 'queue') {
+  if (tab === 'shift') {
+    if (ready) ensureShiftSetup();
+    renderShiftUI();
+    queueDirty = false;
+  } else if (tab === 'queue') {
     renderQueueUI();
     queueDirty = false;
+  } else if (tab === 'cast') {
+    buildRosterList();
   }
 }
 
@@ -351,17 +393,23 @@ function trapOverlayFocus(event: KeyboardEvent, overlay: HTMLElement): void {
   }
 }
 
-function dismissIntro(startQueue: boolean): void {
+function dismissIntro(mode: 'queue' | 'explore'): void {
   hideOverlay('intro', false);
-  if (startQueue) {
+  if (mode === 'queue') {
     setTab('queue');
     paused = false;
     updatePlayUi();
   } else {
     setTab('explore');
   }
-  const tab = document.getElementById(startQueue ? 'tab-btn-queue' : 'tab-btn-explore');
-  tab?.focus();
+  document.getElementById(mode === 'queue' ? 'tab-btn-queue' : 'tab-btn-explore')?.focus();
+}
+
+function startShiftFromIntro(): void {
+  hideOverlay('intro', false);
+  setTab('shift');
+  startShift();
+  document.getElementById('tab-btn-shift')?.focus();
 }
 
 function bindOnboarding(): void {
@@ -373,58 +421,419 @@ function bindOnboarding(): void {
     setTab('queue');
     document.getElementById('tab-btn-queue')?.focus();
   });
+  $('help-open-shift').addEventListener('click', () => {
+    hideOverlay('help');
+    setTab('shift');
+    document.getElementById('tab-btn-shift')?.focus();
+  });
   $('help').addEventListener('click', (event) => {
     if (event.target === $('help')) hideOverlay('help');
   });
-  $('intro-queue-choice').addEventListener('click', () => dismissIntro(true));
-  $('intro-explore-choice').addEventListener('click', () => dismissIntro(false));
+  $('intro-shift-choice').addEventListener('click', () => startShiftFromIntro());
+  $('intro-queue-choice').addEventListener('click', () => dismissIntro('queue'));
+  $('intro-explore-choice').addEventListener('click', () => dismissIntro('explore'));
+}
+
+// ----------------------------------------------------------------------------- shift challenge
+function applyShiftConfigTexts(cfg: ShiftGameConfig): void {
+  $('shift-rule-target').textContent = `Selesaikan ${cfg.targetServed} pelanggan dan tamat dengan tenaga terendah staf kaunter sekurang-kurangnya ${cfg.minEndEnergyToPass}%.`;
+  $('shift-rule-energy').textContent = `Di kaunter: −${cfg.counterDrainPerSecond}% sesaat. Di meja: +${cfg.offCounterRecoveryPerSecond}% sesaat. Bawah ${cfg.fatigueSoftAt}% → perkhidmatan ${Math.round((cfg.fatigueSoftPace - 1) * 100)}% lebih perlahan; bawah ${cfg.fatigueHardAt}% → ${Math.round((cfg.fatigueHardPace - 1) * 100)}% lebih perlahan.`;
+  $('shift-rule-turns').textContent = `Anda ada ${cfg.maxRotations} pertukaran. Pilih pengganti yang layak dan tekan Ganti. Kaunter mesti kekal 1 pegawai + 1 kerani.`;
+  $('shift-target').textContent = String(cfg.targetServed);
+  $('shift-progress').setAttribute('aria-valuemax', String(cfg.durationSeconds));
+  const helpCopy = document.getElementById('help-shift-copy');
+  if (helpCopy) {
+    helpCopy.innerHTML = `Tab Shift: tekan <b>Mula Syif</b>. Anda ada ${cfg.durationSeconds / 60} minit untuk menyelesaikan <b>${cfg.targetServed} pelanggan</b> dan menamatkan syif dengan tenaga terendah kedua-dua staf kaunter <b>≥${cfg.minEndEnergyToPass}%</b>. Tenaga turun semasa di kaunter dan pulih di meja; di bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Anda ada <b>${cfg.maxRotations} pertukaran</b> — pilih pengganti dan tekan <b>Ganti</b>. Kaunter sentiasa 1 pegawai + 1 kerani. Bintang: 1 untuk lulus, +1 jika purata menunggu ≤${cfg.calmWaitTarget} s, +1 jika tenaga kaunter terendah ≥${cfg.calmEnergyTarget}%.`;
+  }
+}
+
+function syncSceneToSim(resetCustomers: boolean): void {
+  if (!sim) return;
+  if (resetCustomers) scene?.resetCustomers();
+  if (snapshot) scene?.syncCustomers(snapshot);
+  scene?.staffSystem?.applyCounters(snapshot?.counters ?? sim.getSnapshot().counters);
+}
+
+function initializeShiftSimulation(): void {
+  scenarioId = 'shift';
+  sim = new QueueSimulation(scenarioById('shift'), simConfig);
+  snapshot = sim.getSnapshot();
+  shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+  shiftRotating = false;
+  shiftMessageText = '';
+  paused = true;
+  queueDirty = true;
+  document.getElementById('scene-wipe')?.classList.remove('is-on');
+  const sel = document.getElementById('scenario-select') as HTMLSelectElement | null;
+  if (sel) sel.value = 'shift';
+  syncSceneToSim(true);
+}
+
+function ensureShiftSetup(): ShiftGame | null {
+  if (!sim) return null;
+  if (sim.scenario.id !== 'shift') {
+    initializeShiftSimulation();
+  } else if (!shiftGame) {
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+    shiftRotating = false;
+    shiftMessageText = '';
+    paused = true;
+  }
+  updatePlayUi();
+  return shiftGame;
+}
+
+function setShiftMessage(text: string): void {
+  shiftMessageText = text;
+  const el = document.getElementById('shift-message');
+  if (el) el.textContent = text;
+}
+
+function startShift(): void {
+  const game = ensureShiftSetup();
+  if (!game || !sim) return;
+  game.start();
+  shiftRotating = false;
+  shiftMessageText = '';
+  paused = false;
+  document.getElementById('scene-wipe')?.classList.remove('is-on');
+  snapshot = sim.getSnapshot();
+  syncSceneToSim(true);
+  queueDirty = true;
+  updatePlayUi();
+  renderQueueUI();
+  renderShiftUI();
+}
+
+function toggleShiftPause(): void {
+  if (!shiftGame || shiftGame.phase !== 'running') return;
+  paused = !paused;
+  updatePlayUi();
+  renderShiftUI();
+}
+
+async function rotateShiftStaff(counterId: string, staffId: string): Promise<void> {
+  if (!shiftGame || !sim || shiftRotating || shiftGame.phase !== 'running') return;
+  const check = shiftGame.canRotate(counterId, staffId);
+  if (!check.ok) {
+    setShiftMessage(check.message);
+    return;
+  }
+  const gameRef = shiftGame;
+  const simRef = sim;
+  shiftRotating = true;
+  setShiftMessage('Menukar staf…');
+  renderShiftUI();
+  document.getElementById('scene-wipe')?.classList.add('is-on');
+  await delay(160);
+  let message = '';
+  if (shiftGame === gameRef && sim === simRef && gameRef.phase === 'running') {
+    const result = gameRef.rotate(counterId, staffId);
+    message = result.message;
+    if (result.ok) {
+      snapshot = simRef.getSnapshot();
+      scene?.staffSystem?.applyCounters(snapshot.counters);
+    }
+  }
+  await delay(90);
+  document.getElementById('scene-wipe')?.classList.remove('is-on');
+  if (shiftGame === gameRef) {
+    shiftRotating = false;
+    shiftMessageText = message;
+    renderShiftUI();
+  }
+}
+
+function bindShiftControls(): void {
+  $('shift-start').addEventListener('click', () => {
+    if (shiftGame?.phase === 'running') return;
+    startShift();
+  });
+  $('shift-pause').addEventListener('click', () => toggleShiftPause());
+  $('shift-counters').addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest<HTMLButtonElement>('[data-field="relief-button"]');
+    if (!button || button.disabled) return;
+    const card = button.closest<HTMLElement>('[data-shift-counter]');
+    const select = card?.querySelector<HTMLSelectElement>('[data-field="relief"]');
+    if (!card || !select || !select.value) return;
+    void rotateShiftStaff(card.dataset.shiftCounter ?? '', select.value);
+  });
+}
+
+function buildShiftCounters(): void {
+  const host = $('shift-counters');
+  host.innerHTML = '';
+  for (const c of COUNTER_STAFF_CONFIG) {
+    const article = document.createElement('article');
+    article.className = 'shift-counter';
+    article.dataset.shiftCounter = c.id;
+    article.dataset.phase = 'idle';
+    article.dataset.fatigue = 'fresh';
+    article.innerHTML = `
+      <div class="counter-top">
+        <span class="counter-label">${esc(c.label.toUpperCase())}</span>
+        <span class="role-pill role-${c.role}">${esc(COUNTER_ROLE_LABEL[c.role])}</span>
+      </div>
+      <div class="shift-worker" data-field="staff">—</div>
+      <div class="shift-energy-row">
+        <div class="shift-energy-track"><div class="shift-energy-fill" data-field="energy-bar"></div></div>
+        <span class="shift-energy-value" data-field="energy-value">—</span>
+      </div>
+      <div class="shift-fatigue-label" data-field="fatigue-label">Tenaga penuh · tempo 100%</div>
+      <div class="shift-ticket-line"><span data-field="ticket">Tiada pelanggan</span><span data-field="status">Sedia</span></div>
+      <div class="shift-replace">
+        <select class="select" data-field="relief" aria-label="Staf pengganti ${esc(c.label)}"></select>
+        <button class="btn" type="button" data-field="relief-button">Ganti</button>
+      </div>`;
+    host.appendChild(article);
+  }
+}
+
+function shiftCardStatus(phase: string): string {
+  switch (phase) {
+    case 'idle': return 'Sedia';
+    case 'approach': return 'Ke kaunter';
+    case 'service': return 'Melayan';
+    case 'closing': return 'Menutup';
+    default: return phase;
+  }
+}
+
+function updateShiftCounters(state: ShiftState): void {
+  for (const cv of state.counters) {
+    const card = document.querySelector<HTMLElement>(`.shift-counter[data-shift-counter="${cv.id}"]`);
+    if (!card) continue;
+    card.dataset.phase = cv.phase;
+    card.dataset.fatigue = cv.fatigue;
+    const staff = card.querySelector<HTMLElement>('[data-field="staff"]');
+    if (staff) staff.textContent = cv.staffName;
+    const bar = card.querySelector<HTMLElement>('[data-field="energy-bar"]');
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, cv.stamina))}%`;
+    const value = card.querySelector<HTMLElement>('[data-field="energy-value"]');
+    if (value) value.textContent = `${Math.round(cv.stamina)}%`;
+    const fatigue = card.querySelector<HTMLElement>('[data-field="fatigue-label"]');
+    if (fatigue) {
+      const pace = Math.round(cv.pace * 100);
+      fatigue.textContent = cv.fatigue === 'fresh'
+        ? `Cergas · tempo ${pace}%`
+        : cv.fatigue === 'tired'
+          ? `Letih · tempo ${pace}%`
+          : `Sangat letih · tempo ${pace}%`;
+    }
+    const ticket = card.querySelector<HTMLElement>('[data-field="ticket"]');
+    if (ticket) ticket.textContent = cv.ticketNumber ?? 'Tiada pelanggan';
+    const status = card.querySelector<HTMLElement>('[data-field="status"]');
+    if (status) status.textContent = shiftCardStatus(cv.phase);
+    const select = card.querySelector<HTMLSelectElement>('[data-field="relief"]');
+    const button = card.querySelector<HTMLButtonElement>('[data-field="relief-button"]');
+    if (select && button) {
+      const sig = cv.options.map((o) => o.id).join('|');
+      if (select.dataset.sig !== sig) {
+        select.innerHTML = cv.options.map((o) => `<option value="${esc(o.id)}">${esc(o.shortName)} · ${esc(o.badge)}</option>`).join('');
+        select.dataset.sig = sig;
+        if (cv.options.length) select.value = cv.options[0].id;
+      }
+      const canAct = state.phase === 'running' && state.rotationsLeft > 0 && !shiftRotating && cv.options.length > 0;
+      select.disabled = !canAct;
+      button.disabled = !canAct;
+    }
+  }
+}
+
+function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig): void {
+  const el = $('shift-result');
+  el.hidden = false;
+  el.classList.toggle('is-fail', !result.passed);
+  const stars = [1, 2, 3]
+    .map((n) => `<span${n <= result.stars ? '' : ' class="is-empty"'}>★</span>`)
+    .join('');
+  const reasons: string[] = [];
+  if (result.served < result.targetServed) reasons.push(`Sasaran pelanggan belum cukup (${result.served} / ${result.targetServed}).`);
+  if (result.counterEnergy < result.energyRequired) reasons.push(`Tenaga kaunter terendah ialah ${result.counterEnergy}%; perlu sekurang-kurangnya ${result.energyRequired}%.`);
+  const body = result.passed
+    ? (result.stars >= 3
+        ? 'Cemerlang — sasaran dicapai dan tenaga kaunter kekal tinggi sepanjang syif.'
+        : 'Anda mencapai sasaran dan memastikan kaunter tidak kehabisan tenaga sebelum syif tamat.')
+    : reasons.join(' ');
+  const avg = result.avgWaitSeconds === null ? '–' : `${Math.round(result.avgWaitSeconds)} s`;
+  el.innerHTML = `
+    <div class="shift-result-kicker">Keputusan syif</div>
+    <h3>${result.passed ? 'Syif lulus' : 'Belum lulus'}</h3>
+    <p>${esc(body)}</p>
+    <div class="shift-stars" role="img" aria-label="${result.stars} daripada 3 bintang">${stars}</div>
+    <div class="shift-result-grid">
+      <div><span>Selesai</span><strong>${result.served} / ${result.targetServed} pelanggan</strong></div>
+      <div><span>Purata menunggu</span><strong>${avg}</strong></div>
+      <div><span>Tenaga kaunter terendah</span><strong>${result.counterEnergy}% · perlu ≥${result.energyRequired}%</strong></div>
+      <div><span>Pertukaran digunakan</span><strong>${result.rotationsUsed} / ${cfg.maxRotations}</strong></div>
+    </div>`;
+}
+
+function renderShiftUI(): void {
+  if (!sim || !shiftGame || sim.scenario.id !== 'shift') return;
+  const state = shiftGame.getState();
+  const cfg = shiftGame.config;
+  const result = state.result;
+  const isRunning = state.phase === 'running';
+  const clockSeconds = state.phase === 'briefing' ? state.durationSeconds : state.phase === 'ended' ? 0 : Math.ceil(state.remainingSeconds);
+  $('shift-clock').textContent = formatClock(clockSeconds);
+  $('shift-phase-label').textContent = state.phase === 'briefing'
+    ? 'Briefing'
+    : state.phase === 'running'
+      ? (paused ? 'Dijeda' : 'Sedang berjalan')
+      : (result?.passed ? 'Lulus' : 'Tamat');
+  $('shift-served-headline').textContent = `${state.served} / ${state.targetServed}`;
+  const elapsedFraction = state.phase === 'briefing' ? 0 : state.phase === 'ended' ? 1 : state.elapsedSeconds / state.durationSeconds;
+  $('shift-progress-fill').style.width = `${Math.round(Math.max(0, Math.min(1, elapsedFraction)) * 100)}%`;
+  const progress = $('shift-progress');
+  progress.setAttribute('aria-valuemax', String(state.durationSeconds));
+  progress.setAttribute('aria-valuenow', String(Math.max(0, Math.round(state.remainingSeconds))));
+  $('shift-target').textContent = String(state.targetServed);
+  $('shift-served').textContent = String(state.served);
+  $('shift-avg-wait').textContent = state.avgWaitSeconds === null ? '–' : `${Math.round(state.avgWaitSeconds)}s`;
+  $('shift-turns').textContent = String(state.rotationsLeft);
+  $('shift-brief').hidden = state.phase !== 'briefing';
+  $('shift-intro-copy').innerHTML = state.phase === 'briefing'
+    ? 'Pastikan dua kaunter sentiasa ada seorang <b>pegawai</b> dan seorang <b>kerani</b>. Capai sasaran dan tamatkan syif dengan tenaga kaunter yang cukup. Tekan <b>Mula Syif</b>.'
+    : state.phase === 'running'
+      ? `Kaunter sedang berjalan. Perhatikan tenaga staf: di bawah ${cfg.fatigueSoftAt}% perkhidmatan jadi lebih perlahan. Tukar staf sebelum tenaga rendah. Anda masih ada ${state.rotationsLeft} pertukaran.`
+      : 'Syif tamat. Semak keputusan di atas dan tekan <b>Cuba Lagi</b> untuk mencuba semula.';
+
+  const start = $<HTMLButtonElement>('shift-start');
+  const pause = $<HTMLButtonElement>('shift-pause');
+  if (isRunning) {
+    start.hidden = true;
+    pause.hidden = false;
+    pause.textContent = paused ? 'Sambung' : 'Jeda';
+    pause.disabled = shiftRotating;
+  } else {
+    start.hidden = false;
+    pause.hidden = true;
+    start.textContent = state.phase === 'ended' ? 'Cuba Lagi' : 'Mula Syif';
+    start.disabled = shiftRotating;
+  }
+
+  if (state.phase === 'ended' && result) renderShiftResult(result, cfg);
+  else {
+    $('shift-result').hidden = true;
+    $('shift-result').innerHTML = '';
+  }
+  updateShiftCounters(state);
+  $('shift-message').textContent = shiftMessageText;
 }
 
 function updatePlayUi(): void {
-  const btn = $('btn-play');
+  const btn = $<HTMLButtonElement>('btn-play');
   const label = $('btn-play-label');
-  label.textContent = paused ? 'Play' : 'Pause';
-  btn.classList.toggle('is-paused', paused);
-  btn.setAttribute('aria-label', paused ? 'Play simulation' : 'Pause simulation');
+  const inShift = Boolean(shiftGame && sim?.scenario.id === 'shift');
+  if (inShift && shiftGame) {
+    btn.disabled = false;
+    if (shiftGame.phase === 'briefing') {
+      label.textContent = 'Start';
+      btn.classList.add('is-paused');
+      btn.setAttribute('aria-label', 'Start shift challenge');
+    } else if (shiftGame.phase === 'ended') {
+      label.textContent = 'Done';
+      btn.classList.add('is-paused');
+      btn.disabled = true;
+      btn.setAttribute('aria-label', 'Shift finished');
+    } else {
+      label.textContent = paused ? 'Resume' : 'Pause';
+      btn.classList.toggle('is-paused', paused);
+      btn.setAttribute('aria-label', paused ? 'Resume shift' : 'Pause shift');
+    }
+  } else {
+    btn.disabled = false;
+    label.textContent = paused ? 'Play' : 'Pause';
+    btn.classList.toggle('is-paused', paused);
+    btn.setAttribute('aria-label', paused ? 'Play simulation' : 'Pause simulation');
+  }
   $('tab-pulse').classList.toggle('is-paused', paused);
+  const shiftPause = document.getElementById('shift-pause') as HTMLButtonElement | null;
+  if (shiftPause) shiftPause.textContent = paused ? 'Sambung' : 'Jeda';
 }
 
 function selectScenario(id: string): void {
   const sc = scenarioById(id);
   scenarioId = sc.id;
   sim = new QueueSimulation(sc, simConfig);
-  paused = false;
+  shiftGame = null;
+  shiftRotating = false;
+  shiftMessageText = '';
+  document.getElementById('scene-wipe')?.classList.remove('is-on');
+  paused = Boolean(sc.gameOnly);
   snapshot = sim.getSnapshot();
-  scene?.resetCustomers();
-  scene?.syncCustomers(snapshot);
-  $<HTMLSelectElement>('scenario-select').value = sc.id;
+  if (sc.gameOnly) shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+  syncSceneToSim(true);
+  const sel = $<HTMLSelectElement>('scenario-select');
+  sel.value = sc.id;
+  queueDirty = true;
   updatePlayUi();
   renderQueueUI();
+  if (shiftGame) renderShiftUI();
 }
 
 function resetSimulation(): void {
   if (!sim) return;
   sim.reset();
+  if (shiftGame && sim.scenario.id === 'shift') {
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+    shiftRotating = false;
+    shiftMessageText = '';
+    paused = true;
+    document.getElementById('scene-wipe')?.classList.remove('is-on');
+  }
   snapshot = sim.getSnapshot();
-  scene?.resetCustomers();
-  scene?.syncCustomers(snapshot);
+  syncSceneToSim(true);
+  queueDirty = true;
+  updatePlayUi();
   renderQueueUI();
+  if (shiftGame) renderShiftUI();
 }
 
 function stepSimulation(seconds: number): void {
   if (!sim) return;
+  if (shiftGame && sim.scenario.id === 'shift') {
+    if (shiftGame.phase !== 'running') return;
+    shiftGame.tick(seconds);
+    snapshot = sim.getSnapshot();
+    scene?.syncCustomers(snapshot);
+    if ((shiftGame.phase as string) === 'ended') {
+      shiftMessageText = '';
+      if (!paused) {
+        paused = true;
+        updatePlayUi();
+      }
+    }
+    queueDirty = true;
+    renderQueueUI();
+    renderShiftUI();
+    return;
+  }
   sim.advance(seconds);
   snapshot = sim.getSnapshot();
   scene?.syncCustomers(snapshot);
+  queueDirty = true;
   renderQueueUI();
 }
 
 function bindSimulationControls(): void {
   $('btn-play').addEventListener('click', () => {
+    if (shiftGame && sim?.scenario.id === 'shift') {
+      if (shiftGame.phase === 'briefing') {
+        startShift();
+        return;
+      }
+      if (shiftGame.phase === 'ended') return;
+      toggleShiftPause();
+      return;
+    }
     paused = !paused;
     updatePlayUi();
   });
   $('btn-step').addEventListener('click', () => {
+    if (shiftGame && sim?.scenario.id === 'shift' && shiftGame.phase !== 'running') return;
     paused = true;
     updatePlayUi();
     stepSimulation(5);
@@ -518,6 +927,8 @@ function renderQueueUI(): void {
     const statusEl = card.querySelector<HTMLElement>('[data-field="status"]')!;
     const catEl = card.querySelector<HTMLElement>('[data-field="category"]')!;
     const servedEl = card.querySelector<HTMLElement>('[data-field="served"]')!;
+    const staffEl = card.querySelector<HTMLElement>('.counter-staff');
+    if (staffEl) staffEl.textContent = STAFF_BY_ID.get(c.staffId)?.name ?? c.staffId;
     ticketEl.textContent = c.ticketNumber ?? '—';
     statusEl.textContent = phaseLabel(phase);
     catEl.textContent = c.ticketId
@@ -615,24 +1026,33 @@ async function boot(): Promise<void> {
   buildViewButtons();
   buildScenarioSelect();
   buildCounterCards();
+  buildShiftCounters();
   buildRosterList();
   buildLabels();
   bindTabs();
   bindOnboarding();
   bindSimulationControls();
+  bindShiftControls();
   bindExploreControls();
-  setTab(initialTab);
   setSpeed(initialSpeed);
+  applyShiftConfigTexts(SHIFT_GAME_CONFIG);
+
+  sim = new QueueSimulation(scenarioById(scenarioId), simConfig);
+  snapshot = sim.getSnapshot();
+  if (sim.scenario.id === 'shift') {
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY);
+    paused = true;
+    $<HTMLSelectElement>('scenario-select').value = 'shift';
+  }
+  updatePlayUi();
+  renderQueueUI();
+  if (shiftGame) renderShiftUI();
+  setTab(initialTab);
 
   const probe = detectGpu();
   const qParam = params.get('quality') as QualityLevel | null;
   const initialQuality: QualityLevel = qParam && QUALITIES.includes(qParam) ? qParam : probe.software ? 'lite' : 'high';
   updateLoading(probe.software ? 'Software WebGL detected — using Lite defaults…' : 'Hardware WebGL detected — preparing High quality…', 0.04);
-
-  sim = new QueueSimulation(scenarioById(scenarioId), simConfig);
-  snapshot = sim.getSnapshot();
-  updatePlayUi();
-  renderQueueUI();
 
   const sceneEl = $('scene');
   scene = new OfficeScene(sceneEl, initialQuality);
@@ -649,12 +1069,13 @@ async function boot(): Promise<void> {
     updateLoading(`Loading character prototypes ${loaded} / ${total}…`, 0.5 + 0.45 * (loaded / total));
   });
   scene.initActors(library);
-  updateLoading('Placing staff, opening counters and starting the queue demo…', 0.97);
+  updateLoading('Placing staff, opening counters and preparing the floor…', 0.97);
 
   scene.setView(activeViewId, { instant: true, silent: true });
   const currentView = VIEW_BY_ID.get(activeViewId)!;
   applyViewUi(activeViewId, Boolean(currentView.cutaway));
   scene.syncCustomers(snapshot);
+  scene.staffSystem?.applyCounters(snapshot.counters);
   setSpeed(speed);
   updatePlayUi();
   scene.render();
@@ -673,19 +1094,32 @@ async function boot(): Promise<void> {
     const realDt = (now - lastTime) / 1000;
     lastTime = now;
     const dt = Math.min(0.1, Math.max(0, realDt));
+    // The simulation clock follows wall time more closely than animations do, so a slow or
+    // software-rendered browser still advances the shift timer/queue in near real time.
+    const simDt = Math.min(1, Math.max(0, realDt));
     if (benchmark?.active) benchmark.intervals.push(realDt * 1000);
     if (sim && !paused) {
       const before = snapshot?.time ?? 0;
-      sim.tick(dt * speed);
+      let shiftFinished = false;
+      if (shiftGame && sim.scenario.id === 'shift') {
+        if (shiftGame.phase === 'running') {
+          shiftGame.tick(simDt * speed);
+          if ((shiftGame.phase as string) === 'ended') shiftFinished = true;
+        }
+      } else {
+        sim.tick(simDt * speed);
+      }
       const next = sim.getSnapshot();
       if (next.time !== before) {
         snapshot = next;
         scene?.syncCustomers(snapshot);
-        if (activeTab === 'queue') {
-          queueDirty = true;
-        } else {
-          queueDirty = true;
-        }
+        queueDirty = true;
+      }
+      if (shiftFinished) {
+        paused = true;
+        shiftMessageText = '';
+        updatePlayUi();
+        queueDirty = true;
       }
     }
     scene?.update(dt);
@@ -699,6 +1133,9 @@ async function boot(): Promise<void> {
       if (queueDirty) {
         if (activeTab === 'queue') {
           renderQueueUI();
+          queueDirty = false;
+        } else if (activeTab === 'shift') {
+          renderShiftUI();
           queueDirty = false;
         }
       }
@@ -787,12 +1224,27 @@ function buildDebugApi(): OfficeDebugApi {
     setPaused: (value) => {
       paused = value;
       updatePlayUi();
+      if (shiftGame) renderShiftUI();
     },
     setSpeed: (value) => setSpeed(value),
     selectScenario: (id) => selectScenario(id),
     reset: () => resetSimulation(),
     step: (secondsValue) => stepSimulation(secondsValue),
     getSnapshot: () => sim!.getSnapshot(),
+    getShiftState: () => (shiftGame && sim?.scenario.id === 'shift' ? shiftGame.getState() : null),
+    startShift: () => startShift(),
+    rotateShift: (counterId, staffId) => {
+      if (!shiftGame || !sim || sim.scenario.id !== 'shift') return { ok: false, message: 'Tiada syif aktif.' };
+      const result = shiftGame.rotate(counterId, staffId);
+      if (result.ok) {
+        snapshot = sim.getSnapshot();
+        scene?.staffSystem?.applyCounters(snapshot.counters);
+        queueDirty = true;
+        renderQueueUI();
+        renderShiftUI();
+      }
+      return result;
+    },
     getEvents: (limit = 12) => sim!.getEvents(limit),
     getStats: () => ({
       ready,
@@ -809,6 +1261,8 @@ function buildDebugApi(): OfficeDebugApi {
       customerActors: scene?.customerSystem?.actorCount ?? 0,
       staffActors: scene?.staffSystem?.actors.length ?? 0,
       labels: labelsEnabled,
+      shiftPhase: shiftGame?.phase ?? null,
+      shiftElapsed: shiftGame?.phase === 'running' ? shiftGame.elapsedSeconds : null,
     }),
     settle: (seconds = 10) => {
       if (!scene) return 0;
