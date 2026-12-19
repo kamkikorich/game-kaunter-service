@@ -595,7 +595,7 @@
   },
   {
     "id": "staff_farah",
-    "bytes": 1852176,
+    "bytes": 1855652,
     "triangles": 21626,
     "meshes": 8,
     "materials": [
@@ -657,11 +657,11 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 11.4
+    "seconds": 6.2
   },
   {
     "id": "staff_azlan",
-    "bytes": 1753008,
+    "bytes": 1756500,
     "triangles": 22094,
     "meshes": 8,
     "materials": [
@@ -723,11 +723,11 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 18.8
+    "seconds": 5.7
   },
   {
     "id": "staff_natasha",
-    "bytes": 1780944,
+    "bytes": 1784412,
     "triangles": 21626,
     "meshes": 8,
     "materials": [
@@ -789,11 +789,11 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 8.6
+    "seconds": 6.3
   },
   {
     "id": "staff_alicia",
-    "bytes": 1774720,
+    "bytes": 1778056,
     "triangles": 21626,
     "meshes": 8,
     "materials": [
@@ -855,11 +855,11 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 7.8
+    "seconds": 6.9
   },
   {
     "id": "staff_hakim",
-    "bytes": 2003532,
+    "bytes": 2008380,
     "triangles": 30652,
     "meshes": 8,
     "materials": [
@@ -921,11 +921,11 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 8.1
+    "seconds": 5.7
   },
   {
     "id": "staff_linda",
-    "bytes": 1746428,
+    "bytes": 1749320,
     "triangles": 21626,
     "meshes": 8,
     "materials": [
@@ -987,11 +987,11 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 7.3
+    "seconds": 5.8
   },
   {
     "id": "staff_marina",
-    "bytes": 1758660,
+    "bytes": 1761444,
     "triangles": 21626,
     "meshes": 8,
     "materials": [
@@ -1053,11 +1053,11 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 8.3
+    "seconds": 5.7
   },
   {
     "id": "staff_rahman",
-    "bytes": 1654100,
+    "bytes": 1656876,
     "triangles": 20672,
     "meshes": 8,
     "materials": [
@@ -1119,11 +1119,11 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 6.4
+    "seconds": 6.9
   },
   {
     "id": "customer_woman_a",
-    "bytes": 1907344,
+    "bytes": 1910420,
     "triangles": 23156,
     "meshes": 7,
     "materials": [
@@ -1169,11 +1169,11 @@
     ],
     "images": 6,
     "textures": 6,
-    "seconds": 7.9
+    "seconds": 7.8
   },
   {
     "id": "customer_man_a",
-    "bytes": 1705652,
+    "bytes": 1710392,
     "triangles": 21764,
     "meshes": 7,
     "materials": [
@@ -1219,11 +1219,11 @@
     ],
     "images": 6,
     "textures": 6,
-    "seconds": 7.4
+    "seconds": 5.6
   },
   {
     "id": "customer_woman_b",
-    "bytes": 1791732,
+    "bytes": 1794736,
     "triangles": 21296,
     "meshes": 7,
     "materials": [
@@ -1269,11 +1269,11 @@
     ],
     "images": 6,
     "textures": 6,
-    "seconds": 7.9
+    "seconds": 5.5
   },
   {
     "id": "customer_man_b",
-    "bytes": 1629596,
+    "bytes": 1632632,
     "triangles": 20342,
     "meshes": 7,
     "materials": [
@@ -1319,6 +1319,6 @@
     ],
     "images": 6,
     "textures": 6,
-    "seconds": 6.5
+    "seconds": 5.4
   }
 ]

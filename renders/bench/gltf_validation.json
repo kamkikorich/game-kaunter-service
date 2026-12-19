@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T16:50:29.511Z",
+  "generatedAt": "2026-12-19T18:51:10.833Z",
   "validator": "gltf-validator",
   "totals": {
     "files": 22,
@@ -35,7 +35,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_man_a.glb",
-      "bytes": 1705652,
+      "bytes": 1710392,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -104,7 +104,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_man_b.glb",
-      "bytes": 1629596,
+      "bytes": 1632632,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -173,7 +173,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_woman_a.glb",
-      "bytes": 1907344,
+      "bytes": 1910420,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -242,7 +242,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_woman_b.glb",
-      "bytes": 1791732,
+      "bytes": 1794736,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -311,7 +311,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_adrian.glb",
-      "bytes": 1697608,
+      "bytes": 1700680,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -386,7 +386,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_alicia.glb",
-      "bytes": 1774720,
+      "bytes": 1778056,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -461,7 +461,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_amira.glb",
-      "bytes": 1852936,
+      "bytes": 1858364,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -536,7 +536,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_azlan.glb",
-      "bytes": 1753008,
+      "bytes": 1756500,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -611,7 +611,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_daniel.glb",
-      "bytes": 1982868,
+      "bytes": 1987312,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -686,7 +686,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_diana.glb",
-      "bytes": 1706828,
+      "bytes": 1710564,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -761,7 +761,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_farah.glb",
-      "bytes": 1852176,
+      "bytes": 1855652,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -836,7 +836,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_farhan.glb",
-      "bytes": 1745044,
+      "bytes": 1750064,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -911,7 +911,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_hakim.glb",
-      "bytes": 2003532,
+      "bytes": 2008380,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -986,7 +986,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_johan.glb",
-      "bytes": 1679064,
+      "bytes": 1682140,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1061,7 +1061,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_linda.glb",
-      "bytes": 1746428,
+      "bytes": 1749320,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1136,7 +1136,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_marina.glb",
-      "bytes": 1758660,
+      "bytes": 1761444,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1211,7 +1211,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_melissa.glb",
-      "bytes": 1819476,
+      "bytes": 1822092,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1286,7 +1286,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_nadia.glb",
-      "bytes": 1738548,
+      "bytes": 1741752,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1361,7 +1361,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_natasha.glb",
-      "bytes": 1780944,
+      "bytes": 1784412,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1436,7 +1436,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_rahman.glb",
-      "bytes": 1654100,
+      "bytes": 1656876,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1511,7 +1511,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_rizal.glb",
-      "bytes": 1745140,
+      "bytes": 1748200,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,

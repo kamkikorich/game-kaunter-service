@@ -98,7 +98,9 @@ def stand(rig, arms=0.55, elbow_in=0.30, legs_in=0.06, arm_swing=0.0, lean=0.0, 
     fingers_relaxed(rig, grip=grip)
 
 
-def seated_base(rig, drop=0.425, lean=-0.06, elbow_in=0.25, arm_reach=-0.42, head_nod=0.07):
+def seated_base(rig, drop=0.425, lean=-0.06, arms_y=0.78, arm_reach=-0.30,
+                elbow_y=0.50, elbow_x=-0.35, head_nod=0.07, hand_x=-0.12):
+    """Seated pose with hands resting on the thighs by default (see pose_sit_type / pose_serve for desk/reach variants)."""
     root = rig.pose.bones.get("Root")
     if root:
         root.location = (0.0, 0.0, -drop)
@@ -106,9 +108,9 @@ def seated_base(rig, drop=0.425, lean=-0.06, elbow_in=0.25, arm_reach=-0.42, hea
         _set(rig, f"thigh_{side}", _q((0, 1, 0), 0.035 * sgn) @ _q((1, 0, 0), -1.42))
         _set(rig, f"calf_{side}", _q((1, 0, 0), 1.42))
         _set(rig, f"foot_{side}", _q((1, 0, 0), 0.02))
-        _set(rig, f"upperarm_{side}", _q((0, 1, 0), 0.42 * sgn) @ _q((1, 0, 0), arm_reach))
-        _set(rig, f"lowerarm_{side}", _q((0, 1, 0), elbow_in * sgn) @ _q((1, 0, 0), -0.30))
-        _set(rig, f"hand_{side}", _q((1, 0, 0), -0.12))
+        _set(rig, f"upperarm_{side}", _q((0, 1, 0), arms_y * sgn) @ _q((1, 0, 0), arm_reach))
+        _set(rig, f"lowerarm_{side}", _q((0, 1, 0), elbow_y * sgn) @ _q((1, 0, 0), elbow_x))
+        _set(rig, f"hand_{side}", _q((1, 0, 0), hand_x))
     torso(rig, lean=lean)
     # pelvis tilts back slightly when seated
     _set(rig, "pelvis", _q((1, 0, 0), 0.05))
@@ -161,29 +163,30 @@ def pose_walk(rig, t):
 def pose_sit_idle(rig, t):
     p = TAU * t
     reset(rig)
-    seated_base(rig, lean=-0.06 + 0.008 * math.sin(p), head_nod=0.06 + 0.012 * math.sin(p + 0.4))
-    head(rig, nod=0.06 + 0.012 * math.sin(p + 0.4), yaw=0.05 * math.sin(p + 0.8), roll=0.012 * math.sin(p))
-    torso(rig, lean=-0.06 + 0.008 * math.sin(p), breath=0.009 * math.sin(p))
-    fingers_relaxed(rig, grip=1.0)
-    # tiny wrist rest movement
+    seated_base(rig, lean=-0.06 + 0.012 * math.sin(p), head_nod=0.06 + 0.02 * math.sin(p + 0.4))
+    head(rig, nod=0.06 + 0.02 * math.sin(p + 0.4), yaw=0.09 * math.sin(p + 0.8), roll=0.018 * math.sin(p))
+    torso(rig, lean=-0.06 + 0.012 * math.sin(p), twist=0.022 * math.sin(p + 0.5), breath=0.016 * math.sin(p))
+    fingers_relaxed(rig, grip=0.9)
+    # hands rest on the thighs and breathe with the torso
     for side, sgn in (("l", 1), ("r", -1)):
-        _set(rig, f"hand_{side}", _q((1, 0, 0), -0.12 + 0.025 * math.sin(p + (0.0 if side == "l" else 0.9))))
+        _set(rig, f"upperarm_{side}", _q((0, 1, 0), 0.78 * sgn) @ _q((1, 0, 0), -0.30 + 0.012 * math.sin(p + 0.3)))
+        _set(rig, f"hand_{side}", _q((1, 0, 0), -0.12 + 0.03 * math.sin(p + (0.0 if side == "l" else 0.9))))
 
 
 def pose_sit_type(rig, t):
     p = TAU * t
     reset(rig)
-    seated_base(rig, lean=-0.075, head_nod=0.11)
-    # alternate index/middle taps
+    seated_base(rig, lean=-0.085, head_nod=0.11, arms_y=0.62, arm_reach=-0.80, elbow_y=0.35, elbow_x=-0.50)
+    # alternate index/middle taps on the keyboard
     tap_l = max(0.0, math.sin(2 * p))
     tap_r = max(0.0, math.sin(2 * p + math.pi))
-    _set_local(rig, "hand_l", Quaternion((1, 0, 0), -0.10 + 0.06 * tap_l) @ Quaternion((0, 0, 1), 0.02 * math.sin(p)))
-    _set_local(rig, "hand_r", Quaternion((1, 0, 0), -0.10 + 0.06 * tap_r) @ Quaternion((0, 0, 1), -0.02 * math.sin(p)))
-    _set(rig, "lowerarm_l", _q((0, 1, 0), 0.25) @ _q((1, 0, 0), -0.30 + 0.025 * math.sin(p)))
-    _set(rig, "lowerarm_r", _q((0, 1, 0), -0.25) @ _q((1, 0, 0), -0.30 + 0.025 * math.sin(p + 0.7)))
+    _set_local(rig, "hand_l", Quaternion((1, 0, 0), -0.10 + 0.08 * tap_l) @ Quaternion((0, 0, 1), 0.03 * math.sin(p)))
+    _set_local(rig, "hand_r", Quaternion((1, 0, 0), -0.10 + 0.08 * tap_r) @ Quaternion((0, 0, 1), -0.03 * math.sin(p)))
+    _set(rig, "lowerarm_l", _q((0, 1, 0), 0.35) @ _q((1, 0, 0), -0.50 + 0.035 * math.sin(p)))
+    _set(rig, "lowerarm_r", _q((0, 1, 0), -0.35) @ _q((1, 0, 0), -0.50 + 0.035 * math.sin(p + 0.7)))
     fingers_relaxed(rig, grip=1.0, side_offsets={"l": 0.22 * tap_l, "r": 0.22 * tap_r})
-    head(rig, nod=0.10 + 0.018 * math.sin(p * 2 + 0.4), yaw=0.035 * math.sin(p + 0.3))
-    torso(rig, lean=-0.075, twist=0.012 * math.sin(p))
+    head(rig, nod=0.10 + 0.025 * math.sin(p * 2 + 0.4), yaw=0.06 * math.sin(p + 0.3))
+    torso(rig, lean=-0.085, twist=0.02 * math.sin(p))
 
 
 def pose_talk(rig, t):
@@ -208,17 +211,17 @@ def pose_talk(rig, t):
 def pose_serve(rig, t):
     p = TAU * t
     reset(rig)
-    seated_base(rig, elbow_in=0.25, arm_reach=-0.42, head_nod=0.06)
+    seated_base(rig, arms_y=0.74, arm_reach=-0.32, elbow_y=0.46, elbow_x=-0.36, head_nod=0.06)
     # right arm extends toward the customer with a document, returns slightly, nods
     reach = 0.5 - 0.5 * math.cos(p)  # 0..1..0 over the loop
-    _set(rig, "spine_02", _q((0, 1, 0), 0.06 * reach) @ _q((1, 0, 0), -0.07 - 0.04 * reach) @ _q((0, 0, 1), 0.05 * reach))
-    _set(rig, "spine_03", _q((0, 1, 0), 0.06 * reach) @ _q((1, 0, 0), -0.05 - 0.05 * reach) @ _q((0, 0, 1), 0.07 * reach))
-    _set(rig, "upperarm_r", _q((0, 1, 0), -0.38) @ _q((1, 0, 0), -0.50 - 0.35 * reach))
-    _set(rig, "lowerarm_r", _q((0, 1, 0), -0.30 - 0.15 * reach) @ _q((1, 0, 0), -0.26 - 0.30 * reach))
-    _set_local(rig, "hand_r", Quaternion((1, 0, 0), -0.05 - 0.12 * reach))
-    _set(rig, "upperarm_l", _q((0, 1, 0), 0.43) @ _q((1, 0, 0), -0.42))
-    _set(rig, "lowerarm_l", _q((0, 1, 0), 0.27) @ _q((1, 0, 0), -0.32))
-    head(rig, nod=0.06 + 0.10 * reach, yaw=0.03 * reach, roll=0.015 * reach)
+    _set(rig, "spine_02", _q((0, 1, 0), 0.06 * reach) @ _q((1, 0, 0), -0.07 - 0.05 * reach) @ _q((0, 0, 1), 0.06 * reach))
+    _set(rig, "spine_03", _q((0, 1, 0), 0.06 * reach) @ _q((1, 0, 0), -0.05 - 0.06 * reach) @ _q((0, 0, 1), 0.08 * reach))
+    _set(rig, "upperarm_r", _q((0, 1, 0), -0.66) @ _q((1, 0, 0), -0.46 - 0.42 * reach))
+    _set(rig, "lowerarm_r", _q((0, 1, 0), -0.34 - 0.18 * reach) @ _q((1, 0, 0), -0.30 - 0.36 * reach))
+    _set_local(rig, "hand_r", Quaternion((1, 0, 0), -0.05 - 0.16 * reach))
+    _set(rig, "upperarm_l", _q((0, 1, 0), 0.78) @ _q((1, 0, 0), -0.30))
+    _set(rig, "lowerarm_l", _q((0, 1, 0), 0.50) @ _q((1, 0, 0), -0.35))
+    head(rig, nod=0.06 + 0.11 * reach, yaw=0.04 * reach, roll=0.02 * reach)
     fingers_relaxed(rig, grip=0.85)
 
 
