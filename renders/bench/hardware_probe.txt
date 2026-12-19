@@ -1,0 +1,42 @@
+== date ==
+2026-12-19T21:59:14+08:00
+== os ==
+CachyOS
+Linux 7.3.9-2-cachyos x86_64
+== cpu ==
+CPU(s):                                  16
+Model name:                              AMD Ryzen 7 7800X3D 8-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      8
+Socket(s):                               1
+CPU(s) scaling MHz:                      93%
+== memory ==
+               total        used        free      shared  buff/cache   available
+Mem:            30Gi        22Gi       3.7Gi       251Mi       4.9Gi       8.0Gi
+== gpu pci ==
+01:00.0 VGA compatible controller [0300]: NVIDIA Corporation AD103 [GeForce RTX 4080] [10de:2704] (rev a1)
+10:00.0 VGA compatible controller [0300]: Advanced Micro Devices, Inc. [AMD/ATI] Raphael [Radeon 610M] [1002:164e] (rev cb)
+== kernel modules ==
+amdgpu              19329024  82
+nvidia_drm            184320  10
+nvidia_uvm           2392064  4
+nvidia_modeset       1949696  7 nvidia_drm
+nvidia              17252352  363 nvidia_uvm,nvidia_modeset
+== device nodes ==
+ls: cannot access '/dev/nvidia*': No such file or directory
+ls: cannot access '/dev/dri': No such file or directory
+== nvidia-smi ==
+NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.
+
+== versions ==
+Blender 5.3.1
+	build date: 2026-12-13
+v26.13.1
+12.2.3
+12.16.1
+Python 3.14.10
+git version 2.56.1
+Chromium 159.0.8154.112 Arch Linux
+Google Chrome 159.0.8154.112 
+== blender cycles devices ==
+CYCLES_DEVICES [('AMD Ryzen 7 7800X3D 8-Core Processor', 'CPU', False)]

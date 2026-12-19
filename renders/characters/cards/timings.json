@@ -1,0 +1,86 @@
+[
+  {
+    "id": "staff_diana",
+    "seconds": 2.8
+  },
+  {
+    "id": "staff_adrian",
+    "seconds": 2.5
+  },
+  {
+    "id": "staff_farhan",
+    "seconds": 2.6
+  },
+  {
+    "id": "staff_johan",
+    "seconds": 1.8
+  },
+  {
+    "id": "staff_rizal",
+    "seconds": 2.5
+  },
+  {
+    "id": "staff_daniel",
+    "seconds": 3.4
+  },
+  {
+    "id": "staff_melissa",
+    "seconds": 1.7
+  },
+  {
+    "id": "staff_nadia",
+    "seconds": 1.9
+  },
+  {
+    "id": "staff_amira",
+    "seconds": 1.8
+  },
+  {
+    "id": "staff_farah",
+    "seconds": 1.8
+  },
+  {
+    "id": "staff_azlan",
+    "seconds": 1.7
+  },
+  {
+    "id": "staff_natasha",
+    "seconds": 1.7
+  },
+  {
+    "id": "staff_alicia",
+    "seconds": 1.8
+  },
+  {
+    "id": "staff_hakim",
+    "seconds": 1.7
+  },
+  {
+    "id": "staff_linda",
+    "seconds": 2.5
+  },
+  {
+    "id": "staff_marina",
+    "seconds": 2.5
+  },
+  {
+    "id": "staff_rahman",
+    "seconds": 2.2
+  },
+  {
+    "id": "customer_woman_a",
+    "seconds": 2.0
+  },
+  {
+    "id": "customer_man_a",
+    "seconds": 2.1
+  },
+  {
+    "id": "customer_woman_b",
+    "seconds": 2.0
+  },
+  {
+    "id": "customer_man_b",
+    "seconds": 2.1
+  }
+]

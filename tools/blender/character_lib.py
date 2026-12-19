@@ -1,0 +1,459 @@
+"""MPFB character assembly, texture substitution, visibility cleanup and accessories.
+
+Run inside Blender with the MPFB extension enabled and its CC0 system asset pack installed.
+The helper deliberately avoids depending on absolute extension module names.
+"""
+from __future__ import annotations
+import importlib, math, sys
+from pathlib import Path
+import bpy
+from mathutils import Vector
+
+ROOT = Path(__file__).resolve().parents[2]
+TEX = ROOT / "assets/source/textures/characters"
+BADGES = TEX / "badges"
+
+REQUIRED_BONES = ["Root", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head",
+                  "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l",
+                  "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r",
+                  "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]
+
+
+def dyn(pkg: str, key: str):
+    for amod in list(sys.modules):
+        if amod.endswith(pkg):
+            m = importlib.import_module(amod)
+            if hasattr(m, key):
+                return getattr(m, key)
+    raise RuntimeError(f"MPFB module not found: {pkg}.{key}")
+
+
+def ensure_addon():
+    names = [k for k in bpy.context.preferences.addons.keys() if k.endswith(".mpfb")]
+    if names:
+        return names[0]
+    for candidate in ["bl_ext.user_default.mpfb", "mpfb"]:
+        try:
+            bpy.ops.preferences.addon_enable(module=candidate)
+            return candidate
+        except Exception:
+            pass
+    raise RuntimeError("MPFB extension is not enabled in this Blender profile")
+
+
+def find_child(basemesh, stem: str):
+    stem = stem.lower().replace(".mhclo", "")
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o is not basemesh and stem in o.name.lower():
+            return o
+    return None
+
+
+def replace_diffuse(mat, tex_path: Path, opaque: bool, keep_normal=False):
+    """Swap diffuse/alpha image nodes for a prepared texture and normalise alpha mode."""
+    nt = mat.node_tree
+    img = bpy.data.images.load(str(tex_path), check_existing=True)
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    for n in list(nt.nodes):
+        if n.type == "TEX_IMAGE":
+            low = n.name.lower()
+            if "diffuse" in low or "alpha" in low:
+                n.image = img
+            elif "normal" in low and not keep_normal:
+                for lk in list(nt.links):
+                    if lk.from_node == n: nt.links.remove(lk)
+                nt.nodes.remove(n)
+    if opaque and not keep_normal:
+        for n in list(nt.nodes):
+            if n.type == 'NORMAL_MAP' or ('normal' in n.name.lower() and n.type != 'TEX_IMAGE'):
+                nt.nodes.remove(n)
+    if bsdf:
+        low_name = mat.name.lower()
+        if any(k in low_name for k in ("bob", "short", "ponytail", "long01", "braid", "hair")):
+            try:
+                bsdf.inputs["Roughness"].default_value = 0.88
+                for key in ("Specular IOR Level", "Specular"):
+                    if key in bsdf.inputs: bsdf.inputs[key].default_value = 0.18
+            except Exception: pass
+        if opaque:
+            for l in list(nt.links):
+                if l.to_node == bsdf and l.to_socket.name == "Alpha":
+                    nt.links.remove(l)
+            bsdf.inputs["Alpha"].default_value = 1.0
+        # roughness tweaks by material kind
+    if opaque:
+        try: mat.blend_method = "OPAQUE"
+        except Exception: pass
+        try: mat.surface_render_method = "DITHERED"
+        except Exception: pass
+    else:
+        try: mat.blend_method = "HASHED"
+        except Exception: pass
+        try: mat.surface_render_method = "DITHERED"
+        except Exception: pass
+
+
+def smooth_meshes():
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            for p in o.data.polygons:
+                p.use_smooth = True
+
+
+def get_weights(base):
+    names = {g.index: g.name for g in base.vertex_groups}
+    out = []
+    for v in base.data.vertices:
+        out.append({names[g.group]: g.weight for g in v.groups if g.group in names})
+    return out
+
+
+def build_visibility_mask(base, mode: str):
+    """Hide body faces under clothing while keeping realistically exposed skin.
+
+    Modes: suit, long_sleeve, skirt, short_sleeve, short_sleeve_skirt.
+    Uses the actual rest-pose vertex groups, so it adapts to every generated body shape.
+    """
+    # Keep MPFB's own asset masks (especially the hair/scalp delete mask) and add a
+    # geometry-aware mask of our own for garments that fit loosely on some body shapes.
+    w = get_weights(base)
+    keep_idx = []
+    for v in base.data.vertices:
+        d = w[v.index]
+        z = (base.matrix_world @ v.co).z
+        g = lambda n: d.get(n, 0.0)
+        head_keep = g("head") > 0.22 or g("neck_01") > 0.22
+        hand_keep = (g("hand_l") + g("hand_r")) > 0.22
+        forearm_keep = (g("lowerarm_l") + g("lowerarm_r")) > 0.16
+        keep = head_keep or hand_keep
+        if mode.startswith("short_sleeve"):
+            keep = keep or forearm_keep
+        if mode in ("skirt", "short_sleeve_skirt"):
+            keep = keep or z < 0.62
+        # keep a narrow neck column and the modest V-neckline even if weights are blended
+        px = (base.matrix_world @ v.co).x
+        if z > 1.415 and abs(px) < 0.085:
+            keep = True
+        if 1.285 < z <= 1.415:
+            half = 0.012 + (z - 1.285) * (0.050 / 0.130)
+            if abs(px) < half:
+                keep = True
+        if keep:
+            keep_idx.append(v.index)
+    vg = base.vertex_groups.get("Visibility_Keep") or base.vertex_groups.new(name="Visibility_Keep")
+    vg.add(keep_idx, 1.0, "REPLACE")
+    mod = base.modifiers.new("CustomVisibility", "MASK")
+    mod.vertex_group = vg.name
+    mod.use_smooth = False
+    # keep body skin visible under transparent/loose geometry? mask runs before subdiv/armature harmless
+    return base
+
+
+def front_y(base, z_target, x_limit=0.24, band=0.035, default=-0.14):
+    ys = []
+    for v in base.data.vertices:
+        p = base.matrix_world @ v.co
+        if abs(p.x) <= x_limit and abs(p.z - z_target) <= band:
+            ys.append(p.y)
+    if not ys:
+        return default
+    ys.sort()
+    # robust near-front estimate (2nd percentile)
+    return ys[max(0, int(len(ys) * 0.02))]
+
+
+def make_material(name, color, roughness=0.6, metallic=0.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    bs = m.node_tree.nodes.get("Principled BSDF")
+    bs.inputs["Base Color"].default_value = (*color, 1.0)
+    bs.inputs["Roughness"].default_value = roughness
+    bs.inputs["Metallic"].default_value = metallic
+    m.blend_method = "OPAQUE"
+    return m
+
+
+def make_image_material(name, img_path, roughness=0.45):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; bs = nt.nodes.get("Principled BSDF")
+    tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = bpy.data.images.load(str(img_path), check_existing=True)
+    nt.links.new(tex.outputs["Color"], bs.inputs["Base Color"])
+    bs.inputs["Roughness"].default_value = roughness
+    m.blend_method = "OPAQUE"
+    return m
+
+
+def add_mesh_obj(name, verts, faces, mats, coll=None, uvs=None):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    layer = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            layer.data[li].uv = uvs[me.loops[li].vertex_index] if uvs is not None else (0.0, 0.0)
+    for m in mats:
+        me.materials.append(m)
+    ob = bpy.data.objects.new(name, me)
+    (coll or bpy.context.scene.collection).objects.link(ob)
+    return ob
+
+
+def join_objects(objs, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = name
+    return ob
+
+
+def box_verts_faces(center, size):
+    cx, cy, cz = center; sx, sy, sz = (s / 2 for s in size)
+    v = [(cx - sx, cy - sy, cz - sz), (cx + sx, cy - sy, cz - sz), (cx + sx, cy + sy, cz - sz), (cx - sx, cy + sy, cz - sz),
+         (cx - sx, cy - sy, cz + sz), (cx + sx, cy - sy, cz + sz), (cx + sx, cy + sy, cz + sz), (cx - sx, cy + sy, cz + sz)]
+    f = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+    return v, f
+
+
+def strap_verts_faces(p1, p2, width=0.017, thick=0.004):
+    p1, p2 = Vector(p1), Vector(p2)
+    d = (p2 - p1).normalized()
+    side = d.cross(Vector((0, 1, 0)))
+    if side.length < 1e-4:
+        side = Vector((1, 0, 0))
+    side = side.normalized() * (width / 2)
+    front = Vector((0, -1, 0)) * (thick / 2)
+    v = []
+    for p in (p1, p2):
+        for s in (-1, 1):
+            for fsign in (-1, 1):
+                v.append(tuple(p + side * s + front * fsign))
+    # 0: p1 -s -f, 1: p1 -s +f, 2: p1 +s -f, 3: p1 +s +f, 4..7 same at p2
+    f = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+    return v, f
+
+
+def add_accessories(base, spec, rig):
+    """Add an original lanyard + synthetic ID badge and optional songkok."""
+    objs = []
+    spine = "spine_03"; head = "head"
+    lany_col = (0.035, 0.085, 0.16) if spec.get("kind") == "staff" else (0.2, 0.2, 0.2)
+    lany_mat = make_material(f"{spec['id']}_lanyard", lany_col, roughness=0.55)
+    backing_mat = make_material(f"{spec['id']}_badge_back", (0.06, 0.08, 0.11), roughness=0.5)
+    if spec.get("lanyard"):
+        z_neck, z_mid, z_badge = 1.385, 1.265, 1.158
+        fn = lambda z: front_y(base, z) - 0.013
+        # left strap, right strap, back-of-neck strap (very short, hides under collar)
+        for sx in (-1, 1):
+            p1 = (sx * 0.068, fn(z_neck), z_neck)
+            p2 = (sx * 0.036, fn(z_mid), z_mid)
+            p3 = (sx * 0.004, fn(z_badge) - 0.004, z_badge)
+            for a, b in ((p1, p2), (p2, p3)):
+                v, f = strap_verts_faces(a, b, 0.015, 0.0035)
+                o = add_mesh_obj(f"{spec['id']}_strap", v, f, [lany_mat]); objs.append(o)
+        # clip
+        v, f = box_verts_faces((0.0, fn(z_badge) - 0.008, z_badge + 0.012), (0.028, 0.008, 0.022))
+        objs.append(add_mesh_obj(f"{spec['id']}_clip", v, f, [make_material(f"{spec['id']}_clipmat", (0.62, 0.64, 0.66), 0.3, 0.8)]))
+    # badge
+    if spec.get("badge"):
+        z_b = 1.155; y_b = front_y(base, z_b) - (0.026 if spec.get("lanyard") else 0.010)
+        v, f = box_verts_faces((0, y_b + 0.004, z_b), (0.086, 0.006, 0.118))
+        objs.append(add_mesh_obj(f"{spec['id']}_badgeback", v, f, [backing_mat]))
+        w, h = 0.078, 0.106
+        x0, x1 = -w / 2, w / 2; z0, z1 = z_b - h / 2, z_b + h / 2; y = y_b - 0.0005
+        verts = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]
+        badge_mat = make_image_material(f"{spec['id']}_badge", BADGES / spec["badge"])
+        # glTF handles double sided false; ensure normal faces -Y (order gives -Y)
+        ob = add_mesh_obj(f"{spec['id']}_badgeface", verts, [(0, 1, 2, 3)], [badge_mat], uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        objs.append(ob)
+    if spec.get("songkok"):
+        # Fit the songkok to the crown of the head. Use the head bone tail for the crown height
+        # (MPFB helper geometry can extend above the visible skull) and head-weighted skin vertices
+        # for the horizontal centre.
+        hvg = base.vertex_groups.get("head")
+        head_pts = []
+        if hvg is not None:
+            head_pts = [base.matrix_world @ v.co for v in base.data.vertices
+                        if any(g.group == hvg.index and g.weight > 0.4 for g in v.groups)]
+        head_bone = rig.data.bones.get("head")
+        if head_pts and head_bone is not None:
+            crown = (rig.matrix_world @ head_bone.tail_local).z
+            cap_pts = [p for p in head_pts if p.z > crown - 0.10]
+            cx = sum(p.x for p in cap_pts) / max(1, len(cap_pts))
+            cy = sum(p.y for p in cap_pts) / max(1, len(cap_pts))
+            seg = 40; rx, ry = 0.099, 0.111; zb, zt = crown + 0.004, crown + 0.080
+            verts = []; faces = []
+            for k, (rr, zz) in enumerate(((1.03, zb), (1.0, zb + (zt - zb) * 0.55), (0.97, zt), (0.0, zt + 0.006))):
+                for i in range(seg):
+                    a = 2 * math.pi * i / seg
+                    verts.append((cx + rx * rr * math.cos(a), cy + ry * rr * math.sin(a), zz))
+            top_center = len(verts)
+            for k in range(2):
+                for i in range(seg):
+                    a0 = k * seg + i; a1 = k * seg + (i + 1) % seg
+                    faces.append((a0, a1, a1 + seg, a0 + seg))
+            for i in range(seg):
+                faces.append((2 * seg + i, 2 * seg + (i + 1) % seg, top_center))
+            cap_mat = make_material(f"{spec['id']}_songkok", (0.025, 0.028, 0.035), 0.92)
+            band_mat = make_material(f"{spec['id']}_songkok_band", (0.12, 0.085, 0.045), 0.65)
+            cap = add_mesh_obj(f"{spec['id']}_songkok", verts, faces, [cap_mat, band_mat])
+            for p in cap.data.polygons:
+                p.material_index = 0
+            # Mark the cap vertices so every one is weighted rigidly to the head bone after joining.
+            sg = cap.vertex_groups.new(name="SongkokVerts")
+            sg.add(list(range(len(cap.data.vertices))), 1.0, "REPLACE")
+            objs.append(cap)
+        # hair hidden under cap? keep short hair; songkok covers crown.
+    if not objs:
+        return None
+    acc = join_objects(objs, "Accessory")
+    # apply bone weights: chest items to spine_03, cap to head; choose by object names lost after join, so split by z
+    for p in acc.data.polygons: p.use_smooth = False
+    acc.parent = rig; acc.parent_type = "OBJECT"
+    mod = acc.modifiers.new("Armature", "ARMATURE"); mod.object = rig
+    # vertex groups: all chest items -> spine_03, cap (z > head height - 0.11) -> head
+    g_chest = acc.vertex_groups.new(name=spine); g_head = acc.vertex_groups.new(name=head)
+    head_threshold = 1.55
+    head_pts = [(base.matrix_world @ v.co).z for v in base.data.vertices if (base.matrix_world @ v.co).z > 1.5]
+    if head_pts:
+        top = max(head_pts)
+        head_threshold = top - 0.12
+    sg_group = acc.vertex_groups.get("SongkokVerts")
+    for v in acc.data.vertices:
+        is_songkok = False
+        if sg_group is not None:
+            is_songkok = any(g.group == sg_group.index and g.weight > 0.5 for g in v.groups)
+        if is_songkok or (spec.get("songkok") and v.co.z > head_threshold):
+            g_head.add([v.index], 1.0, "REPLACE")
+        else:
+            g_chest.add([v.index], 1.0, "REPLACE")
+    if sg_group is not None:
+        acc.vertex_groups.remove(sg_group)
+    return acc
+
+
+
+def simple_shoe_material(kind="staff"):
+    name = "shoe_sneaker" if kind == "customer" else "shoe_formal"
+    m = bpy.data.materials.get(name)
+    if m is not None:
+        return m
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    bs = m.node_tree.nodes.get("Principled BSDF")
+    if kind == "customer":
+        bs.inputs["Base Color"].default_value = (0.82, 0.80, 0.76, 1.0)
+        bs.inputs["Roughness"].default_value = 0.72
+    else:
+        bs.inputs["Base Color"].default_value = (0.035, 0.036, 0.040, 1.0)
+        bs.inputs["Roughness"].default_value = 0.42
+    m.use_backface_culling = True
+    return m
+
+def assemble_character(spec):
+    ensure_addon()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    HS = dyn("mpfb.services.humanservice", "HumanService")
+    AS = dyn("mpfb.services.assetservice", "AssetService")
+    TS = dyn("mpfb.services.targetservice", "TargetService")
+    HOP = dyn("mpfb.entities.objectproperties", "HumanObjectProperties")
+    base = HS.create_human()
+    for k, v in [("gender", 1.0 if spec["gender"] == "female" else 0.0), ("asian", 1.0), ("caucasian", 0.0), ("african", 0.0),
+                 ("age", spec.get("age", 0.5)), ("height", spec.get("height", 0.5)), ("weight", spec.get("weight", 0.5)),
+                 ("muscle", spec.get("muscle", 0.45)), ("proportions", spec.get("proportions", 0.5))]:
+        try: HOP.set_value(k, float(v), entity_reference=base)
+        except Exception as e: print("WARN macro", k, e)
+    TS.reapply_macro_details(base)
+    # skin
+    p = AS.find_asset_absolute_path(spec["skin_mhmat"], asset_subdir="skins")
+    if not p: raise RuntimeError("Missing skin " + spec["skin_mhmat"])
+    HS.set_character_skin(p, base, skin_type="GAMEENGINE")
+    # custom skin tone
+    skin_tex = TEX / spec["skin_tex"]
+    for m in base.data.materials:
+        if m and m.use_nodes:
+            replace_diffuse(m, skin_tex, opaque=True)
+    rig = HS.add_builtin_rig(base, "game_engine")
+    if not all(b in rig.data.bones for b in REQUIRED_BONES):
+        print("WARN bones missing", [b for b in REQUIRED_BONES if b not in rig.data.bones])
+    # base extras (teeth/tongue are omitted: the prototype faces keep a closed mouth and
+    # those textures were the largest unnecessary payload in every GLB)
+    for sub, fn, at, opaque in [("eyes", "low-poly.mhclo", "Eyes", True), ("eyebrows", "eyebrow001.mhclo", "Eyebrows", False),
+                                ("eyelashes", "eyelashes01.mhclo", "Eyelashes", False)]:
+        asset = AS.find_asset_absolute_path(fn, asset_subdir=sub)
+        if asset:
+            try: HS.add_mhclo_asset(asset, base, asset_type=at, material_type="GAMEENGINE")
+            except Exception as e: print("WARN add", fn, e)
+        else: print("WARN missing base asset", fn)
+    eye_ob = find_child(base, "low-poly.mhclo")
+    if eye_ob and (TEX / "eye_brown.jpg").exists():
+        for m in eye_ob.data.materials:
+            if m and m.use_nodes:
+                replace_diffuse(m, TEX / "eye_brown.jpg", opaque=True)
+    # hair, outfit, shoes
+    for sub, fn, at, tex, opaque in [("hair", spec["hair"], "Hair", spec.get("hair_tex"), False),
+                                      ("clothes", spec["outfit"], "Clothes", spec.get("outfit_tex"), True),
+                                      ("clothes", spec["shoes"], "Clothes", None, True)]:
+        asset = AS.find_asset_absolute_path(fn, asset_subdir=sub)
+        if not asset:
+            print("WARN missing asset", fn); continue
+        try:
+            HS.add_mhclo_asset(asset, base, asset_type=at, material_type="GAMEENGINE")
+        except Exception as e:
+            print("WARN add asset failed", fn, e); continue
+        ob = find_child(base, fn)
+        if ob:
+            ob["asset_stem"] = fn.replace(".mhclo", "")
+            if sub == "clothes" and fn == spec["shoes"]:
+                # simple original shoe material (drops very large MPFB shoe textures/normal maps)
+                shoe_mat = simple_shoe_material(spec.get("kind", "staff"))
+                ob.data.materials.clear(); ob.data.materials.append(shoe_mat)
+                for poly in ob.data.polygons: poly.material_index = 0
+            elif tex and (TEX / tex).exists():
+                for m in ob.data.materials:
+                    if m and m.use_nodes:
+                        replace_diffuse(m, TEX / tex, opaque=opaque)
+            elif at != "Hair":
+                for m in ob.data.materials:
+                    if m and m.use_nodes:
+                        # still normalise blend mode
+                        bs = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                        if bs and opaque:
+                            for l in list(m.node_tree.links):
+                                if l.to_node == bs and l.to_socket.name == "Alpha": m.node_tree.links.remove(l)
+                            m.blend_method = "OPAQUE"
+    # turn off transparency for eyes/teeth and material alpha is not needed
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o is not base:
+            low = o.name.lower()
+            if "low-poly" in low or "teeth_base" in low or "tongue01" in low:
+                for m in o.data.materials:
+                    if m and m.use_nodes:
+                        bs = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                        if bs:
+                            for l in list(m.node_tree.links):
+                                if l.to_node == bs and l.to_socket.name == "Alpha": m.node_tree.links.remove(l)
+                            m.blend_method = "OPAQUE"
+    # visibility mask
+    build_visibility_mask(base, spec.get("visibility", "suit"))
+    # accessories
+    acc = add_accessories(base, spec, rig)
+    smooth_meshes()
+    # clean names
+    base.name = "Body"; rig.name = "Armature"
+    # rename children based on asset stems
+    for o in bpy.data.objects:
+        if o.type != "MESH" or o is base or o is acc: continue
+        stem = o.get("asset_stem", "")
+        nm = {"hair": "Hair"}.get(next((k for k, v in {"hair": spec["hair"], "outfit": spec["outfit"], "shoes": spec["shoes"]}.items() if v.replace(".mhclo", "") == stem), ""), None)
+        if stem == spec["outfit"].replace(".mhclo", ""): o.name = "Outfit"
+        elif stem == spec["shoes"].replace(".mhclo", ""): o.name = "Shoes"
+        elif stem == spec["hair"].replace(".mhclo", ""): o.name = "Hair"
+        elif stem == "low-poly": o.name = "Eyes"
+        elif stem == "eyebrow001": o.name = "Eyebrows"
+        elif stem == "eyelashes01": o.name = "Eyelashes"
+        elif stem == "teeth_base": o.name = "Teeth"
+        elif stem == "tongue01": o.name = "Tongue"
+    base["character_id"] = spec["id"]
+    rig["character_id"] = spec["id"]
+    rig["archetype_kind"] = spec.get("kind", "staff")
+    return base, rig, acc

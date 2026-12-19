@@ -1,0 +1,14 @@
+queue_tab {"active":"Queue demo","paneVisible":true,"timer":"00:00"}
+scenario {"id":"surge","paused":false}
+paused {"paused":true,"label":"Play"}
+speed 4
+step {"t0":0.4,"t1":5.4}
+reset {"time":0,"state":["approach","approach"],"label":"Play"}
+view {"view":"counters","title":"Service counters","activeBtn":"counters"}
+labels {"labels":true,"layerOff":true}
+cutaway {"cutaway":true}
+quality {"q":"balanced"}
+top {"view":"top","cutaway":true,"cut":true}
+cast {"rows":17,"summary":"17 staff 9 female · 8 male 2 at counters 1 manager 14 at pod desks","visible":true}
+collapsed true
+errors []

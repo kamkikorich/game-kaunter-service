@@ -1,0 +1,18 @@
+# Node dependencies and build output
+app/node_modules/
+app/dist/
+app/renders/
+npm-debug.log*
+# Python caches
+__pycache__/
+*.pyc
+# Local tool caches (outside repo in this workspace)
+.tools/
+# Transient logs / previews
+*.log
+docs/texture_preview.jpg
+renders/characters/_animation_raw.png
+renders/web/.capture_*.log
+
+# Blender backup files
+*.blend1

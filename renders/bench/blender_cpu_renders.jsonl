@@ -1,0 +1,10 @@
+{"view": "entrance", "file": "renders/environment/01_entrance_hero_populated.png", "samples": 52, "populated": 1, "wallSeconds": 106, "cyclesRenderSeconds": 56.1, "exit": 0}
+{"view": "public_left", "file": "renders/environment/02_public_left_kiosks_consult.png", "samples": 52, "populated": 0, "wallSeconds": 51, "cyclesRenderSeconds": 49.7, "exit": 0}
+{"view": "staff", "file": "renders/environment/03_staff_floor_populated.png", "samples": 48, "populated": 1, "wallSeconds": 92, "cyclesRenderSeconds": 42.3, "exit": 0}
+{"view": "counters", "file": "renders/environment/04_counter_service_populated.png", "samples": 48, "populated": 1, "wallSeconds": 97, "cyclesRenderSeconds": 45.4, "exit": 0}
+{"view": "manager", "file": "renders/environment/05_manager_office.png", "samples": 52, "populated": 0, "wallSeconds": 44, "cyclesRenderSeconds": 42.5, "exit": 0}
+{"view": "archive", "file": "renders/environment/06_document_archive.png", "samples": 52, "populated": 0, "wallSeconds": 45, "cyclesRenderSeconds": 44.1, "exit": 0}
+{"view": "top", "file": "renders/environment/07_cutaway_floorplan_populated.png", "samples": 44, "populated": 1, "wallSeconds": 75, "cyclesRenderSeconds": 24.5, "exit": 0}
+{"view": "exterior", "file": "renders/environment/08_exterior_entrance.png", "samples": 52, "populated": 0, "wallSeconds": 37, "cyclesRenderSeconds": 35.5, "exit": 0}
+{"view": "consult", "file": "renders/environment/09_consultation_tables.png", "samples": 44, "populated": 0, "wallSeconds": 49, "cyclesRenderSeconds": 47.7, "exit": 0}
+{"view": "pantry", "file": "renders/environment/10_staff_pantry.png", "samples": 44, "populated": 0, "wallSeconds": 41, "cyclesRenderSeconds": 40.1, "exit": 0}

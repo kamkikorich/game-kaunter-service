@@ -1,0 +1,121 @@
+# PERKESO Keningau — 3D Office Simulator
+
+**Phase 0 foundation · original fictional training prototype**
+
+![Populated entrance view of the 3D PERKESO Keningau office prototype](renders/environment/01_entrance_hero_populated.png)
+
+A reusable, documented and interactive foundation for a 3D simulation of a fictional PERKESO Keningau office. It contains an original 3D office environment, 17 staff prototypes and 4 synthetic customer prototypes, a procedural animation library, a navigation grid, and an isolated customer-queue simulation.
+
+> **Important:** This is an unofficial, fictional prototype. All people, badges, names, ticket numbers, scenarios and service-time policies are synthetic. It is not connected to any PERKESO production system, does not contain real personal data, and does not make statutory eligibility decisions. Dimensions, finishes and queue rules are creative Phase 0 proposals, not verified operating facts.
+
+---
+
+## Quick start
+
+Requirements: Node.js ≥ 20 (tested on 26.13.1), a WebGL2-capable browser, and a local checkout.
+
+```bash
+cd app
+npm install
+npm run dev
+# open http://127.0.0.1:4173/
+```
+
+Production build:
+
+```bash
+cd app
+npm run build
+npm run preview     # http://127.0.0.1:4173/
+```
+
+The app loads its GLB assets from `../assets/gltf` (configured as Vite's `publicDir`), so there is a single canonical binary asset location shared with Blender.
+
+### Controls
+
+- **Drag** to orbit, **scroll** to zoom, **right-drag** to pan.
+- **Explore** tab: ten camera viewpoints, cutaway ceiling, scene labels, quality selector and a brief-requirements checklist.
+- **Queue demo** tab: four synthetic scenarios, Play/Pause, +5 s, Reset, 1×/2×/4× speed, two counter cards, live tickets and event stream.
+- **Cast** tab: the 17-person fictional roster and where each person is working.
+- Press **Esc** to hide or show the right-hand console.
+- URL parameters: `?tab=explore|queue|cast`, `?view=entrance|public_left|counters|staff|consult|manager|archive|pantry|top|exterior`, `?scenario=calm|busy|surge|assisted`, `?quality=lite|balanced|high`, `?labels=1`, `?autoplay=0`, `?speed=2`.
+
+![Queue demo tab](renders/web/05_queue_demo_busy.png)
+![Cutaway floor plan with labels](renders/web/04_explore_topdown_labels.png)
+
+---
+
+## What is in this repository
+
+| Area | Deliverable | Evidence |
+| --- | --- | --- |
+| Office environment | 24 m × 18 m × 3.3 m original office; entrance, waiting seats, two counters, two kiosks, two consultation tables, 16-seat staff floor, manager office, archive, pantry, exterior | `assets/gltf/environment/perkeso_keningau_office.glb` · `renders/environment/` |
+| Staff | 17 unique rigged GLB prototypes with matching synthetic badges; 6 animation clips each | `assets/gltf/characters/staff_*.glb` · `renders/characters/staff_prototypes_17.png` |
+| Customers | 4 synthetic rigged prototypes reused for queue guests | `assets/gltf/characters/customer_*.glb` · `renders/characters/customer_prototypes_4.png` |
+| Animation | Idle, Walk, SitIdle, SitType, Talk, Serve; procedural FK clips baked in Blender | `tools/blender/char_animations.py` · `renders/characters/animation_storyboard.png` |
+| Navigation | Deterministic 2D grid, A* with corner-cut prevention and line-of-sight smoothing; public-zone nav plan | `app/src/scene/navGrid.ts`, `app/src/scene/publicNav.ts` · `app/tests/nav.test.ts` |
+| Queue prototype | Isolated deterministic domain model with synthetic scenarios, staff-role invariant, queue/seats/overflow and a 3D actor layer | `app/src/sim/queue/` · `app/src/scene/CustomerSystem.ts` · `app/tests/queue.test.ts` |
+| Web foundation | Three.js + Vite + TypeScript app with camera director, character library, quality levels, labels, accessibility and debug API | `app/` · `renders/web/` |
+| Research & evaluation | Stack, rendering, character, navigation and performance evaluations with sources | `TECH_STACK.md`, `docs/RESEARCH.md` |
+| Performance | Reproducible benchmarks and honest limitations of the sandbox | `docs/PERFORMANCE.md`, `renders/bench/` |
+| Documentation | PRD, game design, layout, characters, scenarios, workflow, progress, handover | root `*.md` files listed below |
+
+### Required documentation set
+
+- [AGENTS.md](AGENTS.md) — instructions, invariants and exact commands for the next agent.
+- [PRD.md](PRD.md) — product requirements, scope, acceptance criteria, open business requirements.
+- [HANDOVER.md](HANDOVER.md) — technical handover, architecture, limitations and prioritized next steps.
+- [PROGRESS.md](PROGRESS.md) — completed work, decisions, defects and next steps.
+- [GAME_DESIGN.md](GAME_DESIGN.md) — game concept, loops, modes and guardrails.
+- [OFFICE_LAYOUT.md](OFFICE_LAYOUT.md) — authoritative layout, dimensions, coordinates and occupancy data.
+- [CHARACTERS.md](CHARACTERS.md) — roster, rig, clips, asset pipeline and visual limitations.
+- [CUSTOMER_SCENARIOS.md](CUSTOMER_SCENARIOS.md) — synthetic queue policy, scenarios, state machine and assumptions.
+- [WORKFLOW.md](WORKFLOW.md) — reproducible asset, code, validation and evidence workflow.
+- [TECH_STACK.md](TECH_STACK.md) — stack decisions and evaluations (Blender, Three.js, WebGL, WebGPU, navigation).
+
+Deep-dive notes: [RESEARCH.md](docs/RESEARCH.md), [PERFORMANCE.md](docs/PERFORMANCE.md), [ASSET_LICENSES.md](docs/ASSET_LICENSES.md), [EVIDENCE.md](docs/EVIDENCE.md).
+
+### Repository map
+
+```text
+.
+├── AGENTS.md / PRD.md / HANDOVER.md / PROGRESS.md / GAME_DESIGN.md
+├── OFFICE_LAYOUT.md / CHARACTERS.md / CUSTOMER_SCENARIOS.md / WORKFLOW.md / TECH_STACK.md
+├── THIRD_PARTY_NOTICES.md
+├── docs/                     research, performance, licensing, evidence index, data exports
+├── references/               supplied concept boards (untouched baseline commit)
+├── assets/
+│   ├── gltf/environment/     reusable office GLB (18 nodes)
+│   ├── gltf/characters/      21 rigged character GLBs (17 staff + 4 guests)
+│   └── source/               editable .blend sources and original textures
+├── tools/
+│   ├── blender/              environment/character/animations/render scripts
+│   └── textures/             original texture, clothing, sign and art generators
+├── app/                      Vite + TypeScript + Three.js application, domain model, tests, browser scripts
+├── scripts/                  environment/character render sets, cast & storyboard compositors
+└── renders/                  screenshots, cast boards, benchmark JSON and validation reports
+```
+
+### Verification (what was actually run)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| TypeScript | `cd app && npx tsc --noEmit` | pass |
+| Unit tests | `cd app && npm test` | 20 tests / 3 files pass |
+| Production build | `cd app && npm run build` | pass |
+| glTF validation | `cd app && node scripts/validate_assets.mjs` | 22 GLBs, 0 errors, 164 warnings (all `NODE_SKINNED_MESH_NON_ROOT` from Blender's skinned hierarchy) |
+| End-to-end workflow | `node app/scripts/e2e_check.mjs` | pass — 17 staff actors, guest actors matched all seat/lane/counter expectations over a 180 s simulated run |
+| Console controls | `node app/scripts/ui_check.mjs` | pass — tabs, scenario, pause, speed, step, reset, views, labels, cutaway, quality, cast and Esc |
+| Web benchmark | `node app/scripts/benchmark.mjs` | recorded; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
+
+### Known Phase 0 limitations (summary)
+
+- **RTX 4080 validation is pending host-level access.** The build sandbox exposes the GPU on PCI but not `/dev/nvidia*` or `/dev/dri`; all renders here used Cycles CPU and all web tests used SwiftShader software WebGL. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for the exact evidence and the host rerun procedure.
+- Characters are semi-realistic MPFB prototypes with shared body topology; they are not final AAA humans. See [CHARACTERS.md](CHARACTERS.md).
+- Queue policies, service times, layout dimensions and signage are fictional placeholders.
+- Counter staff are fixed in this phase (Daniel = officer, Farah = clerk). Rotation is designed as a Phase 1 feature and is not yet implemented.
+- Navigation covers the public customer zone; staff/back-of-house paths, dynamic obstacle avoidance and Recast navmesh integration are Phase 1 work.
+
+### Licences and credits
+
+Original code, models, textures, signage, animation clips and documentation were created for this prototype. Character bases, rigs, skin and clothing topology originate from **MPFB / MakeHuman Community system assets (CC0)**; the MPFB add-on itself is GPL-3.0-or-later. Fonts: **Manrope** (SIL OFL 1.1). Libraries: Three.js, Vite, TypeScript, Vitest, glTF-Validator, Playwright (MIT / Apache-2.0 where applicable). Full details: [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

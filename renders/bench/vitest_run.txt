@@ -1,0 +1,12 @@
+npm notice run perkeso-keningau-office-simulator@0.1.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/perkeso-keningau-office-simulator/app
+
+
+ Test Files  3 passed (3)
+      Tests  20 passed (20)
+   Start at  22:38:08
+   Duration  740ms (tests 77%, transform 13%, import 8%, worker 1%)
+
+EXIT=0

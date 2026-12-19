@@ -1,0 +1,506 @@
+import {
+  COUNTER_ROLE_LABEL,
+  TICKET_CATEGORY_META,
+  type BurstDefinition,
+  type CounterDefinition,
+  type CounterRuntime,
+  type CounterSnapshot,
+  type QueueSimConfig,
+  type QueueSnapshot,
+  type QueueStats,
+  type ScenarioDefinition,
+  type ServiceRange,
+  type SimEvent,
+  type SimEventType,
+  type Ticket,
+  type TicketCategory,
+  type TicketLocation,
+  type TicketSnapshot,
+  type WaitingLocation,
+} from './types';
+
+export const SIM_STEP_SECONDS = 0.1;
+const EPSILON = 1e-7;
+
+/** Deterministic 32-bit PRNG (Mulberry32). */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function round1(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+/**
+ * Enforce the project invariant: exactly two staffed counters at all times, one officer
+ * and one clerk, with two distinct staff IDs. Throws on any violation.
+ */
+export function validateCounterStaffing(counters: CounterDefinition[]): void {
+  if (counters.length !== 2) {
+    throw new Error(`Counter staffing invariant violated: expected exactly 2 counters, got ${counters.length}`);
+  }
+  const roles = counters.map((c) => c.role).sort();
+  if (roles[0] !== 'clerk' || roles[1] !== 'officer') {
+    throw new Error('Counter staffing invariant violated: expected exactly one officer and one clerk');
+  }
+  const staffIds = counters.map((c) => c.staffId);
+  if (new Set(staffIds).size !== 2) {
+    throw new Error('Counter staffing invariant violated: the officer and clerk must be two distinct staff members');
+  }
+  if (new Set(counters.map((c) => c.id)).size !== 2) {
+    throw new Error('Counter staffing invariant violated: counter IDs must be unique');
+  }
+  if (!counters.every((c) => c.staffId.startsWith('staff_'))) {
+    throw new Error('Counter staffing invariant violated: every counter staff member must come from the staff roster');
+  }
+}
+
+/**
+ * QueueSimulation is a fully isolated, deterministic queue model.
+ *
+ * Time advances only through tick(dt), which accumulates dt and runs fixed 0.1 s steps.
+ * Scenario data is synthetic. Ticket state progression:
+ *   checkin -> waiting -> called (approach) -> serving -> leaving -> (removed)
+ */
+export class QueueSimulation {
+  readonly scenario: ScenarioDefinition;
+  readonly config: QueueSimConfig;
+  private rng!: () => number;
+  private time = 0;
+  private accumulator = 0;
+  private tickets = new Map<string, Ticket>();
+  private counters: CounterRuntime[] = [];
+  private events: SimEvent[] = [];
+  private eventSeq = 0;
+  private ticketSeq = 0;
+  private categorySeq: Record<TicketCategory, number> = { faedah: 0, majikan: 0, penguatkuasaan: 0 };
+  private queueUsed = new Set<number>();
+  private seatUsed = new Set<string>();
+  private overflowUsed = new Set<number>();
+  private lastCounterIndex = -1;
+  private scheduledArrivals = 0;
+  private nextArrivalAt = Infinity;
+  private burstLeft = 0;
+  private arrivalScheduleComplete = false;
+  private stats = {
+    arrivedTotal: 0,
+    completed: 0,
+    totalWait: 0,
+    maxWait: 0,
+    waitSamples: 0,
+  };
+
+  constructor(scenario: ScenarioDefinition, config: QueueSimConfig) {
+    validateCounterStaffing(config.counters);
+    if (config.queueCapacity < 0 || config.overflowCapacity < 0) {
+      throw new Error('Queue capacities must be non-negative');
+    }
+    if (new Set(config.seatIds).size !== config.seatIds.length) {
+      throw new Error('Seat IDs must be unique');
+    }
+    this.scenario = scenario;
+    this.config = config;
+    this.reset();
+  }
+
+  reset(): void {
+    this.rng = mulberry32(this.scenario.seed);
+    this.time = 0;
+    this.accumulator = 0;
+    this.tickets.clear();
+    this.events = [];
+    this.eventSeq = 0;
+    this.ticketSeq = 0;
+    this.categorySeq = { faedah: 0, majikan: 0, penguatkuasaan: 0 };
+    this.queueUsed.clear();
+    this.seatUsed.clear();
+    this.overflowUsed.clear();
+    this.lastCounterIndex = -1;
+    this.scheduledArrivals = 0;
+    this.burstLeft = this.scenario.burst?.count ?? 0;
+    this.arrivalScheduleComplete = false;
+    this.stats = { arrivedTotal: 0, completed: 0, totalWait: 0, maxWait: 0, waitSamples: 0 };
+    this.counters = this.config.counters.map((c) => ({ ...c, phase: 'idle', ticketId: null, since: 0, served: 0 }));
+    this.seedInitialWaiting();
+    this.nextArrivalAt = this.scenario.initialDelaySeconds;
+    this.recordEvent('reset', `Simulation reset · ${this.scenario.name}`, undefined, undefined, undefined, 0);
+    this.dispatchIdleCounters();
+  }
+
+  private makeTicket(arrivalTime: number, seeded: boolean): Ticket {
+    const category = this.pickCategory();
+    const meta = TICKET_CATEGORY_META[category];
+    this.ticketSeq += 1;
+    this.categorySeq[category] += 1;
+    const seq = this.ticketSeq;
+    const number = `${meta.prefix}-${String(this.categorySeq[category]).padStart(3, '0')}`;
+    const range = this.scenario.serviceRanges[category];
+    const baseService = round1(this.uniform(range));
+    const assisted = this.rng() < this.scenario.assistedChance;
+    const service = round1(baseService * (assisted ? this.scenario.assistedMultiplier : 1));
+    const checkin = round1(this.scenario.checkinSeconds);
+    return {
+      id: `t_${String(seq).padStart(4, '0')}`,
+      sequence: seq,
+      number,
+      category,
+      categoryLabel: meta.label,
+      syntheticName: `Synthetic guest ${String(seq).padStart(2, '0')}`,
+      state: 'checkin',
+      location: { kind: 'entry' },
+      assisted,
+      seeded,
+      arrivedAt: round2(arrivalTime),
+      checkinEndsAt: round2(arrivalTime + checkin),
+      waitingSince: null,
+      calledAt: null,
+      serviceStartsAt: null,
+      serviceEndsAt: null,
+      leavingEndsAt: null,
+      counterId: null,
+      timings: {
+        checkin,
+        approach: round1(this.scenario.approachSeconds),
+        service,
+        leave: round1(this.scenario.leaveSeconds),
+      },
+      heldForCapacity: false,
+    };
+  }
+
+  private uniform(range: ServiceRange): number {
+    return range.min + this.rng() * (range.max - range.min);
+  }
+
+  private pickCategory(): TicketCategory {
+    const weights = this.scenario.categoryWeights;
+    const total = weights.faedah + weights.majikan + weights.penguatkuasaan;
+    let roll = this.rng() * total;
+    if ((roll -= weights.faedah) < 0) return 'faedah';
+    if ((roll -= weights.majikan) < 0) return 'majikan';
+    return 'penguatkuasaan';
+  }
+
+  private seedInitialWaiting(): void {
+    const n = Math.max(0, Math.floor(this.scenario.initialWaiting));
+    for (let i = 0; i < n; i += 1) {
+      const ticket = this.makeTicket(0, true);
+      ticket.state = 'waiting';
+      ticket.waitingSince = round2(-(n - i) * this.scenario.initialWaitingSpacingSeconds);
+      if (this.assignWaitingLocation(ticket)) {
+        this.tickets.set(ticket.id, ticket);
+        this.stats.arrivedTotal += 1;
+        this.recordEvent('checkin_complete', `${ticket.number} waiting · ${ticket.categoryLabel}`, ticket.id, ticket.number, undefined, 0);
+      } else {
+        // Initial guests beyond capacity are simply not seeded; capacity is validated in tests.
+        this.rollbackTicketIdentity(ticket);
+      }
+    }
+  }
+
+  /** Undo ticket numbering if an initial guest could not be placed. */
+  private rollbackTicketIdentity(ticket: Ticket): void {
+    this.ticketSeq -= 1;
+    this.categorySeq[ticket.category] -= 1;
+  }
+
+  private assignWaitingLocation(ticket: Ticket): boolean {
+    for (let i = 0; i < this.config.queueCapacity; i += 1) {
+      if (!this.queueUsed.has(i)) {
+        this.queueUsed.add(i);
+        ticket.location = { kind: 'queue', index: i };
+        return true;
+      }
+    }
+    for (const seatId of this.config.seatIds) {
+      if (!this.seatUsed.has(seatId)) {
+        this.seatUsed.add(seatId);
+        ticket.location = { kind: 'seat', seatId };
+        return true;
+      }
+    }
+    for (let i = 0; i < this.config.overflowCapacity; i += 1) {
+      if (!this.overflowUsed.has(i)) {
+        this.overflowUsed.add(i);
+        ticket.location = { kind: 'overflow', index: i };
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private releaseWaitingLocation(loc: TicketLocation): void {
+    if (loc.kind === 'queue') this.queueUsed.delete(loc.index);
+    else if (loc.kind === 'seat') this.seatUsed.delete(loc.seatId);
+    else if (loc.kind === 'overflow') this.overflowUsed.delete(loc.index);
+  }
+
+  private recordEvent(
+    type: SimEventType,
+    message: string,
+    ticketId?: string,
+    ticketNumber?: string,
+    counterId?: string,
+    atTime: number = this.time,
+  ): void {
+    this.eventSeq += 1;
+    this.events.push({
+      id: this.eventSeq,
+      time: round2(atTime),
+      type,
+      message,
+      ticketId,
+      ticketNumber,
+      counterId,
+    });
+    if (this.events.length > 120) this.events.splice(0, this.events.length - 120);
+  }
+
+  private orderedTickets(): Ticket[] {
+    return [...this.tickets.values()].sort((a, b) => a.sequence - b.sequence);
+  }
+
+  private nextInterval(afterTime: number): number {
+    const burst: BurstDefinition | undefined = this.scenario.burst;
+    if (burst && this.burstLeft > 0 && afterTime + EPSILON >= burst.afterSeconds) {
+      this.burstLeft -= 1;
+      return round1(burst.intervalMin + this.rng() * (burst.intervalMax - burst.intervalMin));
+    }
+    let interval = this.uniform(this.scenario.arrivalInterval);
+    if (burst && this.burstLeft > 0 && afterTime < burst.afterSeconds) {
+      // Avoid scheduling a non-burst arrival so far ahead that the burst window is skipped.
+      const untilBurst = burst.afterSeconds - afterTime;
+      if (interval > untilBurst + 0.35) interval = untilBurst;
+    }
+    return round1(interval);
+  }
+
+  private processArrivals(): void {
+    if (this.arrivalScheduleComplete) return;
+    let guard = 0;
+    while (this.time + EPSILON >= this.nextArrivalAt && guard < 4) {
+      guard += 1;
+      const arrivalTime = this.nextArrivalAt;
+      if (
+        this.scheduledArrivals >= this.scenario.maxTickets ||
+        arrivalTime > this.scenario.arrivalWindowSeconds + EPSILON
+      ) {
+        this.arrivalScheduleComplete = true;
+        this.nextArrivalAt = Infinity;
+        return;
+      }
+      const ticket = this.makeTicket(arrivalTime, false);
+      ticket.checkinEndsAt = round2(arrivalTime + ticket.timings.checkin);
+      this.tickets.set(ticket.id, ticket);
+      this.stats.arrivedTotal += 1;
+      this.scheduledArrivals += 1;
+      this.recordEvent('arrival', `${ticket.number} arrived · ${ticket.categoryLabel}`, ticket.id, ticket.number, undefined, arrivalTime);
+      const nextTime = round2(arrivalTime + this.nextInterval(arrivalTime));
+      if (
+        this.scheduledArrivals >= this.scenario.maxTickets ||
+        nextTime > this.scenario.arrivalWindowSeconds + EPSILON
+      ) {
+        this.arrivalScheduleComplete = true;
+        this.nextArrivalAt = Infinity;
+        return;
+      }
+      this.nextArrivalAt = nextTime;
+    }
+  }
+
+  private processCheckinCompletions(): void {
+    for (const ticket of this.orderedTickets()) {
+      if (ticket.state !== 'checkin' || this.time + EPSILON < ticket.checkinEndsAt) continue;
+      if (this.assignWaitingLocation(ticket)) {
+        ticket.state = 'waiting';
+        ticket.waitingSince = this.time;
+        ticket.heldForCapacity = false;
+        this.recordEvent('checkin_complete', `${ticket.number} joined queue · ${ticket.categoryLabel}`, ticket.id, ticket.number);
+      } else if (!ticket.heldForCapacity) {
+        ticket.heldForCapacity = true;
+        this.recordEvent('held_for_capacity', `${ticket.number} waiting for a free waiting slot`, ticket.id, ticket.number);
+      }
+    }
+  }
+
+  private processCounterPhases(): void {
+    for (const counter of this.counters) {
+      if (!counter.ticketId) continue;
+      const ticket = this.tickets.get(counter.ticketId);
+      if (!ticket) {
+        counter.phase = 'idle';
+        counter.ticketId = null;
+        continue;
+      }
+      if (counter.phase === 'approach' && this.time + EPSILON >= (ticket.serviceStartsAt ?? Infinity)) {
+        ticket.state = 'serving';
+        counter.phase = 'service';
+        this.recordEvent('service_start', `${ticket.number} service started · ${counter.label}`, ticket.id, ticket.number, counter.id);
+      } else if (counter.phase === 'service' && this.time + EPSILON >= (ticket.serviceEndsAt ?? Infinity)) {
+        ticket.state = 'leaving';
+        ticket.leavingEndsAt = round2(this.time + ticket.timings.leave);
+        ticket.location = { kind: 'exit' };
+        counter.phase = 'closing';
+        this.recordEvent('service_complete', `${ticket.number} service complete · leaving`, ticket.id, ticket.number, counter.id);
+      } else if (counter.phase === 'closing' && this.time + EPSILON >= (ticket.leavingEndsAt ?? Infinity)) {
+        this.tickets.delete(ticket.id);
+        this.stats.completed += 1;
+        counter.phase = 'idle';
+        counter.ticketId = null;
+        counter.since = this.time;
+        counter.served += 1;
+        this.recordEvent('exit', `${ticket.number} exited · ${counter.label} free`, ticket.id, ticket.number, counter.id);
+      }
+    }
+  }
+
+  private callNextForCounter(counter: CounterRuntime): boolean {
+    if (counter.phase !== 'idle') return false;
+    const next = [...this.tickets.values()]
+      .filter((t) => t.state === 'waiting')
+      .sort((a, b) => (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || a.sequence - b.sequence)[0];
+    if (!next) return false;
+    this.releaseWaitingLocation(next.location);
+    next.state = 'called';
+    next.counterId = counter.id;
+    next.calledAt = this.time;
+    next.location = { kind: 'counter', counterId: counter.id };
+    next.serviceStartsAt = round2(this.time + next.timings.approach);
+    next.serviceEndsAt = round2(next.serviceStartsAt + next.timings.service);
+    next.leavingEndsAt = null;
+    counter.phase = 'approach';
+    counter.ticketId = next.id;
+    counter.since = this.time;
+    if (next.waitingSince !== null) {
+      const wait = Math.max(0, this.time - next.waitingSince);
+      this.stats.totalWait += wait;
+      this.stats.maxWait = Math.max(this.stats.maxWait, wait);
+      this.stats.waitSamples += 1;
+    }
+    this.recordEvent('called', `${next.number} called to ${counter.label} (${COUNTER_ROLE_LABEL[counter.role]})`, next.id, next.number, counter.id);
+    return true;
+  }
+
+  private dispatchIdleCounters(): void {
+    const n = this.counters.length;
+    let guard = 0;
+    while (guard < n * 2) {
+      guard += 1;
+      let dispatched = false;
+      for (let offset = 1; offset <= n; offset += 1) {
+        const idx = (this.lastCounterIndex + offset + n * 4) % n;
+        const counter = this.counters[idx];
+        if (counter.phase === 'idle' && this.callNextForCounter(counter)) {
+          this.lastCounterIndex = idx;
+          dispatched = true;
+          break;
+        }
+      }
+      if (!dispatched) break;
+    }
+  }
+
+  private stepOnce(): void {
+    this.time = round2(this.time + SIM_STEP_SECONDS);
+    this.processArrivals();
+    this.processCheckinCompletions();
+    this.processCounterPhases();
+    this.dispatchIdleCounters();
+  }
+
+  /** Advance simulated time in fixed 0.1 s steps. */
+  tick(deltaSeconds: number): void {
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
+    this.accumulator += deltaSeconds;
+    let guard = 0;
+    while (this.accumulator + EPSILON >= SIM_STEP_SECONDS && guard < 10000) {
+      guard += 1;
+      this.accumulator -= SIM_STEP_SECONDS;
+      this.stepOnce();
+    }
+    if (this.accumulator < 0) this.accumulator = 0;
+  }
+
+  /** Advance by an exact number of fixed steps (used by tests and benchmark scripts). */
+  advance(seconds: number): void {
+    const steps = Math.round(seconds / SIM_STEP_SECONDS);
+    for (let i = 0; i < steps; i += 1) this.stepOnce();
+  }
+
+  getEvents(limit = 12): SimEvent[] {
+    return this.events.slice(-limit).map((e) => ({ ...e }));
+  }
+
+  getSnapshot(): QueueSnapshot {
+    const tickets = this.orderedTickets();
+    const waiting = tickets.filter((t) => t.state === 'waiting');
+    const stats: QueueStats = {
+      elapsedSeconds: round2(this.time),
+      arrived: this.stats.arrivedTotal,
+      scheduledArrivals: this.scheduledArrivals,
+      completed: this.stats.completed,
+      active: tickets.length,
+      waiting: waiting.length,
+      queueWaiting: waiting.filter((t) => t.location.kind === 'queue').length,
+      seatedWaiting: waiting.filter((t) => t.location.kind === 'seat').length,
+      overflowWaiting: waiting.filter((t) => t.location.kind === 'overflow').length,
+      checkingIn: tickets.filter((t) => t.state === 'checkin').length,
+      withCounter: tickets.filter((t) => t.state === 'called' || t.state === 'serving').length,
+      leaving: tickets.filter((t) => t.state === 'leaving').length,
+      arrivalsComplete:
+        this.arrivalScheduleComplete ||
+        (this.scheduledArrivals >= this.scenario.maxTickets) ||
+        (this.nextArrivalAt > this.scenario.arrivalWindowSeconds + EPSILON && this.scheduledArrivals > 0),
+      avgWaitSeconds: this.stats.waitSamples > 0 ? round1(this.stats.totalWait / this.stats.waitSamples) : null,
+      maxWaitSeconds: this.stats.waitSamples > 0 ? round1(this.stats.maxWait) : null,
+    };
+    const counterSnaps: CounterSnapshot[] = this.counters.map((c) => {
+      const t = c.ticketId ? this.tickets.get(c.ticketId) : undefined;
+      return {
+        id: c.id,
+        label: c.label,
+        role: c.role,
+        staffId: c.staffId,
+        phase: c.phase,
+        ticketId: c.ticketId,
+        ticketNumber: t?.number ?? null,
+        ticketCategory: t?.category ?? null,
+        ticketState: t?.state ?? null,
+        since: c.since,
+        served: c.served,
+      };
+    });
+    const ticketSnaps: TicketSnapshot[] = tickets.map((t) => ({
+      ...t,
+      location: { ...t.location },
+      timings: { ...t.timings },
+    }));
+    const officer = this.config.counters.find((c) => c.role === 'officer')!;
+    const clerk = this.config.counters.find((c) => c.role === 'clerk')!;
+    return {
+      time: round2(this.time),
+      scenarioId: this.scenario.id,
+      scenarioName: this.scenario.name,
+      counters: counterSnaps,
+      tickets: ticketSnaps,
+      stats,
+      staffing: {
+        counterStaffCount: 2,
+        officerStaffId: officer.staffId,
+        clerkStaffId: clerk.staffId,
+        invariant: 'Exactly 2 counter staff at all times: 1 officer + 1 clerk',
+      },
+    };
+  }
+}

@@ -1,0 +1,635 @@
+{
+  "units": "metres",
+  "axes": "Blender X east, Y rear, Z up; glTF x, z, -y",
+  "building": {
+    "x0": -12.0,
+    "x1": 12.0,
+    "y0": -9.0,
+    "y1": 9.0,
+    "height": 3.3,
+    "wall": 0.24,
+    "inner_wall": 0.16
+  },
+  "rooms": {
+    "public": {
+      "x0": -12.0,
+      "x1": 12.0,
+      "y0": -9.0,
+      "y1": -1.55,
+      "label": "Ruang Awam"
+    },
+    "staff": {
+      "x0": -12.0,
+      "x1": 12.0,
+      "y0": -1.55,
+      "y1": 5.15,
+      "label": "Ruang Kerja Kakitangan"
+    },
+    "pantry": {
+      "x0": -6.0,
+      "x1": 6.0,
+      "y0": 5.15,
+      "y1": 9.0,
+      "label": "Ruang Rehat Kakitangan"
+    },
+    "manager": {
+      "x0": -12.0,
+      "x1": -6.0,
+      "y0": 4.95,
+      "y1": 9.0,
+      "label": "Bilik Pengurus"
+    },
+    "archive": {
+      "x0": 6.0,
+      "x1": 12.0,
+      "y0": 4.95,
+      "y1": 9.0,
+      "label": "Arkib Dokumen Sokongan"
+    }
+  },
+  "entrance": {
+    "x0": -1.45,
+    "x1": 1.45,
+    "height": 2.62
+  },
+  "staff_gate": {
+    "x0": 5.25,
+    "x1": 6.2,
+    "height": 2.25
+  },
+  "doors": {
+    "manager": {
+      "x0": -7.75,
+      "x1": -6.8,
+      "height": 2.15,
+      "y": 4.95,
+      "style": "glass"
+    },
+    "archive": {
+      "x0": 6.55,
+      "x1": 7.5,
+      "height": 2.15,
+      "y": 4.95,
+      "style": "wood"
+    }
+  },
+  "counter": {
+    "x0": -4.75,
+    "x1": 4.75,
+    "y_center": -1.78,
+    "depth": 0.72,
+    "height": 1.02
+  },
+  "counter_stations": [
+    {
+      "id": "counter_1",
+      "label": "Kaunter 1",
+      "role": "Pegawai",
+      "x": -2.42,
+      "staff_id": "staff_daniel",
+      "seat": [
+        -2.42,
+        -0.7
+      ],
+      "facing": "-Y",
+      "screen": "counter_display_1.png",
+      "ticket_prefix": "A",
+      "customer_position": [
+        -2.42,
+        -2.72
+      ],
+      "customer_facing": "+Y"
+    },
+    {
+      "id": "counter_2",
+      "label": "Kaunter 2",
+      "role": "Kerani",
+      "x": 2.42,
+      "staff_id": "staff_farah",
+      "seat": [
+        2.42,
+        -0.7
+      ],
+      "facing": "-Y",
+      "screen": "counter_display_2.png",
+      "ticket_prefix": "B",
+      "customer_position": [
+        2.42,
+        -2.72
+      ],
+      "customer_facing": "+Y"
+    }
+  ],
+  "pods": [
+    {
+      "id": "A",
+      "label": "Penguatkuasaan",
+      "cx": -2.7,
+      "cy": 0.55,
+      "sign": "sign_pod_enforcement.png"
+    },
+    {
+      "id": "B",
+      "label": "Faedah & EI",
+      "cx": 2.7,
+      "cy": 0.55,
+      "sign": "sign_pod_benefits.png"
+    },
+    {
+      "id": "C",
+      "label": "Faedah / Synergy / Akaun",
+      "cx": -2.7,
+      "cy": 2.95,
+      "sign": "sign_pod_ops.png"
+    },
+    {
+      "id": "D",
+      "label": "ES / Sokongan",
+      "cx": 2.7,
+      "cy": 2.95,
+      "sign": "sign_pod_es.png"
+    }
+  ],
+  "desks": [
+    {
+      "id": "A1",
+      "pod": "A",
+      "x": -3.3800000000000003,
+      "y": 0.19000000000000006,
+      "chair_x": -3.3800000000000003,
+      "chair_y": -0.30999999999999994,
+      "face_plus_y": true,
+      "staff_id": "staff_adrian",
+      "facing": "+Y"
+    },
+    {
+      "id": "A2",
+      "pod": "A",
+      "x": -2.02,
+      "y": 0.19000000000000006,
+      "chair_x": -2.02,
+      "chair_y": -0.30999999999999994,
+      "face_plus_y": true,
+      "staff_id": "staff_farhan",
+      "facing": "+Y"
+    },
+    {
+      "id": "A3",
+      "pod": "A",
+      "x": -2.02,
+      "y": 0.91,
+      "chair_x": -2.02,
+      "chair_y": 1.4100000000000001,
+      "face_plus_y": false,
+      "staff_id": "staff_johan",
+      "facing": "-Y"
+    },
+    {
+      "id": "A4",
+      "pod": "A",
+      "x": -3.3800000000000003,
+      "y": 0.91,
+      "chair_x": -3.3800000000000003,
+      "chair_y": 1.4100000000000001,
+      "face_plus_y": false,
+      "staff_id": "staff_rizal",
+      "facing": "-Y"
+    },
+    {
+      "id": "B1",
+      "pod": "B",
+      "x": 2.02,
+      "y": 0.19000000000000006,
+      "chair_x": 2.02,
+      "chair_y": -0.30999999999999994,
+      "face_plus_y": true,
+      "staff_id": "staff_daniel",
+      "facing": "+Y"
+    },
+    {
+      "id": "B2",
+      "pod": "B",
+      "x": 3.3800000000000003,
+      "y": 0.19000000000000006,
+      "chair_x": 3.3800000000000003,
+      "chair_y": -0.30999999999999994,
+      "face_plus_y": true,
+      "staff_id": "staff_melissa",
+      "facing": "+Y"
+    },
+    {
+      "id": "B3",
+      "pod": "B",
+      "x": 3.3800000000000003,
+      "y": 0.91,
+      "chair_x": 3.3800000000000003,
+      "chair_y": 1.4100000000000001,
+      "face_plus_y": false,
+      "staff_id": "staff_nadia",
+      "facing": "-Y"
+    },
+    {
+      "id": "B4",
+      "pod": "B",
+      "x": 2.02,
+      "y": 0.91,
+      "chair_x": 2.02,
+      "chair_y": 1.4100000000000001,
+      "face_plus_y": false,
+      "staff_id": "staff_amira",
+      "facing": "-Y"
+    },
+    {
+      "id": "C1",
+      "pod": "C",
+      "x": -3.3800000000000003,
+      "y": 2.5900000000000003,
+      "chair_x": -3.3800000000000003,
+      "chair_y": 2.0900000000000003,
+      "face_plus_y": true,
+      "staff_id": "staff_farah",
+      "facing": "+Y"
+    },
+    {
+      "id": "C2",
+      "pod": "C",
+      "x": -2.02,
+      "y": 2.5900000000000003,
+      "chair_x": -2.02,
+      "chair_y": 2.0900000000000003,
+      "face_plus_y": true,
+      "staff_id": "staff_azlan",
+      "facing": "+Y"
+    },
+    {
+      "id": "C3",
+      "pod": "C",
+      "x": -2.02,
+      "y": 3.31,
+      "chair_x": -2.02,
+      "chair_y": 3.81,
+      "face_plus_y": false,
+      "staff_id": "staff_linda",
+      "facing": "-Y"
+    },
+    {
+      "id": "C4",
+      "pod": "C",
+      "x": -3.3800000000000003,
+      "y": 3.31,
+      "chair_x": -3.3800000000000003,
+      "chair_y": 3.81,
+      "face_plus_y": false,
+      "staff_id": "staff_marina",
+      "facing": "-Y"
+    },
+    {
+      "id": "D1",
+      "pod": "D",
+      "x": 2.02,
+      "y": 2.5900000000000003,
+      "chair_x": 2.02,
+      "chair_y": 2.0900000000000003,
+      "face_plus_y": true,
+      "staff_id": "staff_natasha",
+      "facing": "+Y"
+    },
+    {
+      "id": "D2",
+      "pod": "D",
+      "x": 3.3800000000000003,
+      "y": 2.5900000000000003,
+      "chair_x": 3.3800000000000003,
+      "chair_y": 2.0900000000000003,
+      "face_plus_y": true,
+      "staff_id": "staff_alicia",
+      "facing": "+Y"
+    },
+    {
+      "id": "D3",
+      "pod": "D",
+      "x": 3.3800000000000003,
+      "y": 3.31,
+      "chair_x": 3.3800000000000003,
+      "chair_y": 3.81,
+      "face_plus_y": false,
+      "staff_id": "staff_hakim",
+      "facing": "-Y"
+    },
+    {
+      "id": "D4",
+      "pod": "D",
+      "x": 2.02,
+      "y": 3.31,
+      "chair_x": 2.02,
+      "chair_y": 3.81,
+      "face_plus_y": false,
+      "staff_id": "staff_rahman",
+      "facing": "-Y"
+    }
+  ],
+  "manager": {
+    "x0": -12.0,
+    "x1": -6.0,
+    "y0": 4.95,
+    "y1": 9.0,
+    "desk_center": [
+      -9.0,
+      6.95
+    ],
+    "chair": [
+      -9.0,
+      7.62
+    ],
+    "visitor_chairs": [
+      [
+        -9.62,
+        6.05
+      ],
+      [
+        -8.38,
+        6.05
+      ]
+    ],
+    "staff_id": "staff_diana"
+  },
+  "archive": {
+    "x0": 6.0,
+    "x1": 12.0,
+    "y0": 4.95,
+    "y1": 9.0,
+    "shelf_rows": [
+      7.58,
+      9.02,
+      10.46
+    ],
+    "shelf_y0": 5.98,
+    "shelf_y1": 8.72,
+    "wall_shelf_x": 11.58,
+    "door": {
+      "x0": 6.55,
+      "x1": 7.5,
+      "height": 2.15,
+      "y": 4.95,
+      "style": "wood"
+    }
+  },
+  "pantry": {
+    "x0": -6.0,
+    "x1": 6.0,
+    "y0": 5.15,
+    "y1": 9.0,
+    "table": [
+      -3.15,
+      7.15
+    ],
+    "fridge_x": 2.45,
+    "water_x": -2.65
+  },
+  "kiosks": [
+    {
+      "id": "kiosk_1",
+      "x": -11.3,
+      "y": -7.85,
+      "facing": "+X"
+    },
+    {
+      "id": "kiosk_2",
+      "x": -11.3,
+      "y": -6.55,
+      "facing": "+X"
+    }
+  ],
+  "waiting_seats": [
+    {
+      "id": "wait_left_front_1",
+      "bank": "wait_left",
+      "row": "front",
+      "x": -4.5,
+      "y": -4.75,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_left_front_2",
+      "bank": "wait_left",
+      "row": "front",
+      "x": -3.9,
+      "y": -4.75,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_left_front_3",
+      "bank": "wait_left",
+      "row": "front",
+      "x": -3.3000000000000003,
+      "y": -4.75,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_left_front_4",
+      "bank": "wait_left",
+      "row": "front",
+      "x": -2.7,
+      "y": -4.75,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_left_rear_1",
+      "bank": "wait_left",
+      "row": "rear",
+      "x": -4.5,
+      "y": -6.65,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_left_rear_2",
+      "bank": "wait_left",
+      "row": "rear",
+      "x": -3.9,
+      "y": -6.65,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_left_rear_3",
+      "bank": "wait_left",
+      "row": "rear",
+      "x": -3.3000000000000003,
+      "y": -6.65,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_left_rear_4",
+      "bank": "wait_left",
+      "row": "rear",
+      "x": -2.7,
+      "y": -6.65,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_right_front_1",
+      "bank": "wait_right",
+      "row": "front",
+      "x": 2.7,
+      "y": -4.75,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_right_front_2",
+      "bank": "wait_right",
+      "row": "front",
+      "x": 3.3000000000000003,
+      "y": -4.75,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_right_front_3",
+      "bank": "wait_right",
+      "row": "front",
+      "x": 3.9,
+      "y": -4.75,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_right_front_4",
+      "bank": "wait_right",
+      "row": "front",
+      "x": 4.5,
+      "y": -4.75,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_right_rear_1",
+      "bank": "wait_right",
+      "row": "rear",
+      "x": 2.7,
+      "y": -6.65,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_right_rear_2",
+      "bank": "wait_right",
+      "row": "rear",
+      "x": 3.3000000000000003,
+      "y": -6.65,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_right_rear_3",
+      "bank": "wait_right",
+      "row": "rear",
+      "x": 3.9,
+      "y": -6.65,
+      "facing": "+Y"
+    },
+    {
+      "id": "wait_right_rear_4",
+      "bank": "wait_right",
+      "row": "rear",
+      "x": 4.5,
+      "y": -6.65,
+      "facing": "+Y"
+    }
+  ],
+  "consult_tables": [
+    {
+      "id": "consult_1",
+      "x": -8.35,
+      "y": -4.75,
+      "radius": 0.62,
+      "seats": [
+        [
+          90,
+          "+Y"
+        ],
+        [
+          205,
+          "in"
+        ],
+        [
+          335,
+          "in"
+        ]
+      ]
+    },
+    {
+      "id": "consult_2",
+      "x": -8.35,
+      "y": -3.1,
+      "radius": 0.62,
+      "seats": [
+        [
+          90,
+          "+Y"
+        ],
+        [
+          205,
+          "in"
+        ],
+        [
+          335,
+          "in"
+        ]
+      ]
+    }
+  ],
+  "consult_seats": [
+    {
+      "id": "consult_1_seat_1",
+      "table": "consult_1",
+      "x": -7.31,
+      "y": -4.75
+    },
+    {
+      "id": "consult_1_seat_2",
+      "table": "consult_1",
+      "x": -8.789522990048585,
+      "y": -3.807439900473847
+    },
+    {
+      "id": "consult_1_seat_3",
+      "table": "consult_1",
+      "x": -8.789522996815776,
+      "y": -5.69256009637056
+    },
+    {
+      "id": "consult_2_seat_1",
+      "table": "consult_2",
+      "x": -7.31,
+      "y": -3.1
+    },
+    {
+      "id": "consult_2_seat_2",
+      "table": "consult_2",
+      "x": -8.789522990048585,
+      "y": -2.1574399004738476
+    },
+    {
+      "id": "consult_2_seat_3",
+      "table": "consult_2",
+      "x": -8.789522996815776,
+      "y": -4.0425600963705595
+    }
+  ],
+  "queue_lane": [
+    [
+      -0.0,
+      -8.55
+    ],
+    [
+      0.0,
+      -7.25
+    ],
+    [
+      0.0,
+      -6.25
+    ],
+    [
+      0.0,
+      -5.15
+    ],
+    [
+      0.0,
+      -4.05
+    ]
+  ]
+}

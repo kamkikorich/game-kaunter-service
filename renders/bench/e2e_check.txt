@@ -1,0 +1,24 @@
+BOOT {"ready":true,"error":null}
+INITIAL {"staffActors":17,"customers":6,"tabs":["Explore","Queue demo","Cast 17"],"views":10,"cards":2,"rosterRows":17}
+SIM_CHUNKS
+{"time":10,"waiting":5,"seated":3,"queue":2,"completed":0,"active":8,"actors":8,"seatedOk":3,"seatedBad":0,"queueOk":2,"counterOk":2,"problems":[],"clips":{"Talk":2,"Idle":3,"SitIdle":3}}
+{"time":20,"waiting":6,"seated":3,"queue":3,"completed":0,"active":9,"actors":9,"seatedOk":3,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"Idle":4,"SitIdle":3}}
+{"time":30,"waiting":7,"seated":4,"queue":3,"completed":0,"active":11,"actors":11,"seatedOk":4,"seatedBad":0,"queueOk":3,"counterOk":1,"problems":[],"clips":{"Idle":6,"Talk":1,"SitIdle":4}}
+{"time":40,"waiting":8,"seated":5,"queue":3,"completed":1,"active":11,"actors":11,"seatedOk":5,"seatedBad":0,"queueOk":3,"counterOk":1,"problems":[],"clips":{"Idle":5,"Talk":1,"SitIdle":5}}
+{"time":50,"waiting":8,"seated":5,"queue":3,"completed":2,"active":12,"actors":12,"seatedOk":5,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"SitIdle":5,"Idle":5}}
+{"time":60,"waiting":10,"seated":7,"queue":3,"completed":2,"active":13,"actors":13,"seatedOk":7,"seatedBad":0,"queueOk":3,"counterOk":1,"problems":[],"clips":{"Idle":5,"Talk":1,"SitIdle":7}}
+{"time":70,"waiting":10,"seated":7,"queue":3,"completed":3,"active":14,"actors":14,"seatedOk":7,"seatedBad":0,"queueOk":3,"counterOk":1,"problems":[],"clips":{"Idle":6,"Talk":1,"SitIdle":7}}
+{"time":80,"waiting":11,"seated":8,"queue":3,"completed":4,"active":14,"actors":14,"seatedOk":8,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"Idle":4,"SitIdle":8}}
+{"time":90,"waiting":13,"seated":10,"queue":3,"completed":4,"active":16,"actors":16,"seatedOk":10,"seatedBad":0,"queueOk":3,"counterOk":1,"problems":[],"clips":{"Idle":5,"Talk":1,"SitIdle":10}}
+{"time":100,"waiting":12,"seated":11,"queue":1,"completed":6,"active":16,"actors":16,"seatedOk":11,"seatedBad":0,"queueOk":1,"counterOk":2,"problems":[],"clips":{"Talk":1,"Idle":4,"SitIdle":11}}
+{"time":110,"waiting":14,"seated":11,"queue":3,"completed":6,"active":17,"actors":17,"seatedOk":11,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"SitIdle":11,"Idle":4}}
+{"time":120,"waiting":16,"seated":13,"queue":3,"completed":6,"active":19,"actors":19,"seatedOk":13,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"SitIdle":13,"Idle":4}}
+{"time":130,"waiting":16,"seated":13,"queue":3,"completed":7,"active":19,"actors":19,"seatedOk":13,"seatedBad":0,"queueOk":3,"counterOk":1,"problems":[],"clips":{"Idle":6,"SitIdle":13}}
+{"time":140,"waiting":17,"seated":14,"queue":3,"completed":8,"active":20,"actors":20,"seatedOk":14,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"Idle":4,"SitIdle":14}}
+{"time":150,"waiting":18,"seated":15,"queue":3,"completed":8,"active":21,"actors":21,"seatedOk":15,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"Idle":4,"SitIdle":15}}
+{"time":160,"waiting":20,"seated":16,"queue":3,"completed":8,"active":23,"actors":23,"seatedOk":16,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":2,"Idle":5,"SitIdle":16}}
+{"time":170,"waiting":21,"seated":16,"queue":3,"completed":8,"active":24,"actors":24,"seatedOk":16,"seatedBad":0,"queueOk":3,"counterOk":1,"problems":[],"clips":{"Talk":1,"Idle":7,"SitIdle":16}}
+{"time":180,"waiting":20,"seated":15,"queue":3,"completed":10,"active":22,"actors":22,"seatedOk":15,"seatedBad":0,"queueOk":3,"counterOk":2,"problems":[],"clips":{"Talk":1,"Idle":6,"SitIdle":15}}
+FINAL_SIM {"simTime":180,"scenario":"busy","customers":22}
+ERRORS []
+E2E_RESULT PASS

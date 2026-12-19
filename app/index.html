@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a1a2e" />
+    <meta
+      name="description"
+      content="PERKESO Keningau 3D Office Simulator — Phase 0 foundation. A fictional training prototype with synthetic staff, customers and data only."
+    />
+    <title>PERKESO Keningau · 3D Office Simulator (Phase 0)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310243e'/%3E%3Cpath d='M32 9 55 32 32 55 9 32Z' fill='none' stroke='%23e2b665' stroke-width='5'/%3E%3Cpath d='M32 23 41 32 32 41 23 32Z' fill='%23e2b665'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <div id="scene" class="scene"></div>
+      <div id="labels" class="labels" aria-hidden="true"></div>
+
+      <header class="brand glass" aria-label="Project identity">
+        <div class="brand-mark" aria-hidden="true"><span></span></div>
+        <div class="brand-text">
+          <div class="brand-kicker">Office Simulator · Phase 0</div>
+          <h1>PERKESO Keningau</h1>
+        </div>
+      </header>
+      <div class="chips" aria-label="Prototype status">
+        <span class="chip chip-gold">Fictional prototype</span>
+        <span class="chip">Synthetic data only</span>
+        <span class="chip chip-view" id="chip-view">Entrance</span>
+      </div>
+
+      <aside class="panel glass" aria-label="Operations console">
+        <nav class="tabs" role="tablist" aria-label="Console sections">
+          <button class="tab is-active" data-tab="explore" role="tab" aria-selected="true" id="tab-btn-explore">Explore</button>
+          <button class="tab" data-tab="queue" role="tab" aria-selected="false" id="tab-btn-queue">
+            Queue demo <span class="tab-pulse" id="tab-pulse" aria-hidden="true"></span>
+          </button>
+          <button class="tab" data-tab="cast" role="tab" aria-selected="false" id="tab-btn-cast">
+            Cast <span class="tab-count">17</span>
+          </button>
+        </nav>
+
+        <div class="panel-body" id="panel-body">
+          <!-- Explore ------------------------------------------------------------->
+          <section class="tabpane is-active" id="pane-explore" role="tabpanel" aria-labelledby="tab-btn-explore">
+            <div class="section-head">
+              <span>Viewpoints</span>
+              <span class="section-meta">click to move</span>
+            </div>
+            <div class="view-grid" id="view-grid"></div>
+
+            <div class="toggle-grid">
+              <label class="switch">
+                <input type="checkbox" id="toggle-cutaway" />
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span>Cutaway ceiling</span>
+              </label>
+              <label class="switch">
+                <input type="checkbox" id="toggle-labels" />
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span>Scene labels</span>
+              </label>
+            </div>
+
+            <div class="field-row">
+              <label for="quality-select">Graphics</label>
+              <select id="quality-select" class="select select-compact" aria-label="Graphics quality">
+                <option value="high">High · 2K shadows</option>
+                <option value="balanced">Balanced · 1K shadows</option>
+                <option value="lite">Lite · no shadows</option>
+              </select>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="section-head">
+              <span>Brief requirements check</span>
+              <span class="section-meta">built in 3D</span>
+            </div>
+            <ul class="checklist">
+              <li>
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Entrance faces the waiting seats and counters</strong><small>Glazed entrance → central lane → Counter 1 and Counter 2.</small></div>
+              </li>
+              <li>
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Exactly two staffed counters: one officer, one clerk</strong><small>Counter 1: Encik Daniel M. (officer) · Counter 2: Puan Farah N. (clerk).</small></div>
+              </li>
+              <li>
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Kiosks and consultation tables on the left</strong><small>Two self-service kiosks and two round consultation tables west of the entrance.</small></div>
+              </li>
+              <li>
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Staff workstations in the middle and rear</strong><small>16 desks in four pods cover every non-manager staff member.</small></div>
+              </li>
+              <li>
+                <span class="tick" aria-hidden="true"></span>
+                <div><strong>Manager office and archive at the rear</strong><small>Enclosed manager office (rear-left) and document archive (rear-right).</small></div>
+              </li>
+            </ul>
+
+            <div class="note-card">
+              <strong>Creative Phase 0 proposal, not an official plan.</strong>
+              Dimensions, finishes, signage and queue rules are original placeholders. No production PERKESO system is connected.
+            </div>
+          </section>
+
+          <!-- Queue --------------------------------------------------------------->
+          <section class="tabpane" id="pane-queue" role="tabpanel" aria-labelledby="tab-btn-queue" hidden>
+            <div class="section-head">
+              <span>Synthetic scenario</span>
+              <span class="section-meta mono" id="scenario-timer">00:00</span>
+            </div>
+            <select id="scenario-select" class="select" aria-label="Synthetic queue scenario"></select>
+            <p class="scenario-desc" id="scenario-desc"></p>
+
+            <div class="control-bar">
+              <button id="btn-play" class="btn btn-primary" aria-label="Pause simulation">
+                <span class="play-icon" id="play-icon" aria-hidden="true"></span>
+                <span id="btn-play-label">Pause</span>
+              </button>
+              <button id="btn-step" class="btn" title="Advance simulation by 5 seconds">+5 s</button>
+              <button id="btn-reset" class="btn" title="Reset scenario">Reset</button>
+              <div class="speed-group" role="group" aria-label="Simulation speed">
+                <button class="speed is-active" data-speed="1" aria-label="Normal speed">1×</button>
+                <button class="speed" data-speed="2" aria-label="Double speed">2×</button>
+                <button class="speed" data-speed="4" aria-label="Quadruple speed">4×</button>
+              </div>
+            </div>
+
+            <div class="staffing-chip">
+              <span class="tick" aria-hidden="true"></span>
+              <span id="staffing-text">Exactly 2 counter staff at all times · 1 officer + 1 clerk</span>
+            </div>
+
+            <div class="counter-grid" id="counter-grid"></div>
+
+            <div class="stats-grid">
+              <div class="stat">
+                <span class="stat-label">Waiting</span>
+                <strong id="stat-waiting">0</strong>
+                <small id="stat-waiting-sub">0 in lane</small>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Seated</span>
+                <strong id="stat-seated">0</strong>
+                <small id="stat-seated-sub">of 16 seats</small>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Completed</span>
+                <strong id="stat-completed">0</strong>
+                <small id="stat-completed-sub">of 0 arrivals</small>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Avg wait</span>
+                <strong id="stat-wait">–</strong>
+                <small id="stat-wait-sub">synthetic</small>
+              </div>
+            </div>
+
+            <div class="section-head compact">
+              <span>Active tickets</span>
+              <span class="section-meta" id="ticket-count">0 active</span>
+            </div>
+            <div class="ticket-list" id="ticket-list" aria-live="polite"></div>
+
+            <div class="section-head compact">
+              <span>Event stream</span>
+              <span class="section-meta">simulation log</span>
+            </div>
+            <div class="event-list" id="event-list" aria-live="off"></div>
+
+            <div class="footnote">
+              Prototype policy only: kiosk check-in, 3 lane places, 16 waiting seats, 4 overflow places and FIFO calling.
+              Arrival rates, service times and categories are invented for training and are not verified operating procedures.
+            </div>
+          </section>
+
+          <!-- Cast ---------------------------------------------------------------->
+          <section class="tabpane" id="pane-cast" role="tabpanel" aria-labelledby="tab-btn-cast" hidden>
+            <div class="section-head">
+              <span>Staff roster</span>
+              <span class="section-meta" id="cast-summary-meta">17 fictional people</span>
+            </div>
+            <div class="cast-summary" id="cast-summary"></div>
+            <div class="roster-list" id="roster-list"></div>
+            <div class="note-card">
+              <strong>One identity, one badge.</strong>
+              Each of the 17 staff has a dedicated rigged GLB prototype with a matching synthetic ID badge.
+              Customers reuse four synthetic prototypes and never carry real records.
+            </div>
+          </section>
+        </div>
+
+        <footer class="panel-foot" aria-label="Live renderer performance">
+          <span class="perf-item"><strong id="perf-fps">–</strong> fps</span>
+          <span class="perf-item" id="perf-calls">– calls</span>
+          <span class="perf-item" id="perf-tri">– tris</span>
+          <span class="perf-item perf-gpu" id="perf-gpu">checking GPU…</span>
+        </footer>
+      </aside>
+
+      <div class="caption glass" id="caption" aria-live="polite">
+        <div class="caption-kicker" id="caption-kicker">Viewpoint</div>
+        <div class="caption-title" id="caption-title">Main entrance</div>
+        <p id="caption-desc">Entering the office: the central queue lane leads straight to the two service counters.</p>
+        <div class="caption-hint">Drag to orbit · scroll to zoom · right-drag to pan</div>
+      </div>
+
+      <div id="loading" class="loading">
+        <div class="loading-inner">
+          <div class="brand-mark brand-mark-xl" aria-hidden="true"><span></span></div>
+          <div class="loading-kicker">Office Simulator · Phase 0 Foundation</div>
+          <h2>Preparing the office floor</h2>
+          <div class="progress" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100">
+            <div id="load-bar"></div>
+          </div>
+          <div class="loading-row">
+            <span id="load-stage">Checking graphics capabilities…</span>
+            <span id="load-pct" class="mono">0%</span>
+          </div>
+          <p class="loading-note">17 staff · 2 counters · 1 original 3D office · synthetic data only</p>
+        </div>
+      </div>
+
+      <div id="fatal" class="fatal" hidden>
+        <div class="fatal-card glass">
+          <div class="brand-mark brand-mark-xl" aria-hidden="true"><span></span></div>
+          <h2>Unable to start the 3D prototype</h2>
+          <p id="fatal-message"></p>
+          <p class="loading-note">Try a WebGL2-capable browser, or run <span class="mono">npm run dev</span> again.</p>
+        </div>
+      </div>
+    </div>
+    <noscript>This interactive 3D prototype requires JavaScript and WebGL.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

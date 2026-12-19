@@ -1,0 +1,30 @@
+{
+  "file": "perkeso_keningau_office.glb",
+  "bytes": 19906976,
+  "triangles": 395872,
+  "meshes": 18,
+  "nodes": 18,
+  "materials": 107,
+  "images": 42,
+  "node_names": [
+    "OFC_Arch_Ceiling",
+    "OFC_Arch_Floor",
+    "OFC_Arch_Glass",
+    "OFC_Arch_Walls",
+    "OFC_Archive",
+    "OFC_Ext_Surround",
+    "OFC_Manager_Office",
+    "OFC_Public_Consult",
+    "OFC_Public_Counters",
+    "OFC_Public_Decor",
+    "OFC_Public_Glass",
+    "OFC_Public_Kiosks",
+    "OFC_Public_Signage",
+    "OFC_Public_Waiting",
+    "OFC_Staff_Pantry",
+    "OFC_Staff_Pods",
+    "OFC_Staff_Signage",
+    "OFC_Staff_Support"
+  ],
+  "seconds": 27.6
+}
