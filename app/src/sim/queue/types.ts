@@ -11,6 +11,24 @@ export type TicketCategory = 'faedah' | 'majikan' | 'penguatkuasaan';
 export type TicketState = 'checkin' | 'waiting' | 'called' | 'serving' | 'leaving';
 export type CounterPhase = 'idle' | 'approach' | 'service' | 'closing';
 
+/**
+ * Synthetic guest patience mood, derived from the ticket's remaining patience:
+ * calm above `restlessAt`, restless between `angryAt` and `restlessAt`, angry below `angryAt`.
+ * This is invented gameplay flavor, not a model of real visitor behaviour.
+ */
+export type GuestMood = 'calm' | 'restless' | 'angry';
+
+/** Synthetic patience tuning for scenarios that enable it. All values are invented gameplay rules. */
+export interface PatienceConfig {
+  /** Patience points lost per second while in the waiting state; drawn uniformly per guest. */
+  drainMin: number;
+  drainMax: number;
+  /** Below this remaining patience the guest is restless. */
+  restlessAt: number;
+  /** Below this remaining patience the guest is angry; at zero they walk out unserved. */
+  angryAt: number;
+}
+
 export interface CounterDefinition {
   id: string;
   label: string;
@@ -71,6 +89,10 @@ export interface ScenarioDefinition {
   leaveSeconds: number;
   assistedChance: number;
   assistedMultiplier: number;
+  /** Fraction of guests with synthetic priority needs (warga emas / OKU / keperluan khas); zero disables. */
+  priorityNeedChance?: number;
+  /** When present, waiting guests lose patience and can walk out angry. Absent means infinite patience. */
+  patience?: PatienceConfig;
 }
 
 export interface Ticket {
@@ -99,6 +121,24 @@ export interface Ticket {
     leave: number;
   };
   heldForCapacity: boolean;
+  /** Remaining patience points (starts at 100); only meaningful when the scenario enables patience. */
+  patience: number;
+  /** Patience points lost per second while waiting for this particular guest. */
+  patienceDrainPerSecond: number;
+  /** Highest mood level already announced through an event (0 none, 1 restless, 2 angry). */
+  moodEventLevel: number;
+  /** Higher priority rank is called first; zero means normal FIFO order. */
+  priorityRank: number;
+  /** True when the guest left angry because patience ran out before being served. */
+  walkout: boolean;
+  /**
+   * Synthetic referral state of the service: 'check' when the counter staff lacks the ticket's
+   * category expertise (slower, consulting colleagues), 'deep' when the case needed a full
+   * referral; 'none' otherwise. Only meaningful once the ticket is called.
+   */
+  consultKind: 'none' | 'check' | 'deep';
+  /** Synthetic priority-needs guest (warga emas / OKU / keperluan khas). Cosmetic in demos; scored in the Shift game. */
+  priorityNeed: boolean;
 }
 
 export interface CounterRuntime extends CounterDefinition {
@@ -143,6 +183,14 @@ export interface TicketSnapshot {
   counterId: string | null;
   timings: Ticket['timings'];
   heldForCapacity: boolean;
+  patience: number;
+  patienceDrainPerSecond: number;
+  priorityRank: number;
+  walkout: boolean;
+  consultKind: 'none' | 'check' | 'deep';
+  priorityNeed: boolean;
+  /** Derived mood for display; always 'calm' when the scenario does not enable patience. */
+  mood: GuestMood;
 }
 
 export interface QueueStats {
@@ -161,6 +209,18 @@ export interface QueueStats {
   arrivalsComplete: boolean;
   avgWaitSeconds: number | null;
   maxWaitSeconds: number | null;
+  /** Guests who left angry because their patience ran out while waiting. */
+  walkouts: number;
+  /** Guests removed without completing service (angry walkouts that finished their exit walk). */
+  unservedDepartures: number;
+  /** Guests currently waiting whose mood is angry. */
+  angryWaiting: number;
+  /** Sum of the remaining patience of every guest at the moment they were called (mood bonus pool). */
+  patienceAtCallTotal: number;
+  /** Priority-needs guests called while their patience was still healthy (served mesra). */
+  priorityNeedServedWell: number;
+  /** Priority-needs guests who walked out angry. */
+  priorityNeedWalkouts: number;
 }
 
 export interface QueueSnapshot {
@@ -187,6 +247,11 @@ export type SimEventType =
   | 'service_complete'
   | 'exit'
   | 'staff_change'
+  | 'guest_restless'
+  | 'guest_angry'
+  | 'walkout'
+  | 'prioritized'
+  | 'consult'
   | 'reset';
 
 export interface SimEvent {

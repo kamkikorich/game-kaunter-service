@@ -26,6 +26,10 @@ function result(overrides: Partial<ShiftResult> = {}): ShiftResult {
     energyRequired: 35,
     elapsedSeconds: 120,
     activeRemaining: 10,
+    walkouts: 0,
+    walkoutsAllowed: 2,
+    score: { servePoints: 1000, moodBonus: 500, walkoutPenalty: 0, priorityNeedAdjustment: 0, total: 1500 },
+    medals: [],
     ...overrides,
   };
 }
@@ -41,6 +45,8 @@ function record(overrides: Partial<ShiftRecord> = {}): ShiftRecord {
     minCounterEnergy: 49,
     avgWaitSeconds: 41,
     rotationsUsed: 2,
+    score: 1500,
+    walkouts: 0,
     passed: true,
     achievedAt: FIXED_DATE,
     ...overrides,

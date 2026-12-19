@@ -13,6 +13,8 @@ export interface ShiftEligibleStaff {
   shortName: string;
   role: string;
   badge: string;
+  /** Synthetic category expertise for the referral mechanic; derived from the roster unit. */
+  expertise: readonly string[];
 }
 
 export interface ShiftGameConfig {
@@ -30,26 +32,44 @@ export interface ShiftGameConfig {
   fatigueHardPace: number;
   /** Pass requires the lowest energy recorded by any counter staff member during the shift to be at least this value. */
   minEnergyToPass: number;
+  /** Pass requires no more than this many angry walkouts during the shift. */
+  maxWalkouts: number;
+  /** Number of "keutamaan mesra" queue-pulls the player may use in one shift. */
+  priorityBudget: number;
   /** "Calm" star thresholds shown on the result screen. */
   calmWaitTarget: number;
   calmEnergyTarget: number;
+  /** Score rules: base points per completed guest, plus the guest's remaining patience as a bonus. */
+  serveScore: number;
+  /** Score penalty per angry walkout. */
+  walkoutPenalty: number;
+  /** Bonus per priority-needs guest served while their patience was still healthy. */
+  priorityNeedBonus: number;
+  /** Extra penalty when a priority-needs guest walks out (on top of the normal walkout penalty). */
+  priorityNeedWalkoutPenalty: number;
 }
 
 export const SHIFT_GAME_CONFIG: ShiftGameConfig = {
   durationSeconds: 120,
   // Tuned against the 'shift' scenario; see tests/shift.test.ts for the live simulation checks.
   targetServed: 9,
-  maxRotations: 3,
+  maxRotations: 4,
   staminaMax: 100,
-  counterDrainPerSecond: 0.85,
-  offCounterRecoveryPerSecond: 1.5,
+  counterDrainPerSecond: 1.1,
+  offCounterRecoveryPerSecond: 2.2,
   fatigueSoftAt: 45,
-  fatigueSoftPace: 1.12,
+  fatigueSoftPace: 1.3,
   fatigueHardAt: 20,
-  fatigueHardPace: 1.28,
+  fatigueHardPace: 1.7,
   minEnergyToPass: 35,
+  maxWalkouts: 2,
+  priorityBudget: 3,
   calmWaitTarget: 45,
   calmEnergyTarget: 45,
+  serveScore: 100,
+  walkoutPenalty: 150,
+  priorityNeedBonus: 40,
+  priorityNeedWalkoutPenalty: 100,
 };
 
 export type ShiftDifficultyId = 'practice' | 'standard' | 'peak';
@@ -74,6 +94,8 @@ export const SHIFT_DIFFICULTIES: readonly ShiftDifficultyDefinition[] = [
       ...SHIFT_GAME_CONFIG,
       targetServed: 8,
       minEnergyToPass: 30,
+      maxWalkouts: 3,
+      priorityBudget: 4,
       calmWaitTarget: 50,
       calmEnergyTarget: 40,
     },
@@ -90,7 +112,9 @@ export const SHIFT_DIFFICULTIES: readonly ShiftDifficultyDefinition[] = [
       ...SHIFT_GAME_CONFIG,
       targetServed: 10,
       minEnergyToPass: 40,
-      maxRotations: 2,
+      maxRotations: 4,
+      maxWalkouts: 1,
+      priorityBudget: 2,
       calmWaitTarget: 45,
       calmEnergyTarget: 45,
     },
@@ -123,8 +147,32 @@ export interface ShiftCounterView {
   phase: string;
   ticketNumber: string | null;
   served: number;
+  /** Synthetic expertise of the current occupant; empty for generalists. */
+  expertise: readonly string[];
+  /** Referral state of the service in progress at this counter. */
+  consultKind: 'none' | 'check' | 'deep';
   /** Eligible relief staff for this counter, excluding its current occupant. */
   options: ShiftEligibleStaff[];
+}
+
+/** One synthetic commendation on the result card; medals are cosmetic feedback, not policy. */
+export interface ShiftMedal {
+  id: 'mesra' | 'kpis' | 'tenaga' | 'sempurna';
+  label: string;
+  description: string;
+  earned: boolean;
+}
+
+export interface ShiftScoreBreakdown {
+  /** serveScore × completed guests. */
+  servePoints: number;
+  /** Sum of the remaining patience of every completed guest at the moment they were called. */
+  moodBonus: number;
+  /** −walkoutPenalty × walkouts. */
+  walkoutPenalty: number;
+  /** +priorityNeedBonus × priority-needs guests served mesra, −extra for their walkouts. */
+  priorityNeedAdjustment: number;
+  total: number;
 }
 
 export interface ShiftResult {
@@ -140,6 +188,21 @@ export interface ShiftResult {
   energyRequired: number;
   elapsedSeconds: number;
   activeRemaining: number;
+  walkouts: number;
+  walkoutsAllowed: number;
+  score: ShiftScoreBreakdown;
+  medals: ShiftMedal[];
+}
+
+/** Waiting-guest row for the queue panel: what the player needs to decide on. */
+export interface ShiftWaitingView {
+  ticketId: string;
+  number: string;
+  categoryLabel: string;
+  patience: number;
+  mood: 'calm' | 'restless' | 'angry';
+  prioritized: boolean;
+  priorityNeed: boolean;
 }
 
 export interface ShiftState {
@@ -155,6 +218,14 @@ export interface ShiftState {
   avgWaitSeconds: number | null;
   /** Lowest stamina recorded by any counter staff member so far in this shift. */
   minCounterEnergy: number;
+  walkouts: number;
+  walkoutsAllowed: number;
+  angryWaiting: number;
+  priorityLeft: number;
+  /** Live projected score (before end-of-shift finalisation). */
+  liveScore: number;
+  /** Waiting guests in call order (prioritised first), capped for display. */
+  waitingGuests: ShiftWaitingView[];
   counters: ShiftCounterView[];
   staff: ShiftStaffStatus[];
   result: ShiftResult | null;
@@ -182,6 +253,7 @@ export class ShiftGame {
   private phaseValue: ShiftPhase = 'briefing';
   private elapsed = 0;
   private rotationsUsed = 0;
+  private priorityUsed = 0;
   private minCounterEnergy = 0;
   private resultValue: ShiftResult | null = null;
 
@@ -217,6 +289,10 @@ export class ShiftGame {
 
   get rotationsLeft(): number {
     return Math.max(0, this.config.maxRotations - this.rotationsUsed);
+  }
+
+  get priorityLeft(): number {
+    return Math.max(0, this.config.priorityBudget - this.priorityUsed);
   }
 
   private allEligible(): ShiftEligibleStaff[] {
@@ -270,10 +346,20 @@ export class ShiftGame {
     for (const s of this.allEligible()) this.stamina.set(s.id, this.config.staminaMax);
     this.elapsed = 0;
     this.rotationsUsed = 0;
+    this.priorityUsed = 0;
     this.minCounterEnergy = this.config.staminaMax;
     this.resultValue = null;
     this.phaseValue = 'running';
     this.applyPaces();
+    this.applyExpertise();
+  }
+
+  /** Push each counter occupant's synthetic expertise into the simulation. */
+  private applyExpertise(): void {
+    for (const c of this.sim.getSnapshot().counters) {
+      const staff = this.findEligible(c.role, c.staffId);
+      this.sim.setCounterExpertise(c.id, staff?.expertise ?? []);
+    }
   }
 
   /**
@@ -302,6 +388,29 @@ export class ShiftGame {
     if (this.elapsed >= this.config.durationSeconds - 1e-6 || everyoneGone) this.finish(snap);
   }
 
+  /** Projected score for any snapshot; the same formula is used live and at the end of the shift. */
+  private scoreFor(snap: QueueSnapshot): ShiftScoreBreakdown {
+    const servePoints = snap.stats.completed * this.config.serveScore;
+    const moodBonus = Math.round(snap.stats.patienceAtCallTotal);
+    const walkoutPenalty = -snap.stats.walkouts * this.config.walkoutPenalty;
+    const priorityNeedAdjustment =
+      snap.stats.priorityNeedServedWell * this.config.priorityNeedBonus -
+      snap.stats.priorityNeedWalkouts * this.config.priorityNeedWalkoutPenalty;
+    return { servePoints, moodBonus, walkoutPenalty, priorityNeedAdjustment, total: servePoints + moodBonus + walkoutPenalty + priorityNeedAdjustment };
+  }
+
+  private medalsFor(passed: boolean, walkouts: number, avgWait: number | null, counterEnergy: number): ShiftMedal[] {
+    const mesra = walkouts === 0;
+    const pantas = avgWait !== null && avgWait <= this.config.calmWaitTarget;
+    const tenaga = counterEnergy >= this.config.calmEnergyTarget;
+    return [
+      { id: 'mesra', label: 'Mesra Pelanggan', description: 'Tiada pelanggan beredar marah sepanjang syif', earned: mesra },
+      { id: 'kpis', label: 'KPI Pantas', description: `Purata menunggu tidak melebihi ${this.config.calmWaitTarget} saat`, earned: pantas },
+      { id: 'tenaga', label: 'Tenaga Terjaga', description: `Tenaga terendah sekurang-kurangnya ${this.config.calmEnergyTarget}%`, earned: tenaga },
+      { id: 'sempurna', label: 'Syif Sempurna', description: 'Lulus dengan ketiga-tiga kecemerlangan di atas', earned: passed && mesra && pantas && tenaga },
+    ];
+  }
+
   private finish(snap: QueueSnapshot): void {
     this.phaseValue = 'ended';
     this.observeCounterEnergy(snap);
@@ -309,7 +418,8 @@ export class ShiftGame {
     const avgWait = snap.stats.avgWaitSeconds;
     const servedEnough = snap.stats.completed >= this.config.targetServed;
     const energyEnough = counterEnergy >= this.config.minEnergyToPass;
-    const passed = servedEnough && energyEnough;
+    const walkoutsOk = snap.stats.walkouts <= this.config.maxWalkouts;
+    const passed = servedEnough && energyEnough && walkoutsOk;
     let stars = 0;
     if (passed) {
       stars = 1;
@@ -328,6 +438,10 @@ export class ShiftGame {
       energyRequired: this.config.minEnergyToPass,
       elapsedSeconds: Math.round(this.elapsed * 10) / 10,
       activeRemaining: snap.stats.active,
+      walkouts: snap.stats.walkouts,
+      walkoutsAllowed: this.config.maxWalkouts,
+      score: this.scoreFor(snap),
+      medals: this.medalsFor(passed, snap.stats.walkouts, avgWait, counterEnergy),
     };
   }
 
@@ -355,7 +469,25 @@ export class ShiftGame {
     this.sim.setCounterStaff(counterId, staffId);
     this.rotationsUsed += 1;
     this.applyPaces();
+    this.sim.setCounterExpertise(counterId, candidate.expertise);
     return { ok: true, message: `${candidate.name} mengambil alih ${counter.label}.` };
+  }
+
+  /**
+   * Synthetic "keutamaan mesra": move a waiting guest to the front of the queue.
+   * Each pull consumes one of the shift's limited priority budget.
+   */
+  prioritize(ticketId: string): ShiftRotationResult {
+    if (this.phaseValue !== 'running') return { ok: false, message: 'Syif tidak sedang berjalan.' };
+    if (this.priorityLeft <= 0) return { ok: false, message: 'Keutamaan mesra untuk syif ini sudah habis.' };
+    const snap = this.sim.getSnapshot();
+    const ticket = snap.tickets.find((t) => t.id === ticketId);
+    if (!ticket) return { ok: false, message: 'Pelanggan tidak dijumpai.' };
+    if (ticket.state !== 'waiting') return { ok: false, message: 'Pelanggan ini tidak sedang menunggu.' };
+    if (ticket.priorityRank > 0) return { ok: false, message: 'Pelanggan ini sudah diberi keutamaan.' };
+    this.sim.prioritizeTicket(ticketId);
+    this.priorityUsed += 1;
+    return { ok: true, message: `${ticket.number} diutamakan — dipanggil dahulu.` };
   }
 
   getState(): ShiftState {
@@ -376,10 +508,29 @@ export class ShiftGame {
         phase: c.phase,
         ticketNumber: c.ticketNumber,
         served: c.served,
+        expertise: current?.expertise ?? [],
+        consultKind: c.ticketId ? (snap.tickets.find((t) => t.id === c.ticketId)?.consultKind ?? 'none') : 'none',
         options,
       };
     });
     const atCounter = new Map(snap.counters.map((c) => [c.staffId, c.id]));
+    const waitingGuests: ShiftWaitingView[] = snap.tickets
+      .filter((t) => t.state === 'waiting')
+      .sort((a, b) =>
+        b.priorityRank - a.priorityRank ||
+        (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) ||
+        a.sequence - b.sequence,
+      )
+      .slice(0, 10)
+      .map((t) => ({
+        ticketId: t.id,
+        number: t.number,
+        categoryLabel: t.categoryLabel,
+        patience: t.patience,
+        mood: t.mood,
+        prioritized: t.priorityRank > 0,
+        priorityNeed: t.priorityNeed,
+      }));
     return {
       phase: this.phaseValue,
       elapsedSeconds: Math.round(this.elapsed * 10) / 10,
@@ -392,6 +543,12 @@ export class ShiftGame {
       waiting: snap.stats.waiting,
       avgWaitSeconds: snap.stats.avgWaitSeconds,
       minCounterEnergy: Math.round(this.minCounterEnergy * 10) / 10,
+      walkouts: snap.stats.walkouts,
+      walkoutsAllowed: this.config.maxWalkouts,
+      angryWaiting: snap.stats.angryWaiting,
+      priorityLeft: this.priorityLeft,
+      liveScore: this.scoreFor(snap).total,
+      waitingGuests,
       counters,
       staff: this.allEligible().map((s) => ({
         id: s.id,

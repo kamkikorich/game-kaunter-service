@@ -22,6 +22,13 @@ import {
 export const SIM_STEP_SECONDS = 0.1;
 const EPSILON = 1e-7;
 
+// Synthetic Shift-game referral constants: how much slower a non-expert serves (they consult
+// colleagues), the chance a consult becomes a deep referral, and its extra seconds.
+const SHIFT_EXPERTISE_MISMATCH_PACE = 1.3;
+const SHIFT_DEEP_CONSULT_CHANCE = 0.25;
+const SHIFT_DEEP_CONSULT_EXTRA_MIN = 4;
+const SHIFT_DEEP_CONSULT_EXTRA_MAX = 7;
+
 /** Deterministic 32-bit PRNG (Mulberry32). */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -94,12 +101,19 @@ export class QueueSimulation {
   private burstLeft = 0;
   private arrivalScheduleComplete = false;
   private counterServiceMultipliers = new Map<string, number>();
+  private counterExpertise = new Map<string, ReadonlySet<string>>();
+  private prioritySeq = 0;
   private stats = {
     arrivedTotal: 0,
     completed: 0,
     totalWait: 0,
     maxWait: 0,
     waitSamples: 0,
+    walkouts: 0,
+    unservedDepartures: 0,
+    patienceAtCallTotal: 0,
+    priorityNeedServedWell: 0,
+    priorityNeedWalkouts: 0,
   };
 
   constructor(scenario: ScenarioDefinition, config: QueueSimConfig) {
@@ -132,7 +146,9 @@ export class QueueSimulation {
     this.burstLeft = this.scenario.burst?.count ?? 0;
     this.arrivalScheduleComplete = false;
     this.counterServiceMultipliers = new Map();
-    this.stats = { arrivedTotal: 0, completed: 0, totalWait: 0, maxWait: 0, waitSamples: 0 };
+    this.counterExpertise = new Map();
+    this.prioritySeq = 0;
+    this.stats = { arrivedTotal: 0, completed: 0, totalWait: 0, maxWait: 0, waitSamples: 0, walkouts: 0, unservedDepartures: 0, patienceAtCallTotal: 0, priorityNeedServedWell: 0, priorityNeedWalkouts: 0 };
     this.counters = this.config.counters.map((c) => ({ ...c, phase: 'idle', ticketId: null, since: 0, served: 0 }));
     this.seedInitialWaiting();
     this.nextArrivalAt = this.scenario.initialDelaySeconds;
@@ -178,6 +194,15 @@ export class QueueSimulation {
         leave: round1(this.scenario.leaveSeconds),
       },
       heldForCapacity: false,
+      patience: 100,
+      patienceDrainPerSecond: this.scenario.patience
+        ? round2(this.scenario.patience.drainMin + this.rng() * (this.scenario.patience.drainMax - this.scenario.patience.drainMin))
+        : 0,
+      moodEventLevel: 0,
+      priorityRank: 0,
+      walkout: false,
+      consultKind: 'none',
+      priorityNeed: (this.scenario.priorityNeedChance ?? 0) > 0 && this.rng() < (this.scenario.priorityNeedChance ?? 0),
     };
   }
 
@@ -336,6 +361,59 @@ export class QueueSimulation {
     }
   }
 
+  /** Derived display mood for a ticket; always calm when the scenario has no patience rules. */
+  private moodFor(ticket: Ticket): 'calm' | 'restless' | 'angry' {
+    const cfg = this.scenario.patience;
+    if (!cfg) return 'calm';
+    if (ticket.patience < cfg.angryAt) return 'angry';
+    if (ticket.patience < cfg.restlessAt) return 'restless';
+    return 'calm';
+  }
+
+  /**
+   * Drain patience for guests in the waiting state, announce mood transitions once per guest
+   * and walk out guests whose patience reaches zero. A walkout guest is never counted as served.
+   */
+  private processPatience(): void {
+    const cfg = this.scenario.patience;
+    if (!cfg) return;
+    for (const ticket of this.orderedTickets()) {
+      if (ticket.state !== 'waiting') continue;
+      ticket.patience = round2(Math.max(0, ticket.patience - ticket.patienceDrainPerSecond * SIM_STEP_SECONDS));
+      if (ticket.patience <= 0) {
+        this.releaseWaitingLocation(ticket.location);
+        ticket.state = 'leaving';
+        ticket.walkout = true;
+        ticket.counterId = null;
+        ticket.location = { kind: 'exit' };
+        ticket.leavingEndsAt = round2(this.time + ticket.timings.leave);
+        this.stats.walkouts += 1;
+        if (ticket.priorityNeed) this.stats.priorityNeedWalkouts += 1;
+        this.recordEvent('walkout', `${ticket.number} left angry · patience ran out`, ticket.id, ticket.number);
+        continue;
+      }
+      if (ticket.patience < cfg.angryAt && ticket.moodEventLevel < 2) {
+        ticket.moodEventLevel = 2;
+        this.recordEvent('guest_angry', `${ticket.number} is angry · waiting too long`, ticket.id, ticket.number);
+      } else if (ticket.patience < cfg.restlessAt && ticket.moodEventLevel < 1) {
+        ticket.moodEventLevel = 1;
+        this.recordEvent('guest_restless', `${ticket.number} is getting restless`, ticket.id, ticket.number);
+      }
+    }
+  }
+
+  /** Remove walkout (and any other non-counter) leaving tickets once their exit walk finishes. */
+  private processWalkoutDepartures(): void {
+    for (const ticket of this.orderedTickets()) {
+      if (ticket.state !== 'leaving' || ticket.counterId !== null) continue;
+      if (this.time + EPSILON >= (ticket.leavingEndsAt ?? Infinity)) {
+        this.tickets.delete(ticket.id);
+        this.stats.unservedDepartures += 1;
+        this.recordEvent('exit', `${ticket.number} exited unserved`, ticket.id, ticket.number);
+      }
+    }
+  }
+
   private processCounterPhases(): void {
     for (const counter of this.counters) {
       if (!counter.ticketId) continue;
@@ -371,7 +449,11 @@ export class QueueSimulation {
     if (counter.phase !== 'idle') return false;
     const next = [...this.tickets.values()]
       .filter((t) => t.state === 'waiting')
-      .sort((a, b) => (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || a.sequence - b.sequence)[0];
+      .sort((a, b) =>
+        b.priorityRank - a.priorityRank ||
+        (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) ||
+        a.sequence - b.sequence,
+      )[0];
     if (!next) return false;
     this.releaseWaitingLocation(next.location);
     next.state = 'called';
@@ -380,7 +462,21 @@ export class QueueSimulation {
     next.location = { kind: 'counter', counterId: counter.id };
     next.serviceStartsAt = round2(this.time + next.timings.approach);
     const pace = this.counterServiceMultipliers.get(counter.id) ?? 1;
-    next.serviceEndsAt = round2(next.serviceStartsAt + round1(next.timings.service * pace));
+    // Synthetic expertise resolution (Shift game): a counter whose staff lacks the ticket's
+    // category expertise serves more slowly because they must consult colleagues; some cases
+    // become a deep referral. Deterministic through the scenario RNG. Ignored when the game
+    // never declares expertise (queue demos).
+    let serviceSeconds = round1(next.timings.service * pace);
+    const expertise = this.counterExpertise.get(counter.id);
+    if (expertise && !expertise.has(next.category)) {
+      serviceSeconds = round1(serviceSeconds * SHIFT_EXPERTISE_MISMATCH_PACE);
+      next.consultKind = 'check';
+      if (this.rng() < SHIFT_DEEP_CONSULT_CHANCE) {
+        serviceSeconds = round1(serviceSeconds + SHIFT_DEEP_CONSULT_EXTRA_MIN + this.rng() * (SHIFT_DEEP_CONSULT_EXTRA_MAX - SHIFT_DEEP_CONSULT_EXTRA_MIN));
+        next.consultKind = 'deep';
+      }
+    }
+    next.serviceEndsAt = round2(next.serviceStartsAt + serviceSeconds);
     next.leavingEndsAt = null;
     counter.phase = 'approach';
     counter.ticketId = next.id;
@@ -391,8 +487,26 @@ export class QueueSimulation {
       this.stats.maxWait = Math.max(this.stats.maxWait, wait);
       this.stats.waitSamples += 1;
     }
+    if (this.scenario.patience) {
+      this.stats.patienceAtCallTotal += next.patience;
+      if (next.priorityNeed && next.patience >= 50) this.stats.priorityNeedServedWell += 1;
+    }
     this.recordEvent('called', `${next.number} called to ${counter.label} (${COUNTER_ROLE_LABEL[counter.role]})`, next.id, next.number, counter.id);
     return true;
+  }
+
+  /**
+   * Move a waiting guest to the front of the line (synthetic Shift-game "keutamaan mesra").
+   * Prioritised guests are called before everyone in normal FIFO order; among themselves the
+   * most recently prioritised goes first. Only tickets still in the waiting state qualify.
+   */
+  prioritizeTicket(ticketId: string): void {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket) throw new Error(`Unknown ticket: ${ticketId}`);
+    if (ticket.state !== 'waiting') throw new Error(`Ticket ${ticket.number} is not waiting and cannot be prioritised`);
+    this.prioritySeq += 1;
+    ticket.priorityRank = this.prioritySeq;
+    this.recordEvent('prioritized', `${ticket.number} moved to the front of the queue`, ticket.id, ticket.number);
   }
 
   private dispatchIdleCounters(): void {
@@ -419,6 +533,8 @@ export class QueueSimulation {
     this.processArrivals();
     this.processCheckinCompletions();
     this.processCounterPhases();
+    this.processWalkoutDepartures();
+    this.processPatience();
     this.dispatchIdleCounters();
   }
 
@@ -445,6 +561,17 @@ export class QueueSimulation {
    * Affects the service duration of tickets that are called after this call. It is intended for the
    * synthetic Shift game (tired staff work slower); the queue demo leaves it at 1.
    */
+  /**
+   * Declare the serving staff member's synthetic expertise categories for a counter (game hook).
+   * Tickets outside the expertise are served more slowly (referral simulation). An empty list is
+   * a true generalist: every ticket mismatches. Pass null to clear the hook entirely (legacy demos).
+   */
+  setCounterExpertise(counterId: string, categories: readonly string[] | null): void {
+    if (!this.counters.some((c) => c.id === counterId)) throw new Error(`Unknown counter: ${counterId}`);
+    if (categories) this.counterExpertise.set(counterId, new Set(categories));
+    else this.counterExpertise.delete(counterId);
+  }
+
   setCounterServiceMultiplier(counterId: string, multiplier: number): void {
     if (!this.counters.some((c) => c.id === counterId)) throw new Error(`Unknown counter: ${counterId}`);
     const clamped = Number.isFinite(multiplier) ? Math.min(3, Math.max(1, multiplier)) : 1;
@@ -500,6 +627,12 @@ export class QueueSimulation {
         (this.nextArrivalAt > this.scenario.arrivalWindowSeconds + EPSILON && this.scheduledArrivals > 0),
       avgWaitSeconds: this.stats.waitSamples > 0 ? round1(this.stats.totalWait / this.stats.waitSamples) : null,
       maxWaitSeconds: this.stats.waitSamples > 0 ? round1(this.stats.maxWait) : null,
+      walkouts: this.stats.walkouts,
+      unservedDepartures: this.stats.unservedDepartures,
+      angryWaiting: waiting.filter((t) => this.moodFor(t) === 'angry').length,
+      patienceAtCallTotal: round1(this.stats.patienceAtCallTotal),
+      priorityNeedServedWell: this.stats.priorityNeedServedWell,
+      priorityNeedWalkouts: this.stats.priorityNeedWalkouts,
     };
     const counterSnaps: CounterSnapshot[] = this.counters.map((c) => {
       const t = c.ticketId ? this.tickets.get(c.ticketId) : undefined;
@@ -521,6 +654,8 @@ export class QueueSimulation {
       ...t,
       location: { ...t.location },
       timings: { ...t.timings },
+      patience: round1(t.patience),
+      mood: this.moodFor(t),
     }));
     const officer = this.counters.find((c) => c.role === 'officer')!;
     const clerk = this.counters.find((c) => c.role === 'clerk')!;

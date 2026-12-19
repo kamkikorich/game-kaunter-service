@@ -7,7 +7,9 @@
  */
 import { SHIFT_DIFFICULTIES, type ShiftDifficultyId, type ShiftResult } from './ShiftGame';
 
-export const SHIFT_RECORDS_KEY = 'perkeso-keningau.shift.records.v1';
+// v2: records gained a score/walkouts shape when the patience-scoring rules were added;
+// v1 entries are intentionally not migrated (prototype-local, synthetic scores only).
+export const SHIFT_RECORDS_KEY = 'perkeso-keningau.shift.records.v2';
 
 export interface ShiftRecord {
   difficulty: ShiftDifficultyId;
@@ -17,6 +19,8 @@ export interface ShiftRecord {
   minCounterEnergy: number;
   avgWaitSeconds: number | null;
   rotationsUsed: number;
+  score: number;
+  walkouts: number;
   passed: true;
   achievedAt: string;
 }
@@ -45,6 +49,8 @@ export function shiftRecordFromResult(
     minCounterEnergy: result.minCounterEnergy,
     avgWaitSeconds: result.avgWaitSeconds,
     rotationsUsed: result.rotationsUsed,
+    score: result.score.total,
+    walkouts: result.walkouts,
     passed: true,
     achievedAt,
   };
@@ -64,6 +70,8 @@ function isRecordFor(value: unknown, difficulty: ShiftDifficultyId): value is Sh
   if (!isFiniteNumber(candidate.minCounterEnergy) || candidate.minCounterEnergy < 0 || candidate.minCounterEnergy > 100) return false;
   if (candidate.avgWaitSeconds !== null && (!isFiniteNumber(candidate.avgWaitSeconds) || candidate.avgWaitSeconds < 0)) return false;
   if (!Number.isInteger(candidate.rotationsUsed) || (candidate.rotationsUsed as number) < 0) return false;
+  if (!isFiniteNumber(candidate.score)) return false;
+  if (!Number.isInteger(candidate.walkouts) || (candidate.walkouts as number) < 0) return false;
   if (typeof candidate.achievedAt !== 'string') return false;
   return true;
 }
@@ -94,10 +102,11 @@ export function serializeShiftRecords(records: ShiftRecordTable): string {
   return JSON.stringify(safe);
 }
 
-/** Ranking: stars, then whole-shift minimum energy, then average wait (lower is better), then served. */
+/** Ranking: stars, then score, then whole-shift minimum energy, then average wait (lower is better), then served. */
 export function isBetterShiftRecord(candidate: ShiftRecord, existing: ShiftRecord | undefined): boolean {
   if (!existing) return true;
   if (candidate.stars !== existing.stars) return candidate.stars > existing.stars;
+  if (candidate.score !== existing.score) return candidate.score > existing.score;
   if (candidate.minCounterEnergy !== existing.minCounterEnergy) {
     return candidate.minCounterEnergy > existing.minCounterEnergy;
   }

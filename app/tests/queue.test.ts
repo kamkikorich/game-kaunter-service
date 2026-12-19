@@ -87,6 +87,12 @@ function assertInvariants(snap: QueueSnapshot, config: QueueSimConfig): void {
       } else {
         throw new Error(`Unexpected waiting location: ${JSON.stringify(loc)}`);
       }
+    } else if (t.walkout) {
+      // Angry walkout path: never reached a counter, walks straight to the exit.
+      expect(t.state).toBe('leaving');
+      expect(t.counterId).toBeNull();
+      expect(t.leavingEndsAt).not.toBeNull();
+      expect(t.location.kind).toBe('exit');
     } else {
       expect(t.counterId).not.toBeNull();
       expect(t.calledAt).not.toBeNull();
@@ -111,7 +117,9 @@ function assertInvariants(snap: QueueSnapshot, config: QueueSimConfig): void {
   expect(st.queueWaiting).toBe(queueSeen.size);
   expect(st.seatedWaiting).toBe(seatSeen.size);
   expect(st.overflowWaiting).toBe(overflowSeen.size);
-  expect(st.completed + st.active).toBe(st.arrived);
+  // Every arrival either completes, departs unserved (angry walkout) or is still active.
+  expect(st.completed + st.unservedDepartures + st.active).toBe(st.arrived);
+  expect(st.unservedDepartures).toBeLessThanOrEqual(st.walkouts);
   expect(st.completed).toBe(snap.counters.reduce((sum, c) => sum + c.served, 0));
   expect(st.withCounter).toBe(snap.counters.filter((c) => c.phase === 'approach' || c.phase === 'service').length);
 

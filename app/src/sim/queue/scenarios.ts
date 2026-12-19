@@ -98,16 +98,21 @@ export const SCENARIOS: ScenarioDefinition[] = [
     initialWaiting: 4,
     initialWaitingSpacingSeconds: 1.0,
     initialDelaySeconds: 1.5,
-    arrivalInterval: { min: 4.2, max: 6.4 },
-    maxTickets: 16,
-    arrivalWindowSeconds: 84,
+    arrivalInterval: { min: 7.0, max: 10.0 },
+    maxTickets: 14,
+    arrivalWindowSeconds: 100,
     categoryWeights: { faedah: 0.5, majikan: 0.3, penguatkuasaan: 0.2 },
-    serviceRanges: { faedah: { min: 12, max: 17 }, majikan: { min: 9, max: 13 }, penguatkuasaan: { min: 14, max: 20 } },
+    serviceRanges: { faedah: { min: 10, max: 15 }, majikan: { min: 8, max: 12 }, penguatkuasaan: { min: 12, max: 17 } },
     checkinSeconds: 5.0,
     approachSeconds: 3.5,
     leaveSeconds: 4.5,
     assistedChance: 0.16,
     assistedMultiplier: 1.35,
+    // Synthetic patience rules: each guest draws a drain rate in this range at creation.
+    // Tuned so impatient guests threaten to walk out during the busiest minute of the 120 s
+    // shift unless the player keeps service fast or pulls them forward; see docs/SHIFT_GAME.md.
+    patience: { drainMin: 1.6, drainMax: 2.2, restlessAt: 60, angryAt: 30 },
+    priorityNeedChance: 0.2,
   },
 ];
 

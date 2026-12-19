@@ -167,6 +167,22 @@ export const COUNTER_STAFF_ROLES: Record<'counter_1' | 'counter_2', CounterRole>
  * "Pegawai"; clerks are staff with "Kerani" in the role or the general assistant. The manager and
  * the enforcement unit head stay in their own roles. This is a gameplay rule, not a verified HR policy.
  */
+/**
+ * Synthetic Shift-game category expertise derived from each fictional staff member's organisational
+ * unit. Faedah-unit staff know faedah cases; enforcement-unit staff know penguatkuasaan; accounts
+ * and administration clerks know majikan matters; employment-services officers are versatile.
+ * These are invented game rules, not assessments of real staff (all staff here are fictional).
+ */
+export function shiftExpertiseFor(member: Pick<StaffMember, 'unit' | 'role'>): string[] {
+  const cats: string[] = [];
+  if (member.unit.startsWith('Faedah')) cats.push('faedah');
+  if (member.unit === 'Penguatkuasaan') cats.push('penguatkuasaan');
+  if (member.unit === 'Akaun' || member.unit === 'Pentadbiran') cats.push('majikan');
+  if (member.unit === 'ES') cats.push('faedah', 'majikan');
+  if (member.role.includes('Majikan') && !cats.includes('majikan')) cats.push('majikan');
+  return cats;
+}
+
 export function eligibleCounterStaff(role: CounterRole): StaffMember[] {
   return STAFF_ROSTER.filter((s) => {
     if (s.role === 'Pengurus' || s.role === 'Ketua Unit Penguatkuasaan') return false;
