@@ -1,143 +1,153 @@
 # Shift Challenge — playable mini-game design and implementation
 
-- **Added:** 2026-12-19 (post-handover usability pass); extended 2026-12-20 with a whole-shift minimum-energy rule and three difficulty presets.
-- **Status:** Implemented and playable in the browser; synthetic training game only.
-- **Code:** `app/src/game/ShiftGame.ts`, `app/src/game/shiftRecords.ts` (local best-record helpers), `app/src/main.ts` (Shift tab/UI + localStorage wiring), `app/src/scene/StaffSystem.ts` (live counter rotation), `app/src/data/roster.ts` (relief eligibility), `app/src/sim/queue/QueueSimulation.ts` (counter staffing/pace hooks).
-- **Tests:** `app/tests/shift.test.ts` (11 tests), `app/tests/shiftRecords.test.ts` (4 tests), queue/roster hook tests, browser checks `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs`, `shift_records_check.mjs`.
-- **Screenshots:** `renders/web/13_onboarding_welcome.png`, `15_shift_briefing.png`, `16_shift_in_progress.png`, `17_shift_rotated.png`, `18_shift_passed.png`.
+- **Added:** 2026-12-19 (post-handover usability pass); extended 2026-12-20 with difficulty presets; **reworked 2026-12-20 into a full triage game** — guest patience/moods/walkouts, staff expertise, priority actions, scoring, medals, clarity UI, 3D mood chips, synth audio and a first-shift tutorial.
+- **Status:** Implemented and playable in the browser; synthetic training game only. Balance is locked in by unit tests and a full UI playthrough check.
+- **Code:** `app/src/game/ShiftGame.ts` (rules/scoring), `app/src/sim/queue/QueueSimulation.ts` (patience, walkouts, consults, dispatch), `app/src/sim/queue/types.ts` + `scenarios.ts`, `app/src/data/roster.ts` (expertise + relief eligibility), `app/src/game/shiftRecords.ts` (local best records, format v2), `app/src/audio.ts` (WebAudio synth), `app/src/scene/CustomerSystem.ts` (floating mood chips), `app/src/main.ts` (clarity UI, tutorial, wiring).
+- **Tests:** `app/tests/shift.test.ts` (12 tests), `app/tests/patience.test.ts` (11 tests), `app/tests/queue.test.ts`, `app/tests/shiftRecords.test.ts` — 50 tests total. Browser checks: `shift_check.mjs` (full UI flow incl. clarity probes + tutorial), `shift_playthrough_check.mjs` (bot plays a real shift through the UI API and passes), `moodchip_check.mjs` (3D mood chips), plus the older tabs/records/onboarding checks.
 
-> **Fictional game:** PERKESO Keningau, its staff, badge codes, visitor behaviour, timings, energy rules, targets and scores are invented for this prototype. This is not an official operating procedure, HR policy or performance standard.
+> **Fictional game:** PERKESO Keningau, its staff, badge codes, visitor behaviour, timings, patience, energy rules, expertise, targets and scores are invented for this prototype. This is not an official operating procedure, HR policy or performance standard.
 
 ---
 
 ## 1. What the player does
 
-The player is a fictional **Floor Coordinator** with two jobs: keep the two counters properly staffed (one officer + one clerk) and keep those staff fresh enough to serve guests efficiently for a two-minute synthetic shift. The energy rule is deliberately demanding: the **lowest energy reached by any counter staff member during the whole shift** must stay above the preset's threshold, so a late swap cannot erase an earlier dip.
+The player is a fictional **floor coordinator** at a two-counter public office. Guests arrive, take a number at the kiosk and wait; the two counters serve them automatically. The player's job is everything the simulation cannot do by itself — **manage the humans**:
 
-Flow:
+1. **Rest rotation.** Counter staff drain energy while working; tired staff serve slower, which grows the queue. Swap them out before they hit the pass/fail energy floor, let them recover at their desks, and bring them back. A full per-counter cycle (out + back) costs 2 of the 4 rotation budget.
+2. **Expertise matching.** Every staff member is expert in zero or more of the three case categories — **F**aedah, **M**ajikan, **P**enguatkuasaan. Cases outside a server's expertise are 30% slower (they must consult a colleague; some become full referrals). Matching the roster to the queue's case mix is the deep decision of the game.
+3. **Patience triage.** Every waiting guest has a draining patience bar: green → restless (amber, below 60) → angry (red, below 30) → **walks out angry** at zero. The player spends a limited **Utamakan** budget to pull a guest to the front of the queue before they storm out. Priority-need guests (♥ — elderly/OKU/pregnant, synthetic) give bonus points when served while patient and cost extra when they walk out.
 
-1. Open the app. The welcome card offers **Main Shift Challenge**, **Tengok simulasi pelanggan** (Queue demo) and **Teroka pejabat** (Explore).
-2. On the **Shift** tab, choose a difficulty **Latihan / Piawai / Puncak**, read the briefing and press **Mula Syif**. The 02:00 clock starts. Difficulty cannot be changed while a shift is running; choosing another preset between shifts resets to a new briefing.
-3. Watch the two **counter cards** (staff name, energy bar, fatigue/tempo state, guest at the counter) and the five metrics (Target, Selesai, Purata tunggu, Tenaga min, Pertukaran).
-4. When energy drops, choose an eligible relief person from the card's dropdown and press **Ganti**. The outgoing counter staff member returns to their own pod desk, and the incoming colleague takes over in the 3D scene (behind a brief scene wipe).
-5. Use **Jeda/Sambung** to pause planning and 1×/2×/4× for pace. The timer stops while paused.
-6. At 00:00 the shift ends automatically and a result card shows pass/fail, reasons, stars, difficulty, the metrics and the current local best record; **Cuba Lagi** starts a fresh shift at the same preset.
-7. A passed shift updates the local best record for that difficulty (stars → whole-shift minimum energy → average wait → served). Failed runs and worse scores do not overwrite an existing record. Records are shown in the briefing and result card and survive a page reload, but stay in this browser profile only. The persistent **?** button or **?** key reopens the help overlay at any time.
-
-The Queue demo and Explore tabs remain available. The Shift tab uses the same simulation lane, so switching to a normal Queue scenario abandons the active shift; entering Shift again starts from a fresh briefing.
+Winning requires all three pass conditions at once, visible at all times in the **objective strip** at the top of the Shift panel.
 
 ---
 
 ## 2. Rules (implemented exactly as configured)
 
-| Rule | Value | Notes |
-| --- | --- | --- |
-| Shift duration | 120 seconds | Shared by all presets; simulated time stops when paused. |
-| Guest target | **8 / 9 / 10** completed guests (Latihan / Piawai / Puncak) | `ShiftGameConfig.targetServed`; `stats.completed` is used. |
-| Energy requirement | **Lowest counter-staff energy at any time during the shift** ≥ **30% / 35% / 40%** (Latihan / Piawai / Puncak) | Tracked in `ShiftGame.minCounterEnergy`; both conditions are required for a pass. A low value cannot be undone by a late swap. |
-| Start energy | 100% for all eligible staff | Counter staff start at the counters. |
-| Energy drain | −0.85 percentage points/second while on a counter | Continuous while on post, not only while serving. |
-| Energy recovery | +1.5 points/second while off a counter | Reserve/relieved staff rest at their desks. |
-| Fatigue thresholds | Below 45% → service pace ×1.12; below 20% → ×1.28 | The multiplier applies to new tickets called after the threshold; already-called tickets keep their end time. |
-| Rotations | Up to **3 / 3 / 2** per shift (Latihan / Piawai / Puncak) | Each swap consumes one; no swap between officer and clerk pools. |
-| Relief eligibility | Officers: roles starting `Pegawai` (9 people). Clerks: roles containing `Kerani` or `Pembantu Am Rendah` (6 people). | The manager (`Pengurus`) and unit head (`Ketua Unit Penguatkuasaan`) are not in the relief pool. This is a gameplay rule, not an HR policy. |
-| Counter invariant | Exactly 2 counters, 1 officer + 1 clerk, distinct staff from the roster | Enforced by `validateCounterStaffing`; rotation cannot break it. |
-| Stars | 1 for passing; +1 if avg wait ≤50/45/45 s; +1 if whole-shift minimum energy ≥40/45/45% (Latihan / Piawai / Puncak) | Stars are cosmetic feedback; pass/fail is based on the two requirements above. |
-| Result | Pass only if both guest target and energy requirement are met | Failure message names every unmet condition. |
-| Local records | Best passed result per preset in browser `localStorage` | Ranked by stars, then whole-shift minimum energy, then lower average wait, then served. Key: `perkeso-keningau.shift.records.v1`. Only scores/timestamps; no personal data, no server transfer. There is no clear/export UI and no cross-browser sync yet. |
+All values are synthetic gameplay tuning. `SHIFT_GAME_CONFIG` in `app/src/game/ShiftGame.ts` is the shared base; the three presets override it.
 
-Shared thresholds live in `SHIFT_GAME_CONFIG`; the three presets are assembled in `SHIFT_DIFFICULTIES` and looked up with `shiftDifficulty(id)` in `app/src/game/ShiftGame.ts`. The selected config drives the briefing, live metrics, result card and in-app help at runtime (`applyShiftConfigTexts`). The difficulty list and chosen preset can be deep-linked as `?tab=shift&difficulty=practice|standard|peak`.
+| Rule | Value (Piawai) | Notes |
+| --- | --- | --- |
+| Shift duration | 120 s | Simulated time stops when paused. |
+| Guest target | 9 completed guests | `stats.completed`; walkouts never count as served. |
+| Energy pass floor | whole-shift minimum counter energy ≥ 35% | Tracked per-staff across the entire shift — a late swap cannot erase an earlier dip. |
+| Walkout allowance | ≤ 2 angry walkouts | Third angry walkout fails the shift even if everything else passed. |
+| Energy drain / recovery | −1.1%/s on counter, +2.2%/s off counter | Recovery is deliberately faster than drain so the rest cycle is a real strategy. |
+| Fatigue slowdown | below 45% → pace ×1.3; below 20% → ×1.7 | Applies to newly called tickets. |
+| Rotation budget | 4 per shift | A full per-counter rest cycle costs 2 (out + back). Officer/clerk pools cannot cross. |
+| Patience drain | 1.6–2.2 points/s per guest (random at check-in) | Restless below 60, angry below 30, walkout at 0. Drain pauses while paused; serving freezes patience. |
+| Expertise mismatch | service ×1.3 slower | An empty expertise array means **no expertise** (everything slowed) — not "no penalty". Some mismatched cases escalate to a longer full referral (`consultKind: 'check' \| 'deep'`). |
+| Utamakan budget | 3 per shift | Moves one waiting guest to the front of the dispatch order; refused if already prioritized, not waiting, or budget exhausted. |
+| Priority-need guests | ♥ marker | +40 bonus when served with healthy patience; extra −100 penalty adjustment when they walk out angry. |
+
+### Scoring
+
+```
+skor = 100 × pelanggan selesai        (servePoints)
+     + Σ kesabaran semasa dipanggil    (moodBonus, rounded)
+     ± pelarasan tetamu keutamaan ♥    (priorityNeedAdjustment)
+     − 150 × walkout marah             (walkoutPenalty)
+```
+
+The live score is always visible as the fourth tile of the objective strip. Serving guests *early* is worth more than serving them late — patience is literally points.
+
+### Medals (cosmetic, shown in the result card)
+
+| Id | Label | Requirement |
+| --- | --- | --- |
+| `mesra` | Mesra Pelanggan | zero angry walkouts |
+| `kpis` | KPI Pantas | average wait ≤ calmWaitTarget (45 s Piawai) |
+| `tenaga` | Tenaga Terjaga | whole-shift minimum energy ≥ calmEnergyTarget (45% Piawai) |
+| `sempurna` | Syif Sempurna | pass with all three of the above |
+
+Stars: 1 for passing, +1 for the wait target, +1 for the energy target — so a perfect shift is 3 stars plus Syif Sempurna.
 
 ### Difficulty presets
 
-| Id | Label | Guest target | Pass: min energy throughout | Rotation budget | Avg-wait star | Min-energy star |
+| Id | Label | Target | Energy floor | Walkouts | Rotations | Utamakan |
 | --- | --- | --- | --- | --- | --- | --- |
-| `practice` | Latihan | 8 | ≥30% | 3 | ≤50 s | ≥40% |
-| `standard` | Piawai | 9 | ≥35% | 3 | ≤45 s | ≥45% |
-| `peak` | Puncak | 10 | ≥40% | 2 | ≤45 s | ≥45% |
+| `practice` | Latihan | 8 | ≥30% | ≤3 | 4 | 4 |
+| `standard` | Piawai | 9 | ≥35% | ≤2 | 4 | 3 |
+| `peak` | Puncak | 10 | ≥40% | ≤1 | 4 | 2 |
 
-All presets share the same `shift` scenario, 120 s duration, 100% start energy, −0.85%/s counter drain, +1.5%/s off-counter recovery and 45%/20% fatigue thresholds. If a preset is selected at the ended screen, the game resets to a briefing at that preset before the next start.
+All presets share the same deterministic `shift` scenario. Deep link: `?tab=shift&difficulty=practice|standard|peak`.
 
-### Shift scenario preset
+### Shift scenario preset (synthetic)
 
-The game uses a dedicated `shift` scenario (`gameOnly: true`) in `app/src/sim/queue/scenarios.ts`:
+- seeded waiting 4 + scheduled arrivals 14; arrival interval ≈7–10 s (≈7.1 guests/min, intentionally just below fresh service capacity); seed fixed — deterministic.
+- service ranges: faedah 10–15 s, majikan 8–12 s, penguatkuasaan 12–17 s; assisted chance ×1.35.
+- patience block: `drainMin 1.6, drainMax 2.2, restlessAt 60, angryAt 30`.
 
-- seeded initial waiting: 4; scheduled arrivals: 16 (total 20); arrival window 84 s; interval 4.2–6.4 s; seed 20260521;
-- check-in 5.0 s, approach 3.5 s, leave 4.5 s;
-- category weights A/B/C = 50/30/20%; service ranges A 12–17 s, B 9–13 s, C 14–20 s; assisted chance 16% × 1.35;
-- all synthetic and tuned for the mini-game, not measured service data.
-
-The scenario appears as a disabled option ("Shift Challenge (game tab)") in the Queue tab's scenario list. It is not offered as one of the four Queue demo scenarios.
+The arrival/capacity ratio is the single most important balance number: at ≥100% utilization waits explode structurally and no amount of player skill can prevent walkouts (proven by an infinite-energy probe during tuning). The scenario is tuned so the queue is *stable with fresh, expert staff* and *degrades when fatigue and mismatches accumulate* — the player's job is to stop that degradation.
 
 ---
 
-## 3. Pass/fail balance observed in automated tests
+## 3. Verified balance (locked in by tests)
 
-The `shift` preset is deterministic. Repeated runs (unit tests and browser checks) show:
+| Tahap | Tanpa sebarang tindakan | Permainan pintar (sedar kepakaran + triaje) |
+| --- | --- | --- |
+| Latihan | **GAGAL** — tenaga mencecah 0% | LULUS 3★ |
+| Piawai | **GAGAL** — tenaga 0% + walkout | LULUS 3★ — bot UI playthrough: skor 1070, tenaga min 51.6%, 2/2 walkout, 4/4 pertukaran |
+| Puncak | **GAGAL** | LULUS 3★ — memerlukan rotasi sedar-kepakaran |
 
-| Preset | Play pattern | Served | Whole-shift minimum energy | Outcome |
-| --- | --- | --- | --- | --- |
-| Piawai | No rotations | 10 / 9 | 0% | **Fail** on energy (guest target met) |
-| Piawai | Both counters relieved at 60 s | 10 / 9 | 49% | **Pass**, 3 stars (avg wait ≈41 s) |
-| Piawai | Both counters relieved at 55 s | 10 / 9 | ≈44.8% | Pass, 2 stars (below the 45% energy-star target) |
-| Piawai | Both counters relieved at 80 s (late) | 10 / 9 | 32% | **Fail** on energy — late relief cannot erase the earlier dip |
-| Latihan | No rotations | 10 / 8 | 0% | **Fail** on energy |
-| Latihan | Both at 45 s | 10 / 8 | 36.3% | Pass, 2 stars |
-| Latihan | Both at 60 s | 10 / 8 | 49% | Pass, 3 stars |
-| Puncak | No rotations | 10 / 10 | 0% | **Fail** on energy |
-| Puncak | Both at 45 s | 10 / 10 | 36.3% | **Fail** (below 40% requirement) |
-| Puncak | Both at 60 s (uses the 2-swap budget) | 10 / 10 | 49% | Pass, 3 stars |
+Evidence: `tests/shift.test.ts` encodes both sides of this contract (no-rotation fails, adaptive play passes) for every preset, and `scripts/shift_playthrough_check.mjs` plays a real shift through the exact API the UI buttons call. Do not weaken these tests when tuning; change the tuning instead.
 
-Why these numbers: the shift is capacity-limited around 10 served guests by 120 s; guest count alone does not differentiate good play. With two swaps, a single swap per counter, the first and final staff member must both stay above the requirement. Under Piawai, the 3-star timing window is roughly 58–62 s for both counters: earlier leaves the replacement staff below 45% at the end, later leaves the outgoing staff below 45% at the moment of relief. Three swaps allow a more flexible plan but do not remove the whole-shift minimum. Players can plan while paused and use 2×/4× for a quicker session. These outcomes are covered by `tests/shift.test.ts`; tuning changes may require updating expectations and this table.
-
-*Possible future tuning:* record export/clear and cross-device records, handover cost/cooldown, breaks, more scenarios and weekly challenges, and playtests to validate the difficulty curve. These are not implemented.
+Known open question: even perfect probe play typically sees 1–2 walkouts, so the **Mesra Pelanggan** medal (zero walkouts) may be very hard. That is acceptable for an aspirational cosmetic medal but worth revisiting with human playtesting.
 
 ---
 
-## 4. Interaction and implementation map
+## 4. Player-facing clarity systems
 
-- **UI:** the Shift tab in `app/index.html` contains the timer/progress, difficulty selector, briefing rows, controls, five metrics (including the live whole-shift minimum), generated counter cards and result area. The minimum-energy tile gains a danger style if it falls below the preset requirement. The onboarding/help overlays were extended in the same pass and track the active preset.
-- **Game state:** `ShiftGame` owns the phase (`briefing`/`running`/`ended`), shift elapsed time, rotations used, per-staff energy, whole-shift minimum energy, service-pace application, rotation validation and result calculation.
-- **Records:** `shiftRecords.ts` is a pure helper module for record conversion, validation, ranking, parsing/serialisation and safe storage access (`StorageLike`). `main.ts` loads records at boot, commits a completed run at the end transitions (both the live loop and `stepSimulation`), saves only improved passed results, and renders the per-difficulty record line in the briefing and result card. Corrupted, unknown or invalid stored entries are ignored; unavailable storage degrades to an in-memory/no-record session without throwing.
-- **Simulation coupling:** while a shift is running, the main loop calls `shiftGame.tick(dt)` instead of `sim.tick(dt)`. `ShiftGame.tick` applies the current fatigue pace, advances the attached `QueueSimulation` by the requested time (clamped to the remaining shift), drains/recovers energy and ends the shift at 120 s or when all guests are served.
-- **Simulation API additions:** `QueueSimulation.setCounterStaff(counterId, staffId)` (validates roster IDs and distinctness, keeps fixed counter roles) and `QueueSimulation.setCounterServiceMultiplier(counterId, multiplier)` (1×–3× clamp; affects tickets called after it is set; reset returns it to 1×). Snapshots derive `staffing` from the live counter runtime so roster/queue panels stay consistent.
-- **3D staff:** `StaffSystem.applyCounters(counters)` moves the live counter occupants to their Serve stations and returns everyone else to their own pod desk. A brief `.scene-wipe` fade masks the swap. Counter cards in the Queue tab show live staff names; the Cast tab recalculates live locations when opened.
-- **Time handling:** the loop keeps a 0.1 s visual dt for camera/animation but a separate simulation dt (capped at 1 s) so the shift timer and queue stay near wall-clock time even when the renderer is slow/software. On normal GPUs both behave like real time. 3D walk animation is real-time, so actors can lag when using 4× or on very slow software rendering.
-- **Debug API:** `window.__OFFICE__.getShiftState()`, `startShift()`, `rotateShift(counterId, staffId)` and `setShiftDifficulty(id)` expose the game for automated checks and evidence capture. The UI flows are also exercised with real clicks/selects in the browser checks.
-- **Onboarding:** the bare URL opens a Malay-first welcome card (primary CTA **Main Shift Challenge**). Choosing it enters the Shift tab and starts the shift. Choosing the Queue demo button starts that simulation; choosing Explore leaves it paused. Overlays trap focus, move focus to the main action, close on Escape before the console collapses, and the help button/`?` key reopens the guide.
+The original version failed its first user test — the player could not tell what the game wanted. The rework treats clarity as the core feature:
+
+- **Objective strip** — three pass conditions + live score, always visible, each with a mini progress bar and ok/warn/fail color. Red means the shift is already lost.
+- **Queue triage panel** — every waiting guest with ticket number, category letter, live patience bar, mood word, heart for ♥ guests and an **Utamakan** button (or a DIUTAMAKAN flag). Rows pulse red when angry.
+- **Floating 3D mood chips** — canvas sprites above waiting guests in the 3D world: mood face (vector-drawn, color-coded), ticket number, patience bar, ♥ badge, blue halo when prioritized. Angry chips pulse; seated guests get lower chips; walkout guests carry the angry chip all the way to the exit so walkouts are *visible*, not just counted.
+- **State-driven nudge** — one short instruction at a time, urgent-first: "C-002 hampir beredar marah! Tekan Utamakan…" beats everything else; then low-energy warnings, rotation advice, restless counts.
+- **Counter cards** — expertise letter tags next to each staff name, consult indicators ("merujuk rakan…") on the active ticket, fatigue thresholds as vertical markers on the energy bars, relief dropdowns showing each candidate's expertise letters.
+- **Result card** — full score breakdown rows (serves, patience bonus, ♥ adjustment, walkout penalties, total), four medal tiles with earned state, stars, metrics grid, local record line, and precise failure reasons.
+- **First-shift coach-mark tutorial** — five steps (objectives → energy bars → rest cycle + expertise → patience panel → Utamakan), auto-pauses the game, spotlight ring + tooltip, skippable, persisted in localStorage (`perkeso-sim-tutorial-v1`).
+- **Synth audio** — WebAudio-only (no files): soft bell on call, restless blip, angry double-tone, walkout descending sweep, prioritize chime, rotation whoosh, pass arpeggio/fail descent, medal sparkle. Per-name throttling prevents stacking. Mute toggle in the header persists (`perkeso-sim-muted-v1`); the AudioContext unlocks on first user gesture.
 
 ---
 
-## 5. Verification evidence
+## 5. Implementation map
 
-Commands (server required on `http://127.0.0.1:4173/`):
+- **Simulation**: `QueueSimulation.processPatience` drains waiting guests, announces mood transitions once per guest (`guest_restless`/`guest_angry` events) and walks guests out at zero (`walkout` event; the ticket goes straight to exit, never counts as served). Dispatch order: `priorityRank` desc → `waitingSince` → sequence. `prioritizeTicket(ticketId)` raises rank. Expertise mismatch multiplies service time and can escalate `consultKind`.
+- **Game layer**: `ShiftGame` owns energy, whole-shift minimum tracking, rotation budget/validation, the Utamakan budget, scoring (`scoreFor`) and medal/pass evaluation in `finish()`. `getState()` exposes `waitingGuests` (top of the call order with mood/patience/flags), `liveScore`, `walkouts`, `angryWaiting`, `priorityLeft` for the UI.
+- **Records**: `shiftRecords.ts` storage key bumped to **v2** because the result shape changed; records still passed-only, ranked stars → energy → wait → served.
+- **Audio**: `SoundSystem` in `app/src/audio.ts`; `hearShiftEvents()` in `main.ts` scans new simulation events each frame by event id and plays the matching cue.
+- **Debug API additions**: `prioritizeShift(ticketId)` mirrors the UI button exactly; `rotateShift`, `startShift`, `step`, `getShiftState` as before.
+- **Tutorial**: `TUTORIAL_STEPS` in `main.ts`; overlay lives inside `#pane-shift`, positions from live `getBoundingClientRect`, scrolls targets into view; blocks manual unpause while active.
+
+---
+
+## 6. Verification evidence
+
+Commands (preview server on `http://127.0.0.1:4173/`):
 
 ```bash
 cd app
 npx tsc --noEmit
-npm test                         # 5 files, 38 tests
-node scripts/onboarding_check.mjs   # welcome/help/focus/keyboard checks
-node scripts/shift_check.mjs        # start → pause → UI rotate → finish/replay → live-loop end → difficulty presets
-node scripts/shift_tabs_check.mjs   # Shift/Queue/Cast interplay, scenario switch, live cast labels, ?tab=shift&difficulty=peak
-node scripts/shift_records_check.mjs # save record, reload persistence, per-difficulty isolation, failed run ignored
+npm test                              # 6 files, 50 tests
+node scripts/shift_check.mjs          # full UI flow + clarity probes + tutorial walkthrough
+node scripts/shift_playthrough_check.mjs  # bot passes a real shift through the UI API
+node scripts/moodchip_check.mjs       # 3D mood chips visible and counted
+node scripts/shift_tabs_check.mjs     # tab interplay
+node scripts/shift_records_check.mjs  # record persistence/isolation
+node scripts/onboarding_check.mjs     # welcome/help
 ```
 
-- Unit: `tests/shift.test.ts` (11 tests) covers scenario registration, briefing freeze, clean restart, eligibility, role/distinctness/current-occupant/budget validation, relief options, whole-shift minimum tracking, late-relief failure, a 3-star pass at 60 s, difficulty preset definitions, playability/no-rotation failure for every preset, the stricter Puncak condition, duration clamping and post-end rotation rejection. `tests/shiftRecords.test.ts` (4 tests) covers passed-only records, ranking, defensive parsing and storage failures.
-- Queue hook tests: live staffing updates and service multiplier effects/reset.
-- Roster tests: relief pools contain 9 officers and 6 clerks, disjoint, excluding manager/head.
-- Browser checks: all pass on the production build; logs are saved as `renders/bench/onboarding_check.txt`, `shift_check.txt`, `shift_tabs_check.txt`.
-- Actual screenshots show the Shift tab briefing with the difficulty selector, five metrics and local-record line, mid-shift state, relief swap, winning result that updates the local best record, and the record shown in both the briefing and result card (`renders/web/15`–`18`).
-- The winning showcase was staged with debug time-steps and `rotateShift` calls for a deterministic screenshot; the pass/fail logic is independently verified in unit tests, and a UI-click rotation plus a real main-loop 4× finish are verified in `shift_check.mjs`. The browser check also switches the Latihan/Piawai/Puncak presets through real buttons and confirms the target, thresholds and rotation budget update. `shift_records_check.mjs` verifies that a passed Latihan run writes a record, that it survives a page reload, that Puncak has no record until it earns one, and that a failed Puncak run creates no record.
+Screenshots: `renders/qa/moodchips_wide.png` (floating chips + triage panel + urgent nudge), `shift_clarity.png` (objective strip + coach-mark), `shift_result.png` (score breakdown + medals).
 
 ---
 
-## 6. Known limits and next ideas
+## 7. Known limits and next ideas
 
-- No audio, dialogue, player avatar, full session save/load, record export/clear or leaderboard yet. Local best records exist per difficulty, but there is no cross-device sync or account; clearing browser site data deletes them. There are three difficulty presets but they all share the same deterministic shift scenario.
-- Rotation is allowed at any time while running, even mid-service; the guest at a counter stays with that counter. Fatigue affects only future service calls, not ones already scheduled.
-- Eligibility rules (officer = `Pegawai`, clerk = `Kerani`/general assistant, manager/head excluded) are gameplay invention, not a verified HR policy; adjust in `eligibleCounterStaff` with stakeholder input.
-- The minimum is sampled at the simulation steps; off-counter recovery is not part of the score. The three presets differ only in target, energy requirements, rotation budget and star thresholds, not in arrival/service randomness.
-- The 3D swap is an instant reposition hidden by a fade; there is no walk-around animation.
-- Under software WebGL, frame rate is very low; the simulation clock follows wall time but 3D motion can visibly lag. The footer honestly reports the renderer.
-- The target/stars tuning is based on a handful of deterministic runs, not playtesting with real users. A Phase 1 playtest should validate clarity, difficulty and pacing.
-- This game does not implement, imply or replace any statutory eligibility, benefit, enforcement or HR decision. Any move toward realistic procedures needs the sign-off and requirement register in `PRD.md` §6.
+- One deterministic scenario shared by all presets; no weekly challenge/seeded variety yet.
+- Records are local-only; no export/clear UI, no sync.
+- Rotation is instant behind a fade — no walk-over animation; fatigue affects only newly called tickets.
+- 3D chips are sprites with manual canvas redraws — cheap at this crowd size, but a texture atlas would be needed for much larger crowds.
+- Audio is synthetic and intentionally subtle; no dialogue/ambience yet.
+- Eligibility, expertise, patience and energy values are gameplay invention, not HR/policy data.
+- **Mesra Pelanggan** attainability unverified with human play (see §3).
+- Nothing here implements, implies or replaces any statutory eligibility, benefit, enforcement or HR decision.

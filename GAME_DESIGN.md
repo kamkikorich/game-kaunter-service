@@ -1,7 +1,7 @@
 # Game Design — PERKESO Keningau 3D Office Simulator
 
-- **Version:** 0.2 (Phase 0 foundation + post-handover Shift preview)
-- **Status:** Concept + implemented foundation; a minimal two-minute **Shift Challenge** game prototype is now playable. Full Phase 1 is not started.
+- **Version:** 0.3 (Phase 0 foundation + triage-game rework)
+- **Status:** Concept + implemented foundation; the **Shift Challenge** is now a full triage game with patience/mood pressure, expertise matching, priority actions, scoring and medals — playable and balance-tested. Full Phase 1 is not started.
 - **Disclaimer:** This is a fictional training-simulator concept. Nothing here describes verified PERKESO operating procedures, statutory rules or real office policies.
 
 ---
@@ -65,20 +65,19 @@ An isolated, deterministic queue prototype with four synthetic scenarios (Calm m
 
 Guests visibly arrive inside the entrance, walk to a kiosk (check-in), move to a lane place or waiting seat, stand/compact when the queue moves, walk to the assigned counter when called, talk during service, and leave through the entrance. A separate customer count / overflow area handles demand above the 16-seat and 3-place capacity.
 
-### 3.3 Shift Challenge (implemented mini-game preview)
+### 3.3 Shift Challenge (implemented triage game — reworked 2026-12-20)
 
-The **Shift** tab turns the floor into a two-minute solo game. The player is a Floor Coordinator who must:
+The **Shift** tab turns the floor into a two-minute solo **triage game**. The counters serve guests automatically; the player manages everything human that the automation cannot:
 
-- choose one of three difficulty presets: **Latihan** (8 guests, minimum energy ≥30%, 3 swaps), **Piawai** (9 guests, ≥35%, 3 swaps) or **Puncak** (10 guests, ≥40%, 2 swaps);
-- complete the preset's guest target and keep the **lowest energy reached by any counter staff member during the whole shift** at or above the preset threshold (the live "Tenaga min" tile shows the running minimum);
-- keep exactly one officer and one clerk on the two counters (structurally enforced);
-- watch staff energy drain on counter (−0.85%/s) and recover off counter (+1.5%/s); below 45%/20% energy, new tickets receive 12%/28% slower service;
-- use up to the preset's relief swaps from the eligible pools (9 officers, 6 clerks; manager/unit head excluded); the outgoing staff member returns to their own pod desk and the incoming colleague takes the counter in the 3D scene;
-- use pause and 1×/2×/4× controls; the 120 s timer stops while paused; and
-- read a result card with difficulty label, pass/fail reasons, metrics and up to three stars (pass; average wait below the preset target; whole-shift minimum energy at or above the preset star threshold);
-- see the best local record for the selected preset; passed shifts that beat it (stars → minimum energy → lower average wait → served) update a browser-local record that survives reloads.
+- **Rest rotation.** Counter staff drain −1.1% energy/s and recover +2.2%/s at their desks. Tired staff serve slower (×1.3 below 45%, ×1.7 below 20%), which grows the queue. Swap them before they hit the pass floor, then bring them back rested — a full per-counter cycle costs 2 of the 4 rotation budget. The whole-shift *minimum* energy is scored, so a late swap cannot erase an earlier dip.
+- **Expertise matching.** Every staff member is expert in zero or more of the three synthetic case categories — **F**aedah, **M**ajikan, **P**enguatkuasaan. Cases outside expertise serve 30% slower (with visible consult/referral moments). Relief dropdowns show expertise letters, so the player matches people to the queue's case mix.
+- **Patience triage.** Every waiting guest drains a patience bar — restless below 60, angry below 30, and at zero they **walk out angry**: visible in the 3D world, worth −150 points, and counted against the shift's walkout allowance. The limited **Utamakan** budget (2–4 per shift) pulls a guest to the front. Priority-need guests (♥) pay +40 when served patient and cost extra when they walk out.
 
-Preset values: Latihan = 8 guests / ≥30% minimum / 3 swaps / stars at avg wait ≤50 s and minimum ≥40%; Piawai = 9 / ≥35% / 3 swaps / stars at ≤45 s and ≥45%; Puncak = 10 / ≥40% / 2 swaps / stars at ≤45 s and ≥45%. Best records are local to the browser profile and can be cleared with site data; no personal data is stored. Difficulty is locked while a shift is running; selecting another preset between shifts starts a fresh briefing. Full rules, tuning, balance evidence and limits are in `docs/SHIFT_GAME.md`. It is synthetic gameplay, not a verified operating procedure. The Queue demo still uses its four scenario presets; the Shift tab uses a separate `gameOnly` scenario and shares the simulation lane, so switching to a Queue scenario abandons an active shift.
+Pass requires all three: the preset's guest target, the whole-shift minimum energy at/above the preset floor, and walkouts within the preset allowance. Score = 100 per serve + patience-at-call bonus − walkout penalties ± ♥ adjustment; four cosmetic medals (Mesra Pelanggan, KPI Pantas, Tenaga Terjaga, Syif Sempurna) and up to three stars grade the run; best records persist locally (v2 key).
+
+The game explains itself while played: an always-visible **objective strip** with the three pass goals and live score; a **queue triage panel** with every waiting guest's patience bar and an Utamakan button; **floating mood chips** over guests in the 3D world (mood face, patience bar, ♥ badge, priority halo — angry chips pulse and walkout guests carry theirs to the exit); a one-line nudge that always names the single most urgent action; a five-step coach-mark tutorial on the first shift; and synthetic audio cues (bell on call, angry tones, walkout sweep, pass/fail phrases) with a persistent mute toggle.
+
+Difficulty presets: **Latihan** (8 guests / ≥30% / ≤3 walkouts / 4 Utamakan), **Piawai** (9 / ≥35% / ≤2 / 3), **Puncak** (10 / ≥40% / ≤1 / 2); all share 4 rotations and one deterministic scenario. Balance is test-locked: no input fails every preset; adaptive expertise-aware play passes with 3 stars (proven end-to-end by a bot playing through the real UI API). Full rules, tuning, balance evidence and limits are in `docs/SHIFT_GAME.md`. It is synthetic gameplay, not a verified operating procedure.
 
 ### 3.4 Cast ("Cast" tab)
 
@@ -118,7 +117,7 @@ Arrive → Self check-in at kiosk → Wait (lane, seat, or overflow)
 
 ### 4.5 Shift / objective layer (minimal preview shipped; fuller Phase 1 proposal)
 
-The Shift Challenge now ships a first slice: difficulty presets, briefing, a live two-minute floor, relief decisions, pause/speed, a pass/fail requirement (guest target + whole-shift minimum counter energy), result metrics, up to three stars and a browser-local best record per preset. The larger session structure below remains a Phase 1 proposal (all synthetic):
+The Shift Challenge now ships a complete triage loop: difficulty presets, briefing, a live two-minute floor, rest-rotation and expertise decisions, patience triage with a priority action, pass/fail on three visible conditions, scoring with medals, browser-local records, and full in-game teaching (objective strip, triage panel, mood chips, tutorial, audio). The larger session structure below remains a Phase 1 proposal (all synthetic):
 
 - **Briefing:** a short shift brief with a scenario, planned counter pair and any relief constraints.
 - **Live floor:** the player watches the real 3D office and console, with pause/speed controls for planning.
