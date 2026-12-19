@@ -8,6 +8,7 @@ mkdirSync(QA_DIR, { recursive: true });
 const base = process.env.APP_URL || 'http://127.0.0.1:4173/';
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/home/walt/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome', args: ['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-webgl','--disable-dev-shm-usage'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.addInitScript(() => { try { localStorage.setItem('perkeso-sim-tutorial-v1', '1'); } catch {} });
 const errors = [];
 page.on('pageerror', e => errors.push('pageerror: ' + String(e)));
 page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -41,6 +42,54 @@ const started = await page.evaluate(() => {
   };
 });
 await shot(join(QA_DIR, 'shift_started.png'));
+// New clarity UI: objective strip + queue triage panel must render live data.
+// Step in increments until at least two guests are waiting (cap ~70s of sim time).
+await page.evaluate(() => {
+  let total = 0;
+  while (total < 70) {
+    window.__OFFICE__.step(5);
+    total += 5;
+    if ((window.__OFFICE__.getShiftState()?.waitingGuests?.length ?? 0) >= 2) break;
+  }
+});
+await page.waitForTimeout(250);
+const clarity = await page.evaluate(() => {
+  const txt = (sel) => document.querySelector(sel)?.textContent ?? null;
+  const objs = [...document.querySelectorAll('#shift-objectives .shift-obj')].map((o) => ({
+    obj: o.getAttribute('data-obj'), status: o.getAttribute('data-status') ?? null, value: o.querySelector('.shift-obj-value')?.textContent ?? '',
+  }));
+  const rows = [...document.querySelectorAll('#shift-queue-list .shift-queue-row')].map((r) => ({
+    mood: r.getAttribute('data-mood'),
+    hasBar: Boolean(r.querySelector('[data-field="patience-fill"]')),
+    hasButton: Boolean(r.querySelector('[data-prioritize]')) || Boolean(r.querySelector('.shift-queue-prio-flag')),
+  }));
+  return {
+    objCount: objs.length, objs,
+    score: txt('[data-field="obj-score"]'),
+    budget: txt('#shift-priority-budget'),
+    queueRows: rows.length, rows,
+    emptyHidden: document.getElementById('shift-queue-empty')?.hidden ?? null,
+    expTags: document.querySelectorAll('.shift-exp-tag').length,
+  };
+});
+await shot(join(QA_DIR, 'shift_clarity.png'));
+// Exercise the Utamakan action through the real UI when a waiting guest exists.
+let prioritize = { clicked: false };
+const hasPrioBtn = await page.evaluate(() => Boolean(document.querySelector('#shift-queue-list [data-prioritize]:not([disabled])')));
+if (hasPrioBtn) {
+  await page.click('#shift-queue-list [data-prioritize]');
+  await page.waitForTimeout(250);
+  prioritize = await page.evaluate(() => {
+    const s = window.__OFFICE__.getShiftState();
+    return {
+      clicked: true,
+      priorityLeft: s.priorityLeft,
+      flagged: document.querySelectorAll('#shift-queue-list .shift-queue-prio-flag').length,
+      message: document.getElementById('shift-message').textContent,
+    };
+  });
+}
+
 await page.click('#shift-pause');
 await page.waitForFunction(() => window.__OFFICE__.getStats().paused === true, null, { timeout: 5000 });
 const paused = await page.evaluate(() => ({
@@ -112,6 +161,7 @@ const loopEnded = await page.evaluate(() => {
 await page.close();
 // Separate briefing page: exercise the three difficulty presets before starting.
 const diffPage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await diffPage.addInitScript(() => { try { localStorage.setItem('perkeso-sim-tutorial-v1', '1'); } catch {} });
 diffPage.on('pageerror', (e) => errors.push('diff pageerror: ' + String(e)));
 diffPage.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push('diff console: ' + m.text()); });
 await diffPage.goto(base + '?tab=shift&autoplay=0&quality=lite', { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -142,21 +192,64 @@ await diffPage.click('#shift-start');
 await diffPage.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'running', null, { timeout: 15000 });
 const diffStarted = await diffPageState();
 await diffPage.close();
-console.log(JSON.stringify({ intro, started, paused, selectValue, rotated, ended, replay, help, loopEnded, diffInitial, diffPeak, diffPractice, diffStarted, errors }, null, 1));
+// Tutorial check: a fresh context WITHOUT the seed must show coach marks on first shift start,
+// pause the game, walk the steps, and resume after completion.
+const tctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const tpage = await tctx.newPage();
+tpage.on('pageerror', (e) => errors.push('tutorial pageerror: ' + String(e)));
+await tpage.goto(base + '?tab=shift&autoplay=0&quality=lite', { waitUntil: 'domcontentloaded', timeout: 120000 });
+await tpage.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
+await tpage.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
+await tpage.click('#shift-start');
+// The tip is positioned inside requestAnimationFrame; under software WebGL frames can take seconds.
+await tpage.waitForFunction(() => Boolean(document.querySelector('.coach-tip.is-placed')), null, { timeout: 20000 }).catch(() => {});
+await tpage.waitForTimeout(300);
+const tutFirst = await tpage.evaluate(() => ({
+  layerVisible: Boolean(document.querySelector('.coach-layer')),
+  tipVisible: Boolean(document.querySelector('.coach-tip.is-placed')),
+  title: document.querySelector('.coach-tip-title')?.textContent ?? null,
+  count: document.querySelector('.coach-tip-count')?.textContent ?? null,
+  paused: window.__OFFICE__.getStats().paused,
+  ringVisible: Boolean(document.querySelector('.coach-ring')),
+}));
+// Advance through all steps with the real button.
+for (let i = 0; i < 6; i += 1) {
+  const more = await tpage.evaluate(() => Boolean(document.querySelector('.coach-next')));
+  if (!more) break;
+  const before = await tpage.evaluate(() => document.querySelector('.coach-tip-count')?.textContent ?? '');
+  await tpage.click('.coach-next');
+  await tpage.waitForFunction((prev) => {
+    if (!document.querySelector('.coach-layer')) return true;
+    return (document.querySelector('.coach-tip-count')?.textContent ?? '') !== prev;
+  }, before, { timeout: 15000 }).catch(() => {});
+}
+const tutAfter = await tpage.evaluate(() => ({
+  layerGone: !document.querySelector('.coach-layer'),
+  paused: window.__OFFICE__.getStats().paused,
+  seen: localStorage.getItem('perkeso-sim-tutorial-v1'),
+  targetsCleared: document.querySelectorAll('.coach-target').length,
+}));
+await tctx.close();
+console.log(JSON.stringify({ intro, started, clarity, prioritize, tutFirst, tutAfter, paused, selectValue, rotated, ended, replay, help, loopEnded, diffInitial, diffPeak, diffPractice, diffStarted, errors }, null, 1));
 const ok = intro.visible && intro.focused === 'intro-shift-choice' && intro.tabs.length === 4 && intro.paused
   && started.tab === 'shift' && started.phase === 'running' && started.paused === false && started.startHidden && !started.pauseHidden && started.difficultyDisabled
   && started.counters.length === 2 && started.counters.every((c) => c.options > 0) && started.minMetric === '100%'
+  && clarity.objCount === 4 && clarity.objs.every((o) => o.status) && clarity.expTags > 0
+  && clarity.queueRows > 0 && clarity.rows.every((r) => r.hasBar && r.hasButton) && clarity.emptyHidden === true
+  && prioritize.clicked === true && prioritize.priorityLeft === 2 && prioritize.flagged === 1
   && paused.phaseLabel === 'Dijeda' && paused.simPaused && paused.pauseLabel === 'Sambung'
-  && rotated.rotationsUsed === 1 && rotated.rotationsLeft === 2 && rotated.counter1ActorIsAtCounter && rotated.queueStaffing.officerStaffId === rotated.chosenId
+  && rotated.rotationsUsed === 1 && rotated.rotationsLeft === 3 && rotated.counter1ActorIsAtCounter && rotated.queueStaffing.officerStaffId === rotated.chosenId
   && ended.phase === 'ended' && ended.resultVisible && ended.startLabel === 'Cuba Lagi' && ended.startHidden === false && ended.result && errors.length === 0
   && ended.result.minCounterEnergy === 0 && ended.kicker?.includes('Piawai') && ended.minMetric === '0%' && ended.minMetricDanger === true
-  && replay.phase === 'running' && replay.rotationsLeft === 3 && replay.resultHidden && replay.paused === false
+  && replay.phase === 'running' && replay.rotationsLeft === 4 && replay.resultHidden && replay.paused === false
   && help.visible && help.hasShiftCopy && help.hasShiftButton && help.mentionsDifficulty
   && loopEnded.phase === 'ended' && loopEnded.paused === true && loopEnded.resultVisible && loopEnded.result.minCounterEnergy === 0
   && diffInitial.active === 'standard' && diffInitial.targetText === '9' && diffInitial.phase === 'briefing' && diffInitial.disabled.every((d) => d === false)
-  && diffPeak.active === 'peak' && diffPeak.targetText === '10' && diffPeak.targetServed === 10 && diffPeak.rotationsLeft === 2 && diffPeak.note.includes('Puncak') && diffPeak.note.includes('40%')
+  && diffPeak.active === 'peak' && diffPeak.targetText === '10' && diffPeak.targetServed === 10 && diffPeak.rotationsLeft === 4 && diffPeak.note.includes('Puncak') && diffPeak.note.includes('40%')
   && diffPractice.active === 'practice' && diffPractice.targetText === '8' && diffPractice.targetServed === 8 && diffPractice.note.includes('Latihan') && diffPractice.note.includes('30%')
   && diffStarted.phase === 'running' && diffStarted.targetServed === 8 && diffStarted.note.includes('Latihan') && diffStarted.disabled.every((d) => d === true)
+  && tutFirst.layerVisible && tutFirst.tipVisible && tutFirst.ringVisible && tutFirst.paused === true && tutFirst.count?.includes('1 / 5')
+  && tutAfter.layerGone && tutAfter.paused === false && tutAfter.seen === '1' && tutAfter.targetsCleared === 0
   && errors.length === 0;
 console.log('SHIFT_UI_RESULT', ok ? 'PASS' : 'FAIL');
 await browser.close();

@@ -1,9 +1,10 @@
 // Checks that Shift Challenge best records are stored locally, survive a reload, and ignore failed runs.
 import { chromium } from 'playwright-core';
 const base = process.env.APP_URL || 'http://127.0.0.1:4173/';
-const RECORDS_KEY = 'perkeso-keningau.shift.records.v1';
+const RECORDS_KEY = 'perkeso-keningau.shift.records.v2';
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/home/walt/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome', args: ['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-webgl','--disable-dev-shm-usage'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.addInitScript(() => { try { localStorage.setItem('perkeso-sim-tutorial-v1', '1'); } catch {} });
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -31,18 +32,47 @@ const win = await page.evaluate(() => {
   const a = window.__OFFICE__;
   a.startShift();
   a.setPaused(true);
+  // Smart play through the real UI API: triage urgent guests, rotate tired staff for fresher ones.
+  const catKey = (label) => {
+    const l = String(label).toLowerCase();
+    if (l.includes('faedah')) return 'faedah';
+    if (l.includes('majikan')) return 'majikan';
+    return 'penguatkuasaan';
+  };
+  let rotations = 0;
   let guard = 0;
-  while (a.getShiftState().phase === 'running' && a.getShiftState().elapsedSeconds < 60 && guard < 30) { a.step(5); guard += 1; }
-  const rotated1 = a.rotateShift('counter_1', 'staff_melissa');
-  const rotated2 = a.rotateShift('counter_2', 'staff_azlan');
-  guard = 0;
-  while (a.getShiftState().phase === 'running' && guard < 30) { a.step(5); guard += 1; }
+  while (a.getShiftState().phase === 'running' && guard < 90) {
+    guard += 1;
+    const st = a.getShiftState();
+    if (st.priorityLeft > 0) {
+      const urgent = st.waitingGuests.filter((g) => !g.prioritized && g.patience <= 36).sort((x, y) => x.patience - y.patience)[0];
+      if (urgent) a.prioritizeShift(urgent.ticketId);
+    }
+    for (const counter of st.counters) {
+      if (st.rotationsLeft <= 0) break;
+      if (counter.stamina <= 52) {
+        const waitingCats = new Set(st.waitingGuests.map((g) => catKey(g.categoryLabel)));
+        const best = counter.options
+          .map((o) => {
+            const rested = st.staff.find((x) => x.id === o.id);
+            return { id: o.id, stamina: rested?.stamina ?? 100, cover: (o.expertise ?? []).filter((x) => waitingCats.has(x)).length };
+          })
+          .filter((o) => o.stamina >= counter.stamina + 25)
+          .sort((x, y) => (y.cover - x.cover) || (y.stamina - x.stamina))[0];
+        if (best) {
+          const r = a.rotateShift(counter.id, best.id);
+          if (r.ok) rotations += 1;
+        }
+      }
+    }
+    a.step(2);
+  }
   return {
     phase: a.getShiftState().phase,
     result: a.getShiftState().result,
-    rotated1, rotated2,
+    rotations,
     recordText: document.getElementById('shift-record').textContent,
-    storage: window.localStorage.getItem('perkeso-keningau.shift.records.v1'),
+    storage: window.localStorage.getItem('perkeso-keningau.shift.records.v2'),
   };
 });
 // Reload the same page to verify the record is loaded from localStorage and displayed.
@@ -62,7 +92,7 @@ const failed = await page.evaluate(() => {
     phase: a.getShiftState().phase,
     result: a.getShiftState().result,
     recordText: document.getElementById('shift-record').textContent,
-    storage: window.localStorage.getItem('perkeso-keningau.shift.records.v1'),
+    storage: window.localStorage.getItem('perkeso-keningau.shift.records.v2'),
   };
 });
 const peakAfterFail = await readState();
@@ -71,7 +101,7 @@ const practiceAgain = await readState();
 console.log(JSON.stringify({ before, win, afterReload, peakBefore, failed, peakAfterFail, practiceAgain, errors }, null, 1));
 const storedPractice = afterReload.storage ? JSON.parse(afterReload.storage).practice : null;
 const ok = before.phase === 'briefing' && before.difficulty === 'practice' && before.recordText.includes('belum ada') && before.storage === null
-  && win.phase === 'ended' && win.result?.passed === true && win.result?.stars === 3 && win.rotated1.ok && win.rotated2.ok
+  && win.phase === 'ended' && win.result?.passed === true && win.rotations >= 2
   && win.recordText.includes('Rekod terbaik Latihan') && win.recordText.includes('★★★') && Boolean(win.storage)
   && afterReload.phase === 'briefing' && afterReload.difficulty === 'practice' && afterReload.recordText.includes('Rekod terbaik Latihan') && afterReload.recordText.includes('★★★')
   && storedPractice?.difficulty === 'practice' && storedPractice?.stars === 3 && storedPractice?.passed === true && typeof storedPractice?.achievedAt === 'string'
