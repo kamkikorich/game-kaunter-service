@@ -67,9 +67,11 @@ const initialTab = TABS.includes(params.get('tab') as TabId) ? (params.get('tab'
 const initialView = VIEW_BY_ID.has(params.get('view') ?? '') ? (params.get('view') as string) : 'entrance';
 const initialScenario = SCENARIOS.some((s) => s.id === params.get('scenario')) ? (params.get('scenario') as string) : 'busy';
 const initialSpeed = [1, 2, 4].includes(Number(params.get('speed'))) ? Number(params.get('speed')) : 1;
+/** Show the welcome screen only on a bare URL (or when explicitly requested). Scripts use query params and skip it. */
+const introPending = (params.toString() === '' || params.get('intro') === '1') && params.get('intro') !== '0';
 let labelsEnabled = params.get('labels') === '1';
 let activeTab: TabId = initialTab;
-let paused = params.get('autoplay') === '0';
+let paused = params.get('autoplay') === '0' || introPending;
 let speed = initialSpeed;
 let scenarioId = initialScenario;
 let scene: OfficeScene | null = null;
@@ -86,6 +88,7 @@ let activeViewId = initialView;
 let cutawayState = Boolean(VIEW_BY_ID.get(initialView)?.cutaway);
 let benchmark: { active: boolean; start: number; intervals: number[] } | null = null;
 let debugApi: OfficeDebugApi | null = null;
+let overlayReturnFocus: HTMLElement | null = null;
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -301,6 +304,80 @@ function bindTabs(): void {
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((btn) => {
     btn.addEventListener('click', () => setTab(btn.dataset.tab as TabId));
   });
+}
+
+// ----------------------------------------------------------------------------- onboarding & help
+function visibleOverlay(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('.overlay:not([hidden])');
+}
+
+function focusableIn(root: HTMLElement): HTMLElement[] {
+  return Array.from(
+    root.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+  ).filter((el) => el.offsetParent !== null);
+}
+
+function openOverlay(id: string): void {
+  const el = $(id);
+  if (!el.hidden) return;
+  const active = document.activeElement;
+  overlayReturnFocus = active instanceof HTMLElement && !el.contains(active) ? active : null;
+  el.hidden = false;
+  const preferred = el.querySelector<HTMLElement>('[data-autofocus]') ?? focusableIn(el)[0];
+  preferred?.focus();
+}
+
+function hideOverlay(id: string, restoreFocus = true): void {
+  const el = $(id);
+  if (el.hidden) return;
+  el.hidden = true;
+  if (restoreFocus && overlayReturnFocus && document.contains(overlayReturnFocus)) {
+    overlayReturnFocus.focus();
+  }
+  if (!visibleOverlay()) overlayReturnFocus = null;
+}
+
+function trapOverlayFocus(event: KeyboardEvent, overlay: HTMLElement): void {
+  const items = focusableIn(overlay);
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function dismissIntro(startQueue: boolean): void {
+  hideOverlay('intro', false);
+  if (startQueue) {
+    setTab('queue');
+    paused = false;
+    updatePlayUi();
+  } else {
+    setTab('explore');
+  }
+  const tab = document.getElementById(startQueue ? 'tab-btn-queue' : 'tab-btn-explore');
+  tab?.focus();
+}
+
+function bindOnboarding(): void {
+  $('btn-help').addEventListener('click', () => openOverlay('help'));
+  $('help-close').addEventListener('click', () => hideOverlay('help'));
+  $('help-close-2').addEventListener('click', () => hideOverlay('help'));
+  $('help-open-queue').addEventListener('click', () => {
+    hideOverlay('help');
+    setTab('queue');
+    document.getElementById('tab-btn-queue')?.focus();
+  });
+  $('help').addEventListener('click', (event) => {
+    if (event.target === $('help')) hideOverlay('help');
+  });
+  $('intro-queue-choice').addEventListener('click', () => dismissIntro(true));
+  $('intro-explore-choice').addEventListener('click', () => dismissIntro(false));
 }
 
 function updatePlayUi(): void {
@@ -541,6 +618,7 @@ async function boot(): Promise<void> {
   buildRosterList();
   buildLabels();
   bindTabs();
+  bindOnboarding();
   bindSimulationControls();
   bindExploreControls();
   setTab(initialTab);
@@ -587,6 +665,7 @@ async function boot(): Promise<void> {
   await new Promise((resolve) => window.setTimeout(resolve, 220));
   $('loading').classList.add('is-done');
   window.setTimeout(() => { const el = document.getElementById('loading'); if (el) el.style.display = 'none'; }, 900);
+  if (introPending) openOverlay('intro');
   ready = true;
   if (debugApi) debugApi.ready = true;
   let lastTime = performance.now();
@@ -756,8 +835,25 @@ boot().catch((error) => {
 });
 
 window.addEventListener('keydown', (event) => {
+  const open = visibleOverlay();
   if (event.key === 'Escape') {
+    if (open) {
+      event.preventDefault();
+      hideOverlay(open.id, open.id !== 'intro');
+      return;
+    }
     const panel = document.querySelector<HTMLElement>('.panel');
     if (panel) panel.classList.toggle('is-collapsed');
+    return;
+  }
+  if (event.key === 'Tab' && open) {
+    trapOverlayFocus(event, open);
+    return;
+  }
+  if (!open && event.key === '?') {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    event.preventDefault();
+    openOverlay('help');
   }
 });

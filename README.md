@@ -38,6 +38,7 @@ The app loads its GLB assets from `../assets/gltf` (configured as Vite's `public
 - **Queue demo** tab: four synthetic scenarios, Play/Pause, +5 s, Reset, 1×/2×/4× speed, two counter cards, live tickets and event stream.
 - **Cast** tab: the 17-person fictional roster and where each person is working.
 - Press **Esc** to hide or show the right-hand console.
+- On a bare URL, a Malay-first welcome card explains what works now and offers **Tengok simulasi pelanggan** (opens Queue demo and starts it) or **Teroka pejabat**. Press **?** or the **?** button in the panel at any time for the in-app guide.
 - URL parameters: `?tab=explore|queue|cast`, `?view=entrance|public_left|counters|staff|consult|manager|archive|pantry|top|exterior`, `?scenario=calm|busy|surge|assisted`, `?quality=lite|balanced|high`, `?labels=1`, `?autoplay=0`, `?speed=2`.
 
 ![Queue demo tab](renders/web/05_queue_demo_busy.png)

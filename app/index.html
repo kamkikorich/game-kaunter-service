@@ -30,15 +30,18 @@
       </div>
 
       <aside class="panel glass" aria-label="Operations console">
-        <nav class="tabs" role="tablist" aria-label="Console sections">
-          <button class="tab is-active" data-tab="explore" role="tab" aria-selected="true" id="tab-btn-explore">Explore</button>
-          <button class="tab" data-tab="queue" role="tab" aria-selected="false" id="tab-btn-queue">
-            Queue demo <span class="tab-pulse" id="tab-pulse" aria-hidden="true"></span>
-          </button>
-          <button class="tab" data-tab="cast" role="tab" aria-selected="false" id="tab-btn-cast">
-            Cast <span class="tab-count">17</span>
-          </button>
-        </nav>
+        <div class="tabbar">
+          <nav class="tabs" role="tablist" aria-label="Console sections">
+            <button class="tab is-active" data-tab="explore" role="tab" aria-selected="true" id="tab-btn-explore">Explore</button>
+            <button class="tab" data-tab="queue" role="tab" aria-selected="false" id="tab-btn-queue">
+              Queue demo <span class="tab-pulse" id="tab-pulse" aria-hidden="true"></span>
+            </button>
+            <button class="tab" data-tab="cast" role="tab" aria-selected="false" id="tab-btn-cast">
+              Cast <span class="tab-count">17</span>
+            </button>
+          </nav>
+          <button class="tab-help" id="btn-help" type="button" aria-label="Cara guna / How to use" title="Cara guna (?)">?</button>
+        </div>
 
         <div class="panel-body" id="panel-body">
           <!-- Explore ------------------------------------------------------------->
@@ -206,6 +209,71 @@
         <div class="caption-title" id="caption-title">Main entrance</div>
         <p id="caption-desc">Entering the office: the central queue lane leads straight to the two service counters.</p>
         <div class="caption-hint">Drag to orbit · scroll to zoom · right-drag to pan</div>
+      </div>
+
+      <!-- Onboarding / help ---------------------------------------------------->
+      <div id="intro" class="overlay" hidden>
+        <section class="intro-card glass" role="dialog" aria-modal="true" aria-labelledby="intro-title" aria-describedby="intro-lead">
+          <div class="intro-kicker">PERKESO Keningau · Prototaip Fasa 0 · Fiksyen</div>
+          <h2 id="intro-title">Selamat datang ke pejabat latihan</h2>
+          <p class="intro-lead" id="intro-lead">
+            Ini <strong>bukan lagi permainan penuh</strong>. Buat masa ini anda boleh meneroka pejabat 3D dan menonton
+            simulasi giliran pelanggan. Pilih cara untuk mula:
+          </p>
+          <div class="intro-choices">
+            <button class="intro-choice" id="intro-queue-choice" type="button" data-autofocus>
+              <span class="intro-choice-tag">Demo langsung</span>
+              <strong>Tengok simulasi pelanggan</strong>
+              <small>Buka <b>Queue demo</b>. Pelanggan masuk, menunggu dan dipanggil ke dua kaunter. Tekan <b>Play</b> atau <b>+5 s</b>.</small>
+              <span class="intro-choice-cta">Mula demo →</span>
+            </button>
+            <button class="intro-choice" id="intro-explore-choice" type="button">
+              <span class="intro-choice-tag">Lawatan 3D</span>
+              <strong>Teroka pejabat</strong>
+              <small>Seret untuk pusing kamera dan skrol untuk zum. Cuba pandangan <b>Top-down</b> dan <b>Counters</b>.</small>
+              <span class="intro-choice-cta">Lihat pejabat →</span>
+            </button>
+          </div>
+          <p class="intro-foot">
+            Fiksyen · Data sintetik · Tiada sambungan kepada sistem PERKESO sebenar.
+            Panduan ini boleh dibuka semula melalui butang <strong>?</strong> di panel kanan atau kekunci <strong>?</strong>.
+          </p>
+        </section>
+      </div>
+
+      <div id="help" class="overlay" hidden>
+        <section class="help-card glass" role="dialog" aria-modal="true" aria-labelledby="help-title">
+          <div class="overlay-head">
+            <div>
+              <div class="intro-kicker">Panduan ringkas</div>
+              <h2 id="help-title">Cara guna prototaip ini</h2>
+            </div>
+            <button class="overlay-close" id="help-close" type="button" aria-label="Tutup panduan">×</button>
+          </div>
+          <div class="help-grid">
+            <article>
+              <h3>Explore · lihat pejabat</h3>
+              <p>Pilih pandangan seperti <b>Entrance</b>, <b>Counters</b> atau <b>Top-down</b>. Di 3D: seret untuk pusing, skrol untuk zum, klik kanan + seret untuk pan. <b>Cutaway ceiling</b> dan <b>Scene labels</b> membantu melihat susun atur. Tab ini pameran sahaja.</p>
+            </article>
+            <article>
+              <h3>Queue demo · simulasi</h3>
+              <p>Di panel kanan, buka <b>Queue demo</b>. Pilih senario, tekan <b>Play</b> jika butang menunjukkan Play, dan <b>+5 s</b> untuk memecut masa. Panel menunjukkan dua kaunter, statistik, senarai tiket dan log peristiwa. Pelanggan 3D bergerak mengikut simulasi.</p>
+            </article>
+            <article>
+              <h3>Cast · kakitangan</h3>
+              <p>Senarai 17 kakitangan rekaan dengan peranan, kod badge sintetik dan tempat kerja. Setiap orang ada model 3D sendiri.</p>
+            </article>
+            <article>
+              <h3>Sedang dibina</h3>
+              <p>Versi ini ialah asas Fasa 0. Belum ada pemain, misi atau skor — anda memerhati pejabat dan simulasi giliran. Mod permainan sebenar akan ditambah selepas ini.</p>
+            </article>
+          </div>
+          <div class="help-callout"><strong>Tip:</strong> Jika animasi kelihatan perlahan, peranti ini mungkin menggunakan WebGL perisian (SwiftShader/llvmpipe); status GPU tertera di bawah panel. Ini bukan kerosakan aplikasi.</div>
+          <div class="overlay-actions">
+            <button class="btn" id="help-close-2" type="button">Tutup</button>
+            <button class="btn btn-primary" id="help-open-queue" type="button">Buka Queue demo</button>
+          </div>
+        </section>
       </div>
 
       <div id="loading" class="loading">

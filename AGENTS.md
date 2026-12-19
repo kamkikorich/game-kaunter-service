@@ -68,6 +68,7 @@ npm run build               # tsc --noEmit + vite build → app/dist (copies GLB
 npm test                    # Vitest: queue, nav, roster
 node scripts/e2e_check.mjs  # requires dev/preview server at 127.0.0.1:4173
 node scripts/ui_check.mjs
+node scripts/onboarding_check.mjs   # bare URL + help overlay
 node scripts/benchmark.mjs ../renders/bench/web.json '?scenario=busy&autoplay=1&labels=0' 10
 USE_GPU=1 node scripts/benchmark.mjs ../renders/bench/web_rtx.json '?scenario=busy&autoplay=1&labels=0' 30  # host RTX run
 node scripts/validate_assets.mjs

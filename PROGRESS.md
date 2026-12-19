@@ -144,3 +144,13 @@
 ## 7. Open business requirements (mirror of PRD §6)
 
 Real org structure/roles; real categories/priority/eligibility routing; counter operating/rotation/break model; verified procedures; accessibility needs; verified floor plan/accessibility/fire/security requirements; purpose of the game and assessment criteria; sensitive-content policy; performance/deployment targets and whether WebGPU is required; legal/licence sign-off for the fictionalised name and marks; language/audio requirements; session/reporting data schema. **None of these have been invented as fact.**
+
+
+---
+
+## 8. Follow-up usability work (after initial handover)
+
+The owner reported that the Phase 0 prototype did not feel like a working game. A follow-up pass is being added sequentially.
+
+- [x] **Step 1 — First-run onboarding and in-app help (2026-12-19).** Bare URL now opens a Malay-first welcome card explaining that this is a prototype (not a full game yet) with two choices: **Tengok simulasi pelanggan** (opens Queue demo and starts the simulation) or **Teroka pejabat**. Simulation is frozen while the welcome card is open. A persistent **?** button / **?** key opens a bilingual-leaning guide describing Explore, Queue demo, Cast and the current limits. Focus is moved into overlays, Tab is trapped, Escape closes an overlay before it collapses the console. Tested by new `app/scripts/onboarding_check.mjs` (pass). All existing UI/E2E/type/tests still pass.
+- [ ] **Step 2 — Playable Shift mode.** See next section / working notes. (To be completed in this follow-up pass.)

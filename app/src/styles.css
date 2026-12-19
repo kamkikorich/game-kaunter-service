@@ -279,14 +279,48 @@ button {
   pointer-events: none;
 }
 
-.tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
+.tabbar {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
   padding: 10px 10px 0;
   border-bottom: 1px solid var(--line);
   background: rgba(5, 15, 28, 0.36);
   flex: 0 0 auto;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tab-help {
+  display: grid;
+  flex: 0 0 30px;
+  place-items: center;
+  align-self: flex-end;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 6px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.tab-help:hover {
+  color: var(--cream);
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(226, 182, 101, 0.45);
 }
 
 .tab {
@@ -331,12 +365,234 @@ button {
 }
 
 .tab:focus-visible,
+.tab-help:focus-visible,
 .view-btn:focus-visible,
 .btn:focus-visible,
 .speed:focus-visible,
-.select:focus-visible {
+.select:focus-visible,
+.intro-choice:focus-visible,
+.overlay-close:focus-visible {
   outline: 2px solid var(--gold-400);
   outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ onboarding & help overlays */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow-y: auto;
+  background:
+    radial-gradient(900px 560px at 50% 32%, rgba(24, 59, 96, 0.55) 0%, rgba(3, 10, 20, 0) 70%),
+    rgba(3, 10, 20, 0.74);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+.overlay[hidden] {
+  display: none !important;
+}
+
+.intro-card,
+.help-card {
+  position: relative;
+  width: min(780px, 94vw);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  border-radius: 24px;
+  padding: 30px 32px 24px;
+  text-align: left;
+}
+
+.intro-kicker {
+  color: var(--gold-400);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.intro-card h2,
+.help-card h2 {
+  margin: 8px 0 10px;
+  color: var(--cream);
+  font-size: clamp(26px, 3.4vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+}
+
+.intro-lead {
+  max-width: 62ch;
+  margin: 0 0 20px;
+  color: #c5d4e3;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.intro-lead strong {
+  color: var(--cream);
+}
+
+.intro-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.intro-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 17px 18px 15px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: linear-gradient(160deg, rgba(248, 242, 230, 0.085), rgba(255, 255, 255, 0.02));
+  color: var(--cream);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.intro-choice:hover {
+  transform: translateY(-1px);
+  border-color: rgba(226, 182, 101, 0.62);
+  background: linear-gradient(160deg, rgba(226, 182, 101, 0.16), rgba(255, 255, 255, 0.04));
+}
+
+.intro-choice-tag {
+  color: var(--gold-400);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.intro-choice strong {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.intro-choice small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.intro-choice-cta {
+  margin-top: 2px;
+  color: var(--gold-300);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.intro-foot {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.65;
+}
+
+.intro-foot strong {
+  color: var(--muted);
+}
+
+.overlay-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.overlay-head .intro-kicker {
+  margin-top: 2px;
+}
+
+.overlay-close {
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cream);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.overlay-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(226, 182, 101, 0.45);
+}
+
+.help-card {
+  width: min(700px, 94vw);
+}
+
+.help-card h2 {
+  font-size: clamp(24px, 3vw, 32px);
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 22px;
+  margin: 12px 0 16px;
+}
+
+.help-grid h3 {
+  margin: 0 0 6px;
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.help-grid p {
+  margin: 0;
+  color: #c1d0df;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.help-grid b {
+  color: var(--cream-soft);
+}
+
+.help-callout {
+  padding: 10px 14px;
+  border-left: 3px solid var(--gold-400);
+  border-radius: 0 12px 12px 0;
+  background: rgba(226, 182, 101, 0.08);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.help-callout strong {
+  color: var(--gold-300);
+}
+
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .tab-count {
@@ -1474,7 +1730,7 @@ button {
   .panel-body { padding: 12px 12px 10px; }
   .view-grid { grid-template-columns: repeat(3, 1fr); }
   .counter-grid { grid-template-columns: 1fr 1fr; }
-  .tabs { padding-top: 7px; }
+  .tabbar { padding: 7px 8px 0; }
   .tab { padding: 9px 3px 10px; font-size: 12px; }
 }
 
@@ -1495,6 +1751,15 @@ button {
   .caption { bottom: 14px; left: 14px; padding: 11px 14px 10px; }
   .caption p { margin-bottom: 7px; font-size: 11px; }
   .panel-body { padding-top: 12px; padding-bottom: 10px; }
+}
+
+@media (max-width: 680px) {
+  .overlay { padding: 12px; }
+  .intro-card,
+  .help-card { padding: 22px 18px 18px; border-radius: 18px; }
+  .intro-choices,
+  .help-grid { grid-template-columns: 1fr; }
+  .intro-lead { font-size: 12.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
