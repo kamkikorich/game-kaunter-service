@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="ms">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0a1a2e" />
     <meta
       name="description"
-      content="PERKESO Keningau 3D Office Simulator — Phase 0 foundation. A fictional training prototype with synthetic staff, customers and data only."
+      content="Khidmat Bermakna — permainan simulasi kaunter fiksyen. Urus giliran, jaga pelanggan dan kesejahteraan pasukan."
     />
-    <title>PERKESO Keningau · 3D Office Simulator (Phase 0)</title>
+    <title>Khidmat Bermakna · Simulasi Kaunter Fiksyen</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310243e'/%3E%3Cpath d='M32 9 55 32 32 55 9 32Z' fill='none' stroke='%23e2b665' stroke-width='5'/%3E%3Cpath d='M32 23 41 32 32 41 23 32Z' fill='%23e2b665'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -20,7 +20,7 @@
       <header class="brand glass" aria-label="Project identity">
         <div class="brand-mark" aria-hidden="true"><span></span></div>
         <div class="brand-text">
-          <div class="brand-kicker">Office Simulator · Phase 0</div>
+          <div class="brand-kicker">Khidmat Bermakna · Simulasi fiksyen</div>
           <h1>PERKESO Keningau</h1>
         </div>
       </header>
@@ -56,10 +56,31 @@
           <!-- Shift game ---------------------------------------------------------->
           <section class="tabpane" id="pane-shift" role="tabpanel" aria-labelledby="tab-btn-shift" hidden>
             <div class="section-head">
-              <span>Cabaran Syif</span>
-              <span class="section-meta">Permainan mini 2 minit</span>
+              <span>Khidmat Bermakna</span>
+              <span class="section-meta">Syif 2 minit</span>
             </div>
 
+            <div class="shift-controls">
+              <button id="shift-start" class="btn btn-primary" type="button">Mula Syif</button>
+              <button id="shift-pause" class="btn" type="button" hidden>Jeda</button>
+              <div class="speed-group" role="group" aria-label="Shift speed">
+                <button class="speed is-active" data-speed="1" aria-label="Normal speed">1×</button>
+                <button class="speed" data-speed="2" aria-label="Double speed">2×</button>
+                <button class="speed" data-speed="4" aria-label="Quadruple speed">4×</button>
+              </div>
+            </div>
+            <section class="service-story" id="service-story" aria-label="Misi khidmat">
+              <div class="story-head">
+                <span>Misi khidmat</span>
+                <strong id="story-progress">0 / 4</strong>
+              </div>
+              <div id="story-picker">
+                <label for="story-select" class="story-label">Pilih pengalaman (rekod pada peranti ini)</label>
+                <select id="story-select" class="story-select"><option value="">Syif bebas</option></select>
+              </div>
+              <div id="story-briefing" hidden></div>
+              <div id="story-active" hidden></div>
+            </section>
             <div class="shift-status">
               <div class="shift-status-block">
                 <span class="shift-clock mono" id="shift-clock">02:00</span>
@@ -117,15 +138,6 @@
               <div class="shift-record" id="shift-record">Rekod terbaik Piawai: belum ada</div>
             </div>
 
-            <div class="shift-controls">
-              <button id="shift-start" class="btn btn-primary" type="button">Mula Syif</button>
-              <button id="shift-pause" class="btn" type="button" hidden>Jeda</button>
-              <div class="speed-group" role="group" aria-label="Shift speed">
-                <button class="speed is-active" data-speed="1" aria-label="Normal speed">1×</button>
-                <button class="speed" data-speed="2" aria-label="Double speed">2×</button>
-                <button class="speed" data-speed="4" aria-label="Quadruple speed">4×</button>
-              </div>
-            </div>
             <div class="shift-message" id="shift-message" role="status" aria-live="polite"></div>
             <div class="shift-result" id="shift-result" hidden></div>
 
@@ -342,7 +354,8 @@
         </div>
 
         <footer class="panel-foot" aria-label="Live renderer performance">
-          <span class="perf-item"><strong id="perf-fps">–</strong> fps</span>
+          <button type="button" id="mode-switch" class="mode-switch">Mod ringan 2D</button>
+          <span class="perf-item perf-frame"><strong id="perf-fps">–</strong> fps</span>
           <span class="perf-item" id="perf-calls">– calls</span>
           <span class="perf-item" id="perf-tri">– tris</span>
           <span class="perf-item perf-gpu" id="perf-gpu">checking GPU…</span>
@@ -359,18 +372,19 @@
       <!-- Onboarding / help ---------------------------------------------------->
       <div id="intro" class="overlay" hidden>
         <section class="intro-card glass" role="dialog" aria-modal="true" aria-labelledby="intro-title" aria-describedby="intro-lead">
-          <div class="intro-kicker">PERKESO Keningau · Prototaip Fasa 0 · Fiksyen</div>
-          <h2 id="intro-title">Selamat datang ke pejabat latihan</h2>
+          <div class="intro-kicker">PERKESO Keningau · Simulasi fiksyen · Tidak rasmi</div>
+          <h2 id="intro-title">Setiap pelanggan ada cerita</h2>
           <p class="intro-lead" id="intro-lead">
-            Ini <strong>prototaip fiksyen dengan satu permainan mini</strong>. Dalam Shift Challenge anda ialah
+            Dalam <strong>Khidmat Bermakna</strong> anda ialah
             <strong>penyelaras kaunter</strong>: pelanggan dilayan automatik, tetapi kesabaran mereka menyusut — urus
             <strong>tenaga staf</strong>, <strong>kepakaran</strong> dan <strong>pelanggan marah</strong> sebelum mereka beredar.
-            Atau teroka pejabat 3D dan tonton simulasi giliran. Pilih cara untuk mula:
+            Kejayaan bukan sekadar bilangan pelanggan: setiap keputusan mempengaruhi pengalaman mereka dan pasukan anda.
           </p>
+          <button class="story-welcome btn btn-primary" id="intro-story-choice" type="button">Mulakan kempen · 4 misi khidmat →</button>
           <div class="intro-choices">
             <button class="intro-choice intro-choice-primary" id="intro-shift-choice" type="button" data-autofocus>
-              <span class="intro-choice-tag">Permainan mini · 2 minit · 3 tahap</span>
-              <strong>Cuba Shift Challenge</strong>
+              <span class="intro-choice-tag">Syif bebas · 2 minit</span>
+              <strong>Main Cabaran Syif</strong>
               <small>Jaga tiga matlamat: layani cukup pelanggan, rehatkan staf sebelum tenaga jatuh, dan <b>Utamakan</b> pelanggan yang hampir beredar marah. Tutorial ringkas memandu syif pertama anda.</small>
               <span class="intro-choice-cta">Mula syif →</span>
             </button>
@@ -439,8 +453,8 @@
       <div id="loading" class="loading">
         <div class="loading-inner">
           <div class="brand-mark brand-mark-xl" aria-hidden="true"><span></span></div>
-          <div class="loading-kicker">Office Simulator · Phase 0 Foundation</div>
-          <h2>Preparing the office floor</h2>
+          <div class="loading-kicker">Khidmat Bermakna · Simulasi fiksyen</div>
+          <h2>Menyiapkan ruang khidmat</h2>
           <div class="progress" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100">
             <div id="load-bar"></div>
           </div>
@@ -448,16 +462,18 @@
             <span id="load-stage">Checking graphics capabilities…</span>
             <span id="load-pct" class="mono">0%</span>
           </div>
-          <p class="loading-note">17 staff · 2 counters · 1 original 3D office · synthetic data only</p>
+          <p class="loading-note">17 staf · 2 kaunter · data sintetik</p>
+          <button class="btn story-welcome" id="loading-mode-switch" type="button">Main sekarang tanpa muatan 3D →</button>
         </div>
       </div>
 
       <div id="fatal" class="fatal" hidden>
         <div class="fatal-card glass">
           <div class="brand-mark brand-mark-xl" aria-hidden="true"><span></span></div>
-          <h2>Unable to start the 3D prototype</h2>
+          <h2>Paparan 3D tidak dapat dimulakan</h2>
           <p id="fatal-message"></p>
-          <p class="loading-note">Try a WebGL2-capable browser, or run <span class="mono">npm run dev</span> again.</p>
+          <p class="loading-note">Permainan masih boleh dimainkan dalam mod ringan tanpa WebGL.</p>
+          <button id="fatal-mode-switch" class="btn btn-primary" type="button">Main dalam mod ringan 2D</button>
         </div>
       </div>
     </div>

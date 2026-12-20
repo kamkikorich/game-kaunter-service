@@ -217,3 +217,10 @@ The workstation has an RTX 4080 16 GB (PCI `01:00.0`, AD103), but the sandbox ha
 - **Third-party software/fonts:** see `THIRD_PARTY_NOTICES.md`.
 - **Do not distribute** with the assumption that the fictional PERKESO Keningau name/marks are cleared; obtain permission and legal review first.
 - **No human sign-off contact** was supplied to this agent; handover is via this repository and its docs. The next agent should treat unresolved items in `PRD.md` §6 and `PROGRESS.md` §6 as its starting backlog.
+
+## 11. Khidmat Bermakna campaign / lightweight mode handover
+
+- `app/src/game/serviceStories.ts` owns narrative objectives, deterministic workload variants and local completion validation. Keep `scenario.id = 'shift'` for existing UI guards; clone the base scenario and preserve staffing. The first-day workload is deliberately unchanged; other chapters are separate from free-shift records.
+- `app/src/scene/LiteBoard.ts` / `app/src/lite-board.css` present the same read-only simulation snapshots without loading GLBs or initializing Three.js renderer. `?mode=2d` chooses the lightweight game; `?mode=3d` opts into 3D where supported. Device defaults are conservative, not measured FPS promises. Switching display mode restarts the run after confirmation, retaining selected mission and local completion records.
+- `?tab=shift&story=first-day|care-for-team|waiting-together|community` opens a campaign briefing. Valid story ID selects the matching preset; choose “Syif bebas” for independent difficulty records. Local storage keys remain separate and contain synthetic progress only.
+- `app/scripts/service_stories_check.mjs` checks campaign navigation, device layout, real game result, local persistence, deep link, sharing and no GLB requests in 2D mode. The CI workflow does not publish. See `docs/PUBLIC_RELEASE.md` for review gates.

@@ -151,3 +151,6 @@ Screenshots: `renders/qa/moodchips_wide.png` (floating chips + triage panel + ur
 - Eligibility, expertise, patience and energy values are gameplay invention, not HR/policy data.
 - **Mesra Pelanggan** attainability unverified with human play (see §3).
 - Nothing here implements, implies or replaces any statutory eligibility, benefit, enforcement or HR decision.
+
+## 8. Khidmat Bermakna campaign
+Four optional stories add differentiated deterministic workloads to the existing two-minute Shift game; all are fictional. **Pintu terbuka** uses the original seed, **Jaga yang menjaga** asks for sustained staff wellbeing, **Masa juga berharga** asks for fairer waiting under more priority/assisted arrivals, and **Amanah satu komuniti** asks for balanced high-difficulty service. The exact seed, category weights, goals and other tuning are in `serviceStories.ts`. Adaptive pure-engine tests establish that every chapter is achievable; player comprehension and enjoyment are still unverified. The campaign stores completed chapter IDs locally with defensive parsing and does not alter free-shift best records. Sharing does not transmit data automatically. An optional lightweight 2D board renders these same snapshots and uses the same controls and simulation.

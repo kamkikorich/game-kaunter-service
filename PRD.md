@@ -180,3 +180,8 @@ Until these are answered, all invented details must remain clearly marked synthe
 - The prototype visibly demonstrates layout, staff, customers, queue flow and animation. ✅
 - Limitations (notably RTX 4080 access and character realism) are documented honestly. ✅
 - No real personal data, production integration or unverified statutory logic exists. ✅
+
+### Unresolved public-game release requirements (2026-12-20)
+- Validate the four fictional campaign stories with first-time and returning players; measure comprehension and voluntary enjoyment, not compulsion.
+- Verify actual MSI GTX 1050, Android and RTX 4080 responsiveness and 3D rendering; define release device floor with owner. Lightweight 2D mode must stay equivalent in game rules.
+- Obtain explicit public branding/name/mark permission or prepare a distinct fictional unbranded edition; determine project redistribution licence. See `docs/PUBLIC_RELEASE.md`. No real procedure or statutory logic may be inferred from the game.
