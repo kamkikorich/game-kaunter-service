@@ -6,6 +6,9 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0a1a2e" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./app-icon-192.png" />
     <meta
       name="description"
       content="PERKESO Keningau 3D Office Simulator — Phase 0 foundation. A fictional training prototype with synthetic staff, customers and data only."
@@ -107,12 +110,15 @@
           <span class="msb-pill" id="mobile-obj-walkouts" data-status="ok" title="Pelanggan beredar marah / had">0/2</span>
         </div>
         <button id="mobile-shift-action" class="btn btn-primary msb-action" type="button">Mula</button>
-        <button id="mobile-btn-help" class="tab-help msb-help" type="button" aria-label="Panduan dan misi">?</button>
+        <button id="mobile-fullscreen" class="tab-help msb-help" type="button" aria-label="Skrin penuh" aria-pressed="false" title="Skrin penuh">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="fullscreen-icon" d="M9 3H3v6M15 3h6v6M21 15v6h-6M3 15v6h6"/></svg>
+        </button>
         <div class="msb-progress" aria-hidden="true"><div id="msb-progress-fill"></div></div>
       </div>
 
+      <div id="fullscreen-notice" class="fullscreen-notice glass" role="status" hidden><span id="fullscreen-notice-text"></span><button type="button" id="fullscreen-notice-close" aria-label="Tutup makluman">OK</button></div>
       <section class="mobile-play glass" id="mobile-play" aria-label="Kawalan permainan mudah">
-        <div class="mp-heading"><div><strong id="mp-level">Latihan</strong><span id="mp-score">0 mata</span></div><button type="button" class="mp-details" id="mp-details">Kawalan penuh</button></div>
+        <div class="mp-heading"><div><strong id="mp-level">Latihan</strong><span id="mp-score">0 mata</span></div><div class="mp-head-actions"><button type="button" class="mp-details" id="mp-details">Kawalan penuh</button><button type="button" class="mp-details mp-help" id="mobile-btn-help" aria-label="Panduan dan misi">?</button></div></div>
         <p id="mp-message" class="mp-message">Pelanggan dilayan automatik. Jaga tenaga staf dan kesabaran pelanggan.</p>
         <div id="mp-difficulty" class="mp-difficulty" aria-label="Pilih tahap">
           <button type="button" data-mp-level="practice">Latihan</button><button type="button" data-mp-level="standard">Piawai</button><button type="button" data-mp-level="peak">Puncak</button>

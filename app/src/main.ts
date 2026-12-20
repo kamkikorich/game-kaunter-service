@@ -115,9 +115,10 @@ let paused = initialTab === 'shift' || initialScenario === 'shift' || params.get
 let speed = initialSpeed;
 let scenarioId = initialScenario;
 const initialDifficulty = params.get('difficulty');
+const MOBILE_QUICK_QUERY = '(max-width: 880px) and (orientation: portrait), (max-width: 1024px) and (max-height: 500px) and (orientation: landscape)';
 const startingDifficulty: ShiftDifficultyId = SHIFT_DIFFICULTIES.some((d) => d.id === initialDifficulty)
   ? (initialDifficulty as ShiftDifficultyId)
-  : lightweightMode && window.matchMedia('(max-width: 880px) and (orientation: portrait)').matches ? 'practice' : 'standard';
+  : lightweightMode && window.matchMedia(MOBILE_QUICK_QUERY).matches ? 'practice' : 'standard';
 let activeShiftDifficultyId: ShiftDifficultyId = startingDifficulty;
 let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
@@ -374,11 +375,11 @@ const SHIFT_HUD_ANCHORS: Record<string, [number, number, number]> = {
 };
 
 function isMobileLayout(): boolean {
-  return window.innerWidth <= 880;
+  return window.innerWidth <= 880 || window.matchMedia(MOBILE_QUICK_QUERY).matches;
 }
 
 function isQuickMobile(): boolean {
-  return lightweightMode && window.matchMedia('(max-width: 880px) and (orientation: portrait)').matches;
+  return lightweightMode && window.matchMedia(MOBILE_QUICK_QUERY).matches;
 }
 
 function setPanelCollapsed(collapsed: boolean): void {
@@ -401,7 +402,50 @@ function setSheetExpanded(expanded: boolean): void {
   if (label) label.textContent = expanded ? 'Kecilkan panel' : 'Tarik / ketik untuk besarkan';
 }
 
+function isStandalone(): boolean {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+}
+
+function syncFullscreenControl(): void {
+  const active = Boolean(document.fullscreenElement) || isStandalone();
+  const button = document.getElementById('mobile-fullscreen');
+  button?.setAttribute('aria-pressed', String(active));
+  button?.setAttribute('aria-label', active ? 'Keluar skrin penuh' : 'Skrin penuh');
+  button?.setAttribute('title', active ? 'Keluar skrin penuh' : 'Skrin penuh');
+  document.getElementById('fullscreen-icon')?.setAttribute('d', active
+    ? 'M3 9h6V3M21 9h-6V3M15 21v-6h6M9 21v-6H3'
+    : 'M9 3H3v6M15 3h6v6M21 15v6h-6M3 15v6h6');
+}
+
+function showFullscreenNotice(message: string): void {
+  $('fullscreen-notice-text').textContent = message;
+  $('fullscreen-notice').hidden = false;
+}
+
+/** Request only during a real user gesture and keep the game state in place. */
+async function toggleMobileFullscreen(quiet = false): Promise<void> {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (isStandalone()) {
+      if (!quiet) showFullscreenNotice('Permainan sudah dibuka sebagai aplikasi skrin penuh. Gunakan kawalan telefon untuk keluar.');
+    } else if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    } else if (!quiet) {
+      showFullscreenNotice('Pelayar ini tidak menyokong skrin penuh secara langsung. Buka menu Kongsi atau menu pelayar, pilih Tambah ke Skrin Utama, kemudian buka ikon permainan.');
+    }
+  } catch {
+    if (!quiet) showFullscreenNotice('Skrin penuh tidak dibenarkan oleh pelayar ini. Buka pautan dalam pelayar telefon atau tambah permainan ke Skrin Utama.');
+  }
+  syncFullscreenControl();
+}
+
 function bindMobilePanelControls(): void {
+  document.getElementById('mobile-fullscreen')?.addEventListener('click', () => { void toggleMobileFullscreen(); });
+  document.getElementById('fullscreen-notice-close')?.addEventListener('click', () => { $('fullscreen-notice').hidden = true; });
+  document.addEventListener('fullscreenchange', syncFullscreenControl);
+  syncFullscreenControl();
   const panel = document.querySelector<HTMLElement>('.panel');
   document.getElementById('btn-sheet-toggle')?.addEventListener('click', () => {
     setSheetExpanded(!panel?.classList.contains('is-expanded'));
@@ -433,13 +477,20 @@ function bindMobilePanelControls(): void {
   bindSwipe(document.getElementById('sheet-bar'));
   bindSwipe(document.querySelector<HTMLElement>('.tabbar'));
   document.getElementById('mobile-shift-action')?.addEventListener('click', () => {
-    if (!shiftGame || shiftGame.phase !== 'running') startShift();
+    if (!shiftGame || shiftGame.phase !== 'running') {
+      if (isQuickMobile() && !document.fullscreenElement && !isStandalone()) void toggleMobileFullscreen(true);
+      startShift();
+    }
     else toggleShiftPause();
   });
   document.getElementById('mobile-btn-help')?.addEventListener('click', () => openOverlay('help'));
   window.addEventListener('resize', () => {
     if (shiftGame && activeTab === 'shift') renderShiftUI();
     if (!isMobileLayout() && panel?.classList.contains('is-expanded')) setSheetExpanded(false);
+    if (!isQuickMobile() && document.body.dataset.mobileDetails === '0') {
+      delete document.body.dataset.mobileDetails;
+      setPanelCollapsed(false);
+    }
   });
 }
 
@@ -588,6 +639,7 @@ function dismissIntro(mode: 'queue' | 'explore'): void {
 }
 
 function startShiftFromIntro(): void {
+  if (isQuickMobile() && !document.fullscreenElement && !isStandalone()) void toggleMobileFullscreen(true);
   hideOverlay('intro', false);
   if (isQuickMobile()) setPanelCollapsed(true);
   setTab('shift');

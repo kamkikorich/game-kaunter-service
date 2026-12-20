@@ -3465,7 +3465,7 @@ body[data-tab='shift'] .caption {
   .caption p { font-size: 11px; }
 }
 
-@media (max-width: 880px) {
+@media (max-width: 880px), (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
   .glass {
     backdrop-filter: blur(10px) saturate(1.1);
     -webkit-backdrop-filter: blur(10px) saturate(1.1);
@@ -3764,7 +3764,7 @@ body[data-tab='shift'] .caption {
   }
 }
 
-@media (max-height: 480px) and (max-width: 920px) {
+@media (max-height: 500px) and (max-width: 1024px) and (orientation: landscape) {
   .panel {
     top: max(8px, env(safe-area-inset-top));
     right: max(8px, env(safe-area-inset-right));
