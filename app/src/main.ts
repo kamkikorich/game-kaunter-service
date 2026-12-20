@@ -76,6 +76,7 @@ interface OfficeDebugApi {
   startShift: () => void;
   rotateShift: (counterId: string, staffId: string) => { ok: boolean; message: string };
   prioritizeShift: (ticketId: string) => { ok: boolean; message: string };
+  resolveShiftMoment: (optionId: string) => { ok: boolean; message: string; quality?: string; scoreDelta?: number; patienceDelta?: number };
   setShiftDifficulty: (id: string) => void;
   getEvents: (limit?: number) => SimEvent[];
   getStats: () => Record<string, unknown>;
@@ -119,6 +120,9 @@ let shiftRotating = false;
 let shiftMessageText = '';
 const sounds = new SoundSystem();
 let lastHeardEventId = 0;
+let momentToastTimer: number | null = null;
+let shiftCombo = 0;
+let shiftXp = 0;
 let queueDirty = true;
 let ready = false;
 let fatalError: string | null = null;
@@ -229,6 +233,11 @@ function applyViewUi(id: string, cutaway: boolean): void {
   document.querySelectorAll<HTMLButtonElement>('.view-btn').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.view === id);
     btn.setAttribute('aria-pressed', btn.dataset.view === id ? 'true' : 'false');
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-shift-cam]').forEach((btn) => {
+    const active = btn.dataset.shiftCam === id;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
   $('caption-title').textContent = def.name;
   $('caption-desc').textContent = def.description;
@@ -356,20 +365,99 @@ const SHIFT_HUD_ANCHORS: Record<string, [number, number, number]> = {
   counter_2: [2.42, 1.72, 1.95],
 };
 
+function isMobileLayout(): boolean {
+  return window.innerWidth <= 880;
+}
+
+function setPanelCollapsed(collapsed: boolean): void {
+  const panel = document.querySelector<HTMLElement>('.panel');
+  if (!panel) return;
+  panel.classList.toggle('is-collapsed', collapsed);
+  const fab = document.getElementById('btn-panel-open');
+  if (fab) fab.hidden = !collapsed;
+  if (collapsed && isMobileLayout()) setSheetExpanded(false);
+}
+
+function setSheetExpanded(expanded: boolean): void {
+  const panel = document.querySelector<HTMLElement>('.panel');
+  if (!panel) return;
+  panel.classList.toggle('is-expanded', expanded);
+  const toggle = document.getElementById('btn-sheet-toggle');
+  if (toggle) toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  const label = document.getElementById('sheet-handle-label');
+  if (label) label.textContent = expanded ? 'Kecilkan panel' : 'Tarik / ketik untuk besarkan';
+}
+
+function bindMobilePanelControls(): void {
+  const panel = document.querySelector<HTMLElement>('.panel');
+  document.getElementById('btn-sheet-toggle')?.addEventListener('click', () => {
+    setSheetExpanded(!panel?.classList.contains('is-expanded'));
+  });
+  document.getElementById('btn-panel-collapse')?.addEventListener('click', () => {
+    setPanelCollapsed(true);
+  });
+  document.getElementById('btn-panel-open')?.addEventListener('click', () => {
+    setPanelCollapsed(false);
+  });
+  const bindSwipe = (el: HTMLElement | null): void => {
+    if (!el) return;
+    let startY: number | null = null;
+    el.addEventListener('touchstart', (e) => {
+      startY = e.touches.length === 1 ? e.touches[0].clientY : null;
+    }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      if (startY === null || !isMobileLayout() || !e.changedTouches.length) return;
+      const deltaY = e.changedTouches[0].clientY - startY;
+      startY = null;
+      if (deltaY < -36) {
+        if (!panel?.classList.contains('is-expanded')) setSheetExpanded(true);
+      } else if (deltaY > 36) {
+        if (panel?.classList.contains('is-expanded')) setSheetExpanded(false);
+        else setPanelCollapsed(true);
+      }
+    }, { passive: true });
+  };
+  bindSwipe(document.getElementById('sheet-bar'));
+  bindSwipe(document.querySelector<HTMLElement>('.tabbar'));
+  document.getElementById('mobile-shift-action')?.addEventListener('click', () => {
+    if (!shiftGame || shiftGame.phase !== 'running') startShift();
+    else toggleShiftPause();
+  });
+  document.getElementById('mobile-btn-help')?.addEventListener('click', () => openOverlay('help'));
+  window.addEventListener('resize', () => {
+    if (!isMobileLayout() && panel?.classList.contains('is-expanded')) setSheetExpanded(false);
+  });
+}
+
 function updateShiftHud(): void {
   const layer = document.getElementById('shift-hud');
   if (!layer) return;
   const on = activeTab === 'shift' && Boolean(shiftGame) && Boolean(scene);
   layer.classList.toggle('is-on', on);
   if (!on || !scene) return;
-  const panelGuard = window.innerWidth > 900 ? 420 : 0;
+  const panel = document.querySelector<HTMLElement>('.panel');
+  const panelCollapsed = Boolean(panel?.classList.contains('is-collapsed'));
+  const mobile = isMobileLayout();
+  const landscapeSide = mobile && window.innerHeight <= 480;
+  const panelGuard = landscapeSide
+    ? (panelCollapsed ? 0 : Math.round((panel?.getBoundingClientRect().width ?? 340) + 16))
+    : (mobile ? 0 : (panelCollapsed ? 0 : 420));
+  const topGuard = mobile ? 68 : 90;
+  const bottomLimit = mobile && !landscapeSide
+    ? (panelCollapsed ? window.innerHeight - 56 : Math.max(topGuard + 24, (panel?.getBoundingClientRect().top ?? window.innerHeight) - 10))
+    : window.innerHeight - 70;
   layer.querySelectorAll<HTMLElement>('.shift-hud-chip').forEach((chip) => {
     const anchor = SHIFT_HUD_ANCHORS[chip.dataset.hudCounter ?? ''];
     if (!anchor) return;
     const p = scene!.project(new THREE.Vector3(anchor[0], anchor[1], anchor[2]));
-    const clipped = !p.visible || p.x > window.innerWidth - panelGuard || p.x < 70 || p.y < 90 || p.y > window.innerHeight - 70;
+    const chipHalfW = mobile ? 56 : 66;
+    const maxCenterX = window.innerWidth - panelGuard - chipHalfW - 6;
+    const minCenterX = chipHalfW + 6;
+    const offscreen = !p.visible || p.y < topGuard || p.y > bottomLimit || (landscapeSide ? p.x > window.innerWidth - panelGuard + 20 : false);
+    const clampedX = mobile ? Math.max(minCenterX, Math.min(maxCenterX, p.x)) : p.x;
+    const clipped = offscreen || (!mobile && (p.x > window.innerWidth - panelGuard || p.x < 70));
     chip.style.opacity = clipped ? '0' : '1';
-    chip.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    chip.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
   });
 }
 
@@ -466,6 +554,8 @@ function dismissIntro(mode: 'queue' | 'explore'): void {
     updatePlayUi();
   } else {
     setTab('explore');
+    paused = false;
+    updatePlayUi();
   }
   document.getElementById(mode === 'queue' ? 'tab-btn-queue' : 'tab-btn-explore')?.focus();
 }
@@ -506,6 +596,10 @@ function bindOnboarding(): void {
     hideOverlay('help');
     setTab('shift');
     document.getElementById('tab-btn-shift')?.focus();
+  });
+  document.getElementById('help-replay-tutorial')?.addEventListener('click', () => {
+    hideOverlay('help', false);
+    replayTutorial();
   });
   $('help').addEventListener('click', (event) => {
     if (event.target === $('help')) hideOverlay('help');
@@ -601,6 +695,55 @@ function syncSceneToSim(resetCustomers: boolean): void {
   scene?.staffSystem?.applyCounters(snapshot?.counters ?? sim.getSnapshot().counters);
 }
 
+function spawnGameFx(opts: {
+  text: string;
+  subtext?: string;
+  tone: 'gold' | 'emerald' | 'sky' | 'coral';
+  anchor?: [number, number, number];
+  offsetY?: number;
+  burst?: boolean;
+}): void {
+  const layer = document.getElementById('fx-layer');
+  if (!layer) return;
+  while (layer.children.length >= 10) {
+    layer.firstElementChild?.remove();
+  }
+  const mobile = isMobileLayout();
+  let x = mobile ? window.innerWidth * 0.5 : Math.max(180, (window.innerWidth - 400) * 0.5);
+  let y = mobile ? window.innerHeight * 0.28 : window.innerHeight * 0.36;
+  if (opts.anchor && scene) {
+    const p = scene.project(new THREE.Vector3(opts.anchor[0], opts.anchor[1], opts.anchor[2]));
+    const maxX = mobile ? window.innerWidth - 52 : window.innerWidth - 430;
+    const minY = mobile ? 96 : 110;
+    const maxY = mobile ? window.innerHeight * 0.48 : window.innerHeight - 130;
+    if (p.visible && p.x >= 48 && p.x <= maxX && p.y >= minY && p.y <= maxY) {
+      x = p.x;
+      y = p.y;
+    }
+  }
+  y += opts.offsetY ?? 0;
+
+  const el = document.createElement('div');
+  el.className = 'fx-pop';
+  el.dataset.tone = opts.tone;
+  el.style.left = `${x.toFixed(1)}px`;
+  el.style.top = `${y.toFixed(1)}px`;
+  el.innerHTML = `<span class="fx-main">${esc(opts.text)}</span>${opts.subtext ? `<span class="fx-sub">${esc(opts.subtext)}</span>` : ''}`;
+  if (opts.burst) {
+    const sparks = document.createElement('span');
+    sparks.className = 'fx-sparks';
+    for (let i = 0; i < 6; i += 1) {
+      const s = document.createElement('span');
+      s.className = 'fx-spark';
+      s.style.setProperty('--a', `${i * 60}deg`);
+      sparks.appendChild(s);
+    }
+    el.appendChild(sparks);
+  }
+  layer.appendChild(el);
+  window.setTimeout(() => el.remove(), 1250);
+}
+
 function initializeShiftSimulation(): void {
   scenarioId = 'shift';
   sim = new QueueSimulation(scenarioById('shift'), simConfig);
@@ -608,6 +751,8 @@ function initializeShiftSimulation(): void {
   shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
   shiftRotating = false;
   shiftMessageText = '';
+  shiftCombo = 0;
+  shiftXp = 0;
   paused = true;
   queueDirty = true;
   document.getElementById('scene-wipe')?.classList.remove('is-on');
@@ -666,6 +811,8 @@ function startShift(): void {
   game.start();
   shiftRotating = false;
   shiftMessageText = '';
+  shiftCombo = 0;
+  shiftXp = 0;
   paused = false;
   if (scene && activeViewId !== SHIFT_VIEW_ID) {
     viewBeforeShift = activeViewId;
@@ -715,6 +862,13 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
       snapshot = simRef.getSnapshot();
       scene?.staffSystem?.applyCounters(snapshot.counters);
       sounds.play('rotate');
+      shiftXp += 15;
+      spawnGameFx({
+        text: '⚡ STAF SEGAR!',
+        subtext: '+15 XP',
+        tone: 'emerald',
+        anchor: counterId === 'counter_2' ? [2.42, 2.08, 1.95] : [-2.42, 2.08, 1.95],
+      });
     }
   }
   await delay(90);
@@ -736,6 +890,7 @@ function bindShiftControls(): void {
     startShift();
   });
   $('shift-pause').addEventListener('click', () => toggleShiftPause());
+  document.getElementById('shift-replay-tutorial')?.addEventListener('click', () => replayTutorial());
   $('shift-difficulty').addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null;
     const button = target?.closest<HTMLButtonElement>('[data-difficulty]');
@@ -748,7 +903,15 @@ function bindShiftControls(): void {
     if (!button || button.disabled || !shiftGame) return;
     const result = shiftGame.prioritize(button.dataset.prioritize ?? '');
     shiftMessageText = result.message;
-    if (result.ok) sounds.play('prioritize');
+    if (result.ok) {
+      sounds.play('prioritize');
+      spawnGameFx({
+        text: '⚡ UTAMAKAN!',
+        subtext: 'DIPANGGIL DAHULU',
+        tone: 'sky',
+        anchor: [0, 2.0, 4.4],
+      });
+    }
     renderShiftUI();
   });
   $('shift-counters').addEventListener('click', (event) => {
@@ -760,6 +923,113 @@ function bindShiftControls(): void {
     if (!card || !select || !select.value) return;
     void rotateShiftStaff(card.dataset.shiftCounter ?? '', select.value);
   });
+  document.getElementById('shift-cam-bar')?.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest<HTMLButtonElement>('[data-shift-cam]');
+    if (!button || !scene) return;
+    officeSetView(button.dataset.shiftCam ?? 'shift');
+  });
+  document.getElementById('moment-options')?.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest<HTMLButtonElement>('[data-moment-option]');
+    if (!button || !shiftGame || button.disabled) return;
+    handleShiftMomentChoice(button.dataset.momentOption ?? '');
+  });
+}
+
+function showMomentToast(text: string, quality: 'best' | 'ok' | 'poor'): void {
+  const toast = document.getElementById('shift-moment-toast');
+  if (!toast) return;
+  toast.textContent = text;
+  toast.dataset.quality = quality;
+  toast.hidden = false;
+  if (momentToastTimer !== null) window.clearTimeout(momentToastTimer);
+  momentToastTimer = window.setTimeout(() => {
+    toast.hidden = true;
+    momentToastTimer = null;
+  }, 3800);
+}
+
+function handleShiftMomentChoice(optionId: string): void {
+  if (!shiftGame || !sim) return;
+  const res = shiftGame.resolveMoment(optionId);
+  if (!res.ok) return;
+  if (res.quality === 'best') {
+    sounds.play('complete');
+    shiftXp += 50;
+    spawnGameFx({
+      text: `PERFECT! +${res.scoreDelta} PTS`,
+      subtext: `+50 XP · ${res.technique ?? 'HEARD'}`,
+      tone: 'gold',
+      anchor: [0, 2.15, 3.2],
+      burst: true,
+    });
+  } else if (res.quality === 'ok') {
+    sounds.play('prioritize');
+    shiftXp += 20;
+    spawnGameFx({
+      text: `BAGUS! +${res.scoreDelta} PTS`,
+      subtext: '+20 XP',
+      tone: 'sky',
+      anchor: [0, 2.15, 3.2],
+    });
+  } else {
+    sounds.play('angry');
+    spawnGameFx({
+      text: `${res.scoreDelta} PTS`,
+      subtext: 'NADA KURANG SESUAI',
+      tone: 'coral',
+      anchor: [0, 2.15, 3.2],
+    });
+  }
+  const scorePart = typeof res.scoreDelta === 'number'
+    ? ` (${res.scoreDelta >= 0 ? '+' : ''}${res.scoreDelta} skor)`
+    : '';
+  showMomentToast(`${res.message}${scorePart}`, res.quality ?? 'ok');
+  shiftMessageText = `${res.message}${scorePart}`;
+  snapshot = sim.getSnapshot();
+  scene?.syncCustomers(snapshot);
+  queueDirty = true;
+  renderShiftUI();
+}
+
+function renderShiftMoment(state: ShiftState): void {
+  const card = document.getElementById('shift-moment');
+  if (!card) return;
+  const m = state.activeMoment;
+  const show = activeTab === 'shift' && state.phase === 'running' && Boolean(m);
+  card.hidden = !show;
+  if (!show || !m) {
+    card.dataset.momentId = '';
+    return;
+  }
+  const timerFill = document.getElementById('moment-timer-fill');
+  if (timerFill) {
+    const frac = Math.max(0, Math.min(1, m.remainingSeconds / Math.max(1, m.durationSeconds)));
+    timerFill.style.width = `${Math.round(frac * 100)}%`;
+  }
+  if (card.dataset.momentId === m.id) return;
+  card.dataset.momentId = m.id;
+  const badge = document.getElementById('moment-badge');
+  const emotion = document.getElementById('moment-emotion');
+  const title = document.getElementById('moment-title');
+  const prompt = document.getElementById('moment-prompt');
+  const options = document.getElementById('moment-options');
+  if (badge) badge.textContent = m.badge;
+  if (emotion) emotion.textContent = m.emotionTag;
+  if (title) title.textContent = m.title;
+  if (prompt) prompt.textContent = m.prompt;
+  if (options) {
+    options.innerHTML = m.options
+      .map(
+        (o) => `
+      <button class="moment-option" type="button" data-moment-option="${esc(o.id)}">
+        <span class="moment-option-tag">${esc(o.toneTag)}</span>
+        <span class="moment-option-label">${esc(o.label)}</span>
+      </button>`,
+      )
+      .join('');
+  }
 }
 
 function buildShiftCounters(): void {
@@ -916,14 +1186,32 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficulty
         : 'Anda mencapai ketiga-tiga matlamat syif. Cuba lagi untuk pingat dan skor lebih tinggi.')
     : `Belum lulus: ${reasons.join(' · ')}.`;
   const avg = result.avgWaitSeconds === null ? '–' : `${Math.round(result.avgWaitSeconds)} s`;
+  const skillBonusRow = result.score.serviceSkillBonus !== 0
+    ? `<div class="shift-score-row"><span>Kemahiran layanan (HEARD / Branch)</span><strong class="${result.score.serviceSkillBonus >= 0 ? 'is-positive' : 'is-negative'}">${result.score.serviceSkillBonus >= 0 ? '+' : ''}${result.score.serviceSkillBonus}</strong></div>`
+    : '';
   const scoreRows = `
     <div class="shift-score-rows">
       <div class="shift-score-row"><span>${result.served} pelanggan selesai × ${cfg.serveScore}</span><strong class="is-positive">+${result.score.servePoints}</strong></div>
       <div class="shift-score-row"><span>Bonus kesabaran pelanggan</span><strong class="is-positive">+${result.score.moodBonus}</strong></div>
       <div class="shift-score-row"><span>Tetamu keutamaan (&#9829;)</span><strong class="${result.score.priorityNeedAdjustment >= 0 ? 'is-positive' : 'is-negative'}">${result.score.priorityNeedAdjustment >= 0 ? '+' : ''}${result.score.priorityNeedAdjustment}</strong></div>
+      ${skillBonusRow}
       <div class="shift-score-row"><span>${result.walkouts} beredar marah × −${cfg.walkoutPenalty}</span><strong class="is-negative">${result.score.walkoutPenalty}</strong></div>
       <div class="shift-score-row is-total"><span>Skor syif</span><strong>${result.score.total}</strong></div>
     </div>`;
+  const debrief = result.debrief?.length
+    ? `<div class="shift-debrief">
+        <div class="shift-debrief-title">Debrief Latihan</div>
+        ${result.debrief
+          .map(
+            (item) => `
+          <div class="shift-debrief-item" data-kind="${item.kind}">
+            <span class="shift-debrief-icon" aria-hidden="true">${item.kind === 'good' ? '✓' : '→'}</span>
+            <div><strong>${esc(item.title)}</strong><small>${esc(item.detail)}</small></div>
+          </div>`,
+          )
+          .join('')}
+      </div>`
+    : '';
   const medals = `
     <div class="shift-medals">
       ${result.medals
@@ -942,6 +1230,7 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficulty
     <p>${esc(body)}</p>
     <div class="shift-stars" role="img" aria-label="${result.stars} daripada 3 bintang">${stars}</div>
     ${scoreRows}
+    ${debrief}
     ${medals}
     <div class="shift-result-grid">
       <div><span>Purata menunggu</span><strong>${avg}</strong></div>
@@ -1037,6 +1326,71 @@ function updateShiftObjectives(state: ShiftState, cfg: ShiftGameConfig): void {
   }
   const scoreObj = host.querySelector<HTMLElement>('[data-field="obj-score"]');
   if (scoreObj) scoreObj.textContent = String(Math.max(0, Math.round(state.liveScore)));
+
+  const mServed = document.getElementById('mobile-obj-served');
+  if (mServed) {
+    mServed.textContent = `${state.served}/${state.targetServed}`;
+    mServed.dataset.status = state.served >= state.targetServed ? 'ok' : state.phase === 'ended' ? 'fail' : 'warn';
+  }
+  const mEnergy = document.getElementById('mobile-obj-energy');
+  if (mEnergy) {
+    const below = state.phase !== 'briefing' && state.minCounterEnergy < cfg.minEnergyToPass;
+    const near = !below && state.phase === 'running' && state.minCounterEnergy < cfg.minEnergyToPass + 12;
+    mEnergy.textContent = `${Math.round(state.minCounterEnergy)}%`;
+    mEnergy.dataset.status = below ? 'fail' : near ? 'warn' : 'ok';
+  }
+  const mWalk = document.getElementById('mobile-obj-walkouts');
+  if (mWalk) {
+    const over = state.walkouts > state.walkoutsAllowed;
+    const atLimit = !over && state.walkouts === state.walkoutsAllowed;
+    mWalk.textContent = `${state.walkouts}/${state.walkoutsAllowed}`;
+    mWalk.dataset.status = over ? 'fail' : atLimit ? 'warn' : 'ok';
+  }
+
+  const pctServed = Math.min(100, Math.round((state.served / Math.max(1, state.targetServed)) * 100));
+  const msbFill = document.getElementById('msb-progress-fill');
+  if (msbFill) msbFill.style.width = `${pctServed}%`;
+  const arcadeScore = document.getElementById('arcade-score');
+  if (arcadeScore) arcadeScore.textContent = Math.max(0, Math.round(state.liveScore)).toLocaleString('en-US');
+  const arcadeXp = document.getElementById('arcade-xp');
+  if (arcadeXp) arcadeXp.textContent = `+${shiftXp} XP`;
+  const difficulty = currentShiftDifficulty();
+  const arcadeLevel = document.getElementById('arcade-level');
+  if (arcadeLevel) {
+    arcadeLevel.textContent = difficulty.id === 'practice' ? 'TAHAP 1' : difficulty.id === 'peak' ? 'TAHAP 3' : 'TAHAP 2';
+  }
+  const arcadeFill = document.getElementById('arcade-progress-fill');
+  if (arcadeFill) arcadeFill.style.width = `${pctServed}%`;
+  const arcadeTrack = arcadeFill?.parentElement;
+  if (arcadeTrack) arcadeTrack.setAttribute('aria-valuenow', String(pctServed));
+  document.getElementById('arcade-trophy')?.classList.toggle('is-earned', state.served >= state.targetServed);
+  const comboEl = document.getElementById('arcade-combo');
+  if (comboEl) {
+    comboEl.hidden = shiftCombo < 2;
+    if (shiftCombo >= 2) comboEl.textContent = `🔥 ${shiftCombo}× COMBO!`;
+  }
+
+  const mcLevel = document.getElementById('mc-level-label');
+  if (mcLevel) mcLevel.textContent = `Misi · ${difficulty.label}`;
+  const mcServed = document.getElementById('mc-served');
+  if (mcServed) {
+    mcServed.dataset.state = state.served >= state.targetServed ? 'done' : state.phase === 'ended' ? 'fail' : 'pending';
+    const txt = mcServed.querySelector('.mc-text');
+    if (txt) txt.textContent = `Layani ${state.served}/${state.targetServed} pelanggan`;
+  }
+  const mcEnergy = document.getElementById('mc-energy');
+  if (mcEnergy) {
+    const failed = state.phase !== 'briefing' && state.minCounterEnergy < cfg.minEnergyToPass;
+    mcEnergy.dataset.state = failed ? 'fail' : 'done';
+    const txt = mcEnergy.querySelector('.mc-text');
+    if (txt) txt.textContent = `Tenaga staf ≥${cfg.minEnergyToPass}%`;
+  }
+  const mcWalk = document.getElementById('mc-walkout');
+  if (mcWalk) {
+    mcWalk.dataset.state = state.walkouts > state.walkoutsAllowed ? 'fail' : 'done';
+    const txt = mcWalk.querySelector('.mc-text');
+    if (txt) txt.textContent = `Elak marah ${state.walkouts}/${state.walkoutsAllowed}`;
+  }
 }
 
 /** Triage panel: every waiting guest with a live patience bar and an Utamakan action. */
@@ -1152,10 +1506,24 @@ function endTutorial(root: HTMLElement): void {
   tutorialActive = false;
   root.remove();
   document.querySelectorAll('.coach-target').forEach((el) => el.classList.remove('coach-target'));
+  if (isMobileLayout()) setSheetExpanded(false);
   if (shiftGame?.phase === 'running' && paused) {
     paused = false;
     updatePlayUi();
   }
+}
+
+function replayTutorial(): void {
+  setPanelCollapsed(false);
+  setTab('shift');
+  if (!shiftGame || shiftGame.phase !== 'running') {
+    markTutorialSeen();
+    startShift();
+  }
+  paused = true;
+  updatePlayUi();
+  renderShiftUI();
+  startTutorial();
 }
 
 /** Run the coach-mark sequence. Assumes the shift just started and the game is paused. */
@@ -1163,6 +1531,7 @@ function startTutorial(): void {
   const pane = document.getElementById('pane-shift');
   if (!pane || tutorialActive) return;
   tutorialActive = true;
+  if (isMobileLayout()) setSheetExpanded(true);
   const root = document.createElement('div');
   root.className = 'coach-layer';
   pane.appendChild(root);
@@ -1215,10 +1584,11 @@ function startTutorial(): void {
         : rect.top - paneRect.top - tipH - 14;
       top = Math.max(8, Math.min(top, paneRect.height - tipH - 8));
       let left = rect.left - paneRect.left + rect.width / 2 - tipW / 2;
-      left = Math.max(8, Math.min(left, paneRect.width - tipW - 8));
+      left = Math.max(8, Math.min(left, Math.max(8, paneRect.width - tipW - 8)));
       tip.style.top = `${top}px`;
       tip.style.left = `${left}px`;
       tip.classList.add('is-placed');
+      tip.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
     tip.querySelector('.coach-next')?.addEventListener('click', () => {
       sounds.play('click');
@@ -1234,20 +1604,67 @@ function startTutorial(): void {
   showStep();
 }
 
-/** Play a synth cue for every new simulation event since the previous frame. */
+function updateFlowTicker(text: string): void {
+  const ticker = document.getElementById('flow-ticker');
+  const label = document.getElementById('flow-ticker-text');
+  if (!ticker || !label) return;
+  label.textContent = text;
+  ticker.hidden = false;
+}
+
+/** Play a synth cue for every new simulation event and update the live entrance/exit ticker. */
 function hearShiftEvents(): void {
-  if (!sim || sim.scenario.id !== 'shift') return;
+  if (!sim) return;
+  const isShift = sim.scenario.id === 'shift';
   const events = sim.getEvents(24);
   const fresh = events.filter((e) => e.id > lastHeardEventId).sort((a, b) => a.id - b.id);
   for (const e of fresh) {
-    switch (e.type) {
-      case 'called': sounds.play('call'); break;
-      case 'guest_restless': sounds.play('restless'); break;
-      case 'guest_angry': sounds.play('angry'); break;
-      case 'walkout': sounds.play('walkout'); break;
-      case 'prioritized': sounds.play('prioritize'); break;
-      case 'service_complete': sounds.play('complete'); break;
-      default: break;
+    if (e.type === 'arrival') updateFlowTicker(`↗ Masuk: ${e.ticketNumber ?? 'Tetamu'}`);
+    else if (e.type === 'called') updateFlowTicker(`→ Dipanggil: ${e.ticketNumber ?? 'Tetamu'}`);
+    else if (e.type === 'service_complete') updateFlowTicker(`↙ Selesai & keluar: ${e.ticketNumber ?? 'Tetamu'} ✓`);
+    else if (e.type === 'walkout') updateFlowTicker(`↙ Keluar marah: ${e.ticketNumber ?? 'Tetamu'}`);
+    else if (e.type === 'exit') updateFlowTicker(`↙ Keluar pintu: ${e.ticketNumber ?? 'Tetamu'}`);
+    if (isShift) {
+      switch (e.type) {
+        case 'called': sounds.play('call'); break;
+        case 'guest_restless': sounds.play('restless'); break;
+        case 'guest_angry': sounds.play('angry'); break;
+        case 'walkout': {
+          sounds.play('walkout');
+          shiftCombo = 0;
+          spawnGameFx({
+            text: '−150 PTS',
+            subtext: 'PELANGGAN MARAH!',
+            tone: 'coral',
+            anchor: [0, 1.9, 6.2],
+          });
+          break;
+        }
+        case 'prioritized': sounds.play('prioritize'); break;
+        case 'service_complete': {
+          sounds.play('complete');
+          shiftCombo += 1;
+          shiftXp += 25;
+          const anchor: [number, number, number] = e.counterId === 'counter_2' ? [2.42, 2.08, 1.95] : [-2.42, 2.08, 1.95];
+          spawnGameFx({
+            text: '+100 PTS!',
+            subtext: shiftCombo >= 2 ? 'PERFECT! ★★★★★' : 'GREAT! ★★★★★',
+            tone: 'gold',
+            anchor,
+            burst: true,
+          });
+          if (shiftCombo >= 2) {
+            spawnGameFx({
+              text: `🔥 ${shiftCombo}× COMBO!`,
+              tone: 'emerald',
+              anchor,
+              offsetY: -36,
+            });
+          }
+          break;
+        }
+        default: break;
+      }
     }
     lastHeardEventId = Math.max(lastHeardEventId, e.id);
   }
@@ -1262,6 +1679,13 @@ function renderShiftUI(): void {
   const isRunning = state.phase === 'running';
   const clockSeconds = state.phase === 'briefing' ? state.durationSeconds : state.phase === 'ended' ? 0 : Math.ceil(state.remainingSeconds);
   $('shift-clock').textContent = formatClock(clockSeconds);
+  const mobileClock = document.getElementById('mobile-shift-clock');
+  if (mobileClock) mobileClock.textContent = formatClock(clockSeconds);
+  const mobileAction = document.getElementById('mobile-shift-action') as HTMLButtonElement | null;
+  if (mobileAction) {
+    mobileAction.textContent = isRunning ? (paused ? 'Sambung' : 'Jeda') : (state.phase === 'ended' ? 'Ulang' : 'Mula');
+    mobileAction.disabled = shiftRotating;
+  }
   $('shift-phase-label').textContent = state.phase === 'briefing'
     ? 'Briefing'
     : state.phase === 'running'
@@ -1319,6 +1743,7 @@ function renderShiftUI(): void {
   updateShiftCounters(state);
   updateShiftObjectives(state, cfg);
   renderShiftQueue(state);
+  renderShiftMoment(state);
   $('shift-message').textContent = shiftMessageText;
 }
 
@@ -1380,6 +1805,8 @@ function resetSimulation(): void {
     shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
     shiftRotating = false;
     shiftMessageText = '';
+    shiftCombo = 0;
+    shiftXp = 0;
     paused = true;
     document.getElementById('scene-wipe')?.classList.remove('is-on');
   }
@@ -1636,6 +2063,12 @@ async function boot(): Promise<void> {
   bindSimulationControls();
   bindShiftControls();
   bindExploreControls();
+  bindMobilePanelControls();
+  const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  if (isTouchDevice) {
+    const hint = document.querySelector<HTMLElement>('.caption-hint');
+    if (hint) hint.textContent = 'Seret 1 jari untuk pusing · cubit 2 jari untuk zum';
+  }
   setSpeed(initialSpeed);
   loadShiftRecords();
   applyShiftConfigTexts(currentShiftDifficulty());
@@ -1740,7 +2173,7 @@ async function boot(): Promise<void> {
       }
     }
     scene?.noteFrameTime(realDt * 1000);
-    scene?.update(dt);
+    scene?.update(dt, paused ? 1 : speed);
     scene?.render();
     updateLabels();
     updateShiftHud();
@@ -1904,6 +2337,17 @@ function buildDebugApi(): OfficeDebugApi {
       }
       return result;
     },
+    resolveShiftMoment: (optionId) => {
+      if (!shiftGame || !sim || sim.scenario.id !== 'shift') return { ok: false, message: 'Tiada syif aktif.' };
+      const result = shiftGame.resolveMoment(optionId);
+      if (result.ok) {
+        snapshot = sim.getSnapshot();
+        scene?.syncCustomers(snapshot);
+        queueDirty = true;
+        renderShiftUI();
+      }
+      return result;
+    },
     setShiftDifficulty: (id) => selectShiftDifficulty(id),
     getEvents: (limit = 12) => sim!.getEvents(limit),
     getStats: () => ({
@@ -1957,7 +2401,7 @@ window.addEventListener('keydown', (event) => {
       return;
     }
     const panel = document.querySelector<HTMLElement>('.panel');
-    if (panel) panel.classList.toggle('is-collapsed');
+    if (panel) setPanelCollapsed(!panel.classList.contains('is-collapsed'));
     return;
   }
   if (event.key === 'Tab' && open) {

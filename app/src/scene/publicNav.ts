@@ -45,8 +45,8 @@ export const OVERFLOW_SPOTS: Vec2[] = [
   { x: 5.6, z: 7.1 },
   { x: 6.3, z: 7.1 },
 ];
-export const ENTRY_POINT: Vec2 = { x: 0.2, z: 8.2 };
-export const EXIT_POINT: Vec2 = { x: 0.8, z: 10.4 };
+export const ENTRY_POINT: Vec2 = { x: -0.55, z: 10.2 };
+export const EXIT_POINT: Vec2 = { x: 0.65, z: 10.4 };
 export const KIOSK_HOLDING_POINT: Vec2 = { x: -9.25, z: 7.2 };
 export const NAV_BOUNDS = { x0: -11.7, x1: 11.7, z0: 1.8, z1: 10.8 };
 export const NAV_CELL = 0.2;

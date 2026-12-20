@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0a1a2e" />
     <meta
       name="description"
@@ -16,6 +18,73 @@
       <div id="scene" class="scene"></div>
       <div id="labels" class="labels" aria-hidden="true"></div>
       <div id="shift-hud" class="shift-hud" aria-hidden="true"></div>
+      <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+      <div class="arcade-hud glass" id="arcade-hud" aria-label="Kemajuan syif">
+        <div class="arcade-stat arcade-score" title="Skor semasa">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" fill="#e2b665" stroke="#fff0c4" stroke-width="1.5"/>
+            <path d="M12 6.5l1.65 3.35 3.7.54-2.68 2.6.63 3.69L12 14.95l-3.3 1.73.63-3.69-2.68-2.6 3.7-.54L12 6.5z" fill="#10243e"/>
+          </svg>
+          <span class="mono" id="arcade-score">0</span>
+        </div>
+        <div class="arcade-stat arcade-xp" id="arcade-xp" title="Mata pengalaman">+0 XP</div>
+        <div class="arcade-level" id="arcade-level">TAHAP 2</div>
+        <div class="arcade-track-wrap">
+          <div class="arcade-track" role="progressbar" aria-label="Sasaran pelanggan syif" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="arcade-track-fill" id="arcade-progress-fill"></div>
+            <span class="arcade-flag" style="left: 50%" aria-hidden="true"></span>
+            <span class="arcade-flag" style="left: 80%" aria-hidden="true"></span>
+          </div>
+          <span class="arcade-trophy" id="arcade-trophy" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="currentColor"/>
+              <path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8.5 20h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+        </div>
+        <div class="arcade-combo" id="arcade-combo" hidden>2× COMBO</div>
+      </div>
+
+      <aside class="mission-checklist glass" id="mission-checklist" aria-label="Senarai misi syif">
+        <div class="mc-head" id="mc-level-label">Misi · Piawai</div>
+        <div class="mc-row" id="mc-served" data-state="pending">
+          <span class="mc-check" aria-hidden="true"></span>
+          <span class="mc-text">Layani 9 pelanggan</span>
+        </div>
+        <div class="mc-row" id="mc-energy" data-state="done">
+          <span class="mc-check" aria-hidden="true"></span>
+          <span class="mc-text">Tenaga staf ≥35%</span>
+        </div>
+        <div class="mc-row" id="mc-walkout" data-state="done">
+          <span class="mc-check" aria-hidden="true"></span>
+          <span class="mc-text">Elak marah ≤2</span>
+        </div>
+      </aside>
+
+      <div class="flow-ticker glass" id="flow-ticker" aria-live="polite" hidden>
+        <span class="flow-dot" aria-hidden="true"></span>
+        <span id="flow-ticker-text">Pintu masuk aktif · memantau aliran pelanggan</span>
+      </div>
+
+      <div class="shift-cam-bar glass" id="shift-cam-bar" role="group" aria-label="Sudut kamera syif">
+        <button class="cam-pill" type="button" data-shift-cam="lobby_flow">Pintu &amp; Lobi</button>
+        <button class="cam-pill is-active" type="button" data-shift-cam="shift">Kaunter</button>
+        <button class="cam-pill" type="button" data-shift-cam="top">Atas</button>
+      </div>
+
+      <section class="shift-moment glass" id="shift-moment" role="dialog" aria-live="assertive" aria-labelledby="moment-title" hidden>
+        <div class="moment-head">
+          <span class="moment-badge" id="moment-badge">HEARD HOT SEAT</span>
+          <span class="moment-emotion" id="moment-emotion">😤 Resah</span>
+        </div>
+        <div class="moment-timer" aria-hidden="true"><div id="moment-timer-fill"></div></div>
+        <h3 class="moment-title" id="moment-title"></h3>
+        <p class="moment-prompt" id="moment-prompt"></p>
+        <div class="moment-options" id="moment-options"></div>
+      </section>
+
+      <div class="shift-moment-toast glass" id="shift-moment-toast" role="status" aria-live="polite" hidden></div>
 
       <header class="brand glass" aria-label="Project identity">
         <div class="brand-mark" aria-hidden="true"><span></span></div>
@@ -30,7 +99,26 @@
         <span class="chip chip-view" id="chip-view">Entrance</span>
       </div>
 
+      <div class="mobile-shift-bar glass" id="mobile-shift-bar" aria-label="Ringkasan misi syif">
+        <div class="msb-clock mono" id="mobile-shift-clock">02:00</div>
+        <div class="msb-goals">
+          <span class="msb-pill" id="mobile-obj-served" data-status="warn" title="Pelanggan selesai / sasaran">0/9</span>
+          <span class="msb-pill" id="mobile-obj-energy" data-status="ok" title="Tenaga minimum staf kaunter">100%</span>
+          <span class="msb-pill" id="mobile-obj-walkouts" data-status="ok" title="Pelanggan beredar marah / had">0/2</span>
+        </div>
+        <button id="mobile-shift-action" class="btn btn-primary msb-action" type="button">Mula</button>
+        <button id="mobile-btn-help" class="tab-help msb-help" type="button" aria-label="Panduan dan misi">?</button>
+        <div class="msb-progress" aria-hidden="true"><div id="msb-progress-fill"></div></div>
+      </div>
+
       <aside class="panel glass" aria-label="Operations console">
+        <div class="sheet-bar" id="sheet-bar">
+          <button class="sheet-handle" id="btn-sheet-toggle" type="button" aria-label="Kembangkan atau kecilkan panel" aria-expanded="false">
+            <span class="sheet-pill" aria-hidden="true"></span>
+            <span id="sheet-handle-label">Tarik / ketik untuk besarkan</span>
+          </button>
+          <button class="sheet-minimize" id="btn-panel-collapse" type="button" aria-label="Sorok panel untuk lihat 3D">Lihat 3D</button>
+        </div>
         <div class="tabbar">
           <nav class="tabs" role="tablist" aria-label="Console sections">
             <button class="tab" data-tab="shift" role="tab" aria-selected="false" id="tab-btn-shift">Shift</button>
@@ -57,7 +145,10 @@
           <section class="tabpane" id="pane-shift" role="tabpanel" aria-labelledby="tab-btn-shift" hidden>
             <div class="section-head">
               <span>Cabaran Syif</span>
-              <span class="section-meta">Permainan mini 2 minit</span>
+              <span class="section-head-actions">
+                <span class="section-meta">2 minit</span>
+                <button id="shift-replay-tutorial" class="btn-inline-link" type="button">Tutorial</button>
+              </span>
             </div>
 
             <div class="shift-status">
@@ -97,18 +188,18 @@
             </div>
 
             <p class="shift-intro" id="shift-intro-copy" aria-live="polite">
-              Tekan <b>Mula Syif</b>. Tukar staf sebelum bar tenaga jatuh ke garis had.
+              <span class="shift-intro-tag">Arahan sekarang</span>
+              Tekan <b>Mula Syif</b>. Tugas anda: capai sasaran pelanggan, tukar staf sebelum letih, dan elak pelanggan beredar marah.
             </p>
 
             <div class="shift-howto" id="shift-howto">
-              <p class="shift-howto-lead">Anda ialah <b>penyelaras kaunter</b>. Pelanggan dilayan automatik — tugas anda menjaga <b>manusia</b> dan <b>giliran</b>.</p>
+              <p class="shift-howto-lead"><b>Misi Anda (3 Syarat Lulus)</b> — sebagai penyelaras kaunter, pelanggan dilayan automatik; anda jaga <b>manusia</b> dan <b>giliran</b>:</p>
               <ol class="shift-howto-steps">
-                <li><span class="shift-step-no">1</span><div><b>Tekan Mula Syif.</b> Tiga matlamat di atas menentukan lulus atau tidak — matanya sentiasa kelihatan.</div></li>
-                <li><span class="shift-step-no">2</span><div><b>Tukar staf sebelum bar tenaga jatuh ke garis had.</b> Staf yang keluar berehat dan pulih — bawa mereka masuk semula kemudian. Kitaran inilah kunci syif.</div></li>
-                <li><span class="shift-step-no">3</span><div><b>Padankan kepakaran.</b> Setiap staf pakar dalam kes berbeza (F&nbsp;=&nbsp;Faedah, M&nbsp;=&nbsp;Majikan, P&nbsp;=&nbsp;Penguatkuasaan). Kes di luar kepakaran lebih lambat — staf terpaksa merujuk rakan.</div></li>
-                <li><span class="shift-step-no">4</span><div><b>Urus pelanggan marah.</b> Bar kesabaran setiap pelanggan menyusut semasa menunggu. Yang merah akan beredar marah — gunakan <b>Utamakan</b> untuk memanggil mereka dahulu. Utamakan tetamu berkeperluan khas&nbsp;(&#9829;) untuk mata bonus.</div></li>
+                <li><span class="shift-step-no">1</span><div><b>Layani cukup pelanggan.</b> Capai sasaran dalam 2 minit sebelum masa tamat.</div></li>
+                <li><span class="shift-step-no">2</span><div><b>Jaga tenaga staf.</b> Pilih pengganti &amp; tekan <b>Ganti</b> sebelum bar jatuh ke garis had. Padankan kepakaran (<b>F</b>=Faedah, <b>M</b>=Majikan, <b>P</b>=Penguatkuasaan).</div></li>
+                <li><span class="shift-step-no">3</span><div><b>Elak pelanggan beredar marah.</b> Tekan <b>Utamakan</b> bila bar kesabaran hampir merah. Tetamu (&#9829;) beri mata bonus.</div></li>
               </ol>
-              <p class="shift-howto-note">Garis menegak pada bar tenaga = had lulus tahap ini. Jeda menghentikan jam sementara.</p>
+              <p class="shift-howto-note">Garis menegak pada bar tenaga = had lulus. Staf yang keluar berehat &amp; pulih untuk dibawa masuk semula.</p>
             </div>
 
             <div class="shift-setup" id="shift-setup">
@@ -350,6 +441,8 @@
         </footer>
       </aside>
 
+      <button id="btn-panel-open" class="panel-fab glass" type="button" aria-label="Buka panel kawalan" hidden>Panel Kawalan</button>
+
       <div class="caption glass" id="caption" aria-live="polite">
         <div class="caption-kicker" id="caption-kicker">Viewpoint</div>
         <div class="caption-title" id="caption-title">Main entrance</div>
@@ -361,18 +454,31 @@
       <div id="intro" class="overlay" hidden>
         <section class="intro-card glass" role="dialog" aria-modal="true" aria-labelledby="intro-title" aria-describedby="intro-lead">
           <div class="intro-kicker">PERKESO Keningau · Prototaip Fasa 0 · Fiksyen</div>
-          <h2 id="intro-title">Selamat datang ke pejabat latihan</h2>
+          <h2 id="intro-title">Simulator Kaunter PERKESO Keningau</h2>
           <p class="intro-lead" id="intro-lead">
-            Ini <strong>prototaip fiksyen dengan satu permainan mini</strong>. Dalam Shift Challenge anda ialah
-            <strong>penyelaras kaunter</strong>: pelanggan dilayan automatik, tetapi kesabaran mereka menyusut — urus
-            <strong>tenaga staf</strong>, <strong>kepakaran</strong> dan <strong>pelanggan marah</strong> sebelum mereka beredar.
-            Atau teroka pejabat 3D dan tonton simulasi giliran. Pilih cara untuk mula:
+            Aplikasi ini mempunyai <strong>1 permainan pengurusan kaunter (Cabaran Syif)</strong> serta
+            <strong>2 mod tontonan/lawatan pejabat 3D</strong>. Anda berperanan sebagai <strong>penyelaras kaunter</strong>
+            yang memastikan giliran pelanggan lancar dan staf tidak keletihan. Pilih cara untuk mula:
           </p>
           <div class="intro-choices">
             <button class="intro-choice intro-choice-primary" id="intro-shift-choice" type="button" data-autofocus>
-              <span class="intro-choice-tag">Permainan mini · 2 minit · 3 tahap</span>
-              <strong>Cuba Shift Challenge</strong>
-              <small>Jaga tiga matlamat: layani cukup pelanggan, rehatkan staf sebelum tenaga jatuh, dan <b>Utamakan</b> pelanggan yang hampir beredar marah. Tutorial ringkas memandu syif pertama anda.</small>
+              <span class="intro-choice-tag">Permainan utama · 2 minit · 3 tahap</span>
+              <strong>Cuba Shift Challenge (Cabaran Syif)</strong>
+              <small>Lulus syif dengan melengkapkan ketiga-tiga misi ini sebelum masa tamat:</small>
+              <div class="intro-missions" aria-label="Tiga misi utama">
+                <div class="intro-mission">
+                  <span class="intro-mission-no">1</span>
+                  <div><b>Layani pelanggan</b><span>Capai sasaran pelanggan dalam 2 minit.</span></div>
+                </div>
+                <div class="intro-mission">
+                  <span class="intro-mission-no">2</span>
+                  <div><b>Jaga tenaga staf</b><span>Pilih pengganti &amp; tekan <b>Ganti</b> sebelum bar jatuh bawah had (padankan <b>F/M/P</b>).</span></div>
+                </div>
+                <div class="intro-mission">
+                  <span class="intro-mission-no">3</span>
+                  <div><b>Elak pelanggan marah</b><span>Tekan <b>Utamakan</b> bila bar kesabaran hampir merah.</span></div>
+                </div>
+              </div>
               <span class="intro-choice-cta">Mula syif →</span>
             </button>
             <button class="intro-choice" id="intro-queue-choice" type="button">
@@ -404,6 +510,14 @@
             </div>
             <button class="overlay-close" id="help-close" type="button" aria-label="Tutup panduan">×</button>
           </div>
+          <div class="help-mission-box">
+            <h3>Apa fungsi game ini &amp; apa misinya?</h3>
+            <ul>
+              <li><b>Peranan anda:</b> Penyelaras Kaunter yang menjaga 2 kaunter aktif (1 pegawai + 1 kerani) supaya khidmat kekal lancar dan tenang.</li>
+              <li><b>3 syarat lulus Cabaran Syif:</b> (1) capai sasaran pelanggan dalam 2 minit, (2) elak tenaga mana-mana staf jatuh bawah had dengan menekan <b>Ganti</b>, (3) jangan biarkan terlalu ramai pelanggan beredar marah — tekan <b>Utamakan</b> untuk memanggil yang merah dahulu.</li>
+              <li><b>Beza 4 tab:</b> <b>Shift</b> = permainan utama dengan skor &amp; pingat · <b>Queue demo</b> = simulasi tontonan sahaja · <b>Explore</b> = lawatan pejabat 3D · <b>Cast</b> = senarai 17 staf.</li>
+            </ul>
+          </div>
           <div class="help-grid">
             <article>
               <h3>Shift · main permainan mini</h3>
@@ -429,6 +543,7 @@
           <div class="help-callout"><strong>Tip:</strong> Jika animasi kelihatan perlahan, peranti ini mungkin menggunakan WebGL perisian (SwiftShader/llvmpipe); status GPU tertera di bawah panel. Ini bukan kerosakan aplikasi.</div>
           <div class="overlay-actions">
             <button class="btn" id="help-close-2" type="button">Tutup</button>
+            <button class="btn" id="help-replay-tutorial" type="button">Ulang Tutorial</button>
             <button class="btn" id="help-open-queue" type="button">Buka Queue demo</button>
             <button class="btn btn-primary" id="help-open-shift" type="button">Buka Shift Challenge</button>
           </div>

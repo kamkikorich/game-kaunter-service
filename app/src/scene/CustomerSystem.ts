@@ -7,8 +7,8 @@ import type { Vec2 } from './navGrid';
 import type { QueueSnapshot, TicketSnapshot, TicketState } from '../sim/queue/types';
 import { CUSTOMER_ARCHETYPES } from '../data/roster';
 
-const WALK_SPEED = 1.72;
-const WALK_CLIP_SPEED = 1.06;
+const WALK_SPEED = 2.08;
+const WALK_CLIP_SPEED = 1.18;
 const ARRIVE_EPS = 0.075;
 const SEAT_SLIDE_SECONDS = 0.55;
 const YAW_SMOOTH = 10;
@@ -496,15 +496,87 @@ export class CustomerSystem {
     chip.texture.needsUpdate = true;
   }
 
-  /** Keep the floating mood chip in step with the ticket. Visible while waiting and during angry walkouts. */
+  private drawStatusChip(chip: MoodChipState, opts: { number: string; label: string; color: string; bg?: string }): void {
+    const { ctx } = chip;
+    const w = CHIP_W;
+    const h = CHIP_H;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = opts.bg ?? 'rgba(10, 18, 30, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(2, 2, w - 4, h - 4, 18);
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = opts.color;
+    ctx.beginPath();
+    ctx.roundRect(2, 2, w - 4, h - 4, 18);
+    ctx.stroke();
+
+    ctx.fillStyle = opts.color;
+    ctx.font = '800 24px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(opts.label, w / 2, 34);
+
+    ctx.fillStyle = '#f2f6fb';
+    ctx.font = '700 26px system-ui, sans-serif';
+    ctx.fillText(opts.number, w / 2, 68);
+    chip.texture.needsUpdate = true;
+  }
+
+  /** Keep the floating mood/status chip in step with the ticket. Visible while arriving, waiting, called, and exiting. */
   private syncMoodChip(actor: CustomerActor, ticket: TicketSnapshot): void {
-    const waiting = ticket.state === 'waiting';
-    const walkingOut = ticket.state === 'leaving' && ticket.walkout;
-    if (!waiting && !walkingOut) {
+    if (ticket.state === 'serving') {
       if (actor.moodChip) actor.moodChip.sprite.visible = false;
       return;
     }
     const chip = this.ensureMoodChip(actor);
+    if (ticket.state === 'checkin') {
+      const sig = `status|checkin|${ticket.number}`;
+      if (sig !== chip.sig) {
+        chip.sig = sig;
+        this.drawStatusChip(chip, {
+          number: ticket.number,
+          label: 'MASUK ↗',
+          color: '#7cc4fa',
+          bg: 'rgba(10, 24, 42, 0.86)',
+        });
+      }
+      chip.sprite.visible = true;
+      chip.sprite.scale.set(CHIP_WORLD_W * 0.96, CHIP_WORLD_H * 0.96, 1);
+      return;
+    }
+    if (ticket.state === 'called') {
+      const shortCounter = ticket.counterId === 'counter_2' ? '→ K2' : '→ K1';
+      const sig = `status|called|${ticket.number}|${shortCounter}`;
+      if (sig !== chip.sig) {
+        chip.sig = sig;
+        this.drawStatusChip(chip, {
+          number: ticket.number,
+          label: shortCounter,
+          color: '#f0cf8e',
+          bg: 'rgba(34, 24, 10, 0.9)',
+        });
+      }
+      chip.sprite.visible = true;
+      chip.sprite.scale.set(CHIP_WORLD_W * 1.0, CHIP_WORLD_H * 1.0, 1);
+      return;
+    }
+    const walkingOut = ticket.state === 'leaving' && ticket.walkout;
+    if (ticket.state === 'leaving' && !walkingOut) {
+      const sig = `status|leaving|${ticket.number}`;
+      if (sig !== chip.sig) {
+        chip.sig = sig;
+        this.drawStatusChip(chip, {
+          number: ticket.number,
+          label: '✓ KELUAR',
+          color: '#7bd0a5',
+          bg: 'rgba(10, 30, 24, 0.88)',
+        });
+      }
+      chip.sprite.visible = true;
+      chip.sprite.scale.set(CHIP_WORLD_W * 0.96, CHIP_WORLD_H * 0.96, 1);
+      return;
+    }
     const prioritized = ticket.priorityRank > 0;
     const mood: ChipMood = walkingOut ? 'angry' : ticket.mood;
     const sig = `${ticket.number}|${Math.round(ticket.patience)}|${mood}|${ticket.priorityNeed ? 1 : 0}|${prioritized ? 1 : 0}|${walkingOut ? 1 : 0}`;
@@ -618,10 +690,15 @@ export class CustomerSystem {
     });
   }
 
-  update(dtRaw: number, animationStride = 1): void {
+  update(dtRaw: number, animationStride = 1, speedScale = 1): void {
     const dt = Math.min(Math.max(dtRaw, 0), MAX_DT);
     if (dt <= 0) return;
-    for (const actor of this.actors.values()) actor.animator.update(dt, animationStride);
+    const moveScale = Math.max(0.5, Math.min(2.5, speedScale));
+    const moveDt = dt * moveScale;
+    for (const actor of this.actors.values()) {
+      const isWalking = !actor.seated && !actor.seating && actor.waypoints.length > 0 && actor.wpIndex < actor.waypoints.length;
+      actor.animator.update(isWalking ? moveDt : dt, animationStride);
+    }
     // Mood chip presentation: bob gently, sit lower over seated guests, pulse when angry.
     const now = performance.now() / 1000;
     for (const actor of this.actors.values()) {
@@ -648,7 +725,7 @@ export class CustomerSystem {
           z: actor.seating.from.z + (to.z - actor.seating.from.z) * ease,
         };
         this.setPosition(actor, p);
-        actor.container.rotation.y += angleDelta(actor.container.rotation.y, actor.desiredYaw) * (1 - Math.exp(-YAW_SMOOTH * dt));
+        actor.container.rotation.y += angleDelta(actor.container.rotation.y, actor.desiredYaw) * (1 - Math.exp(-YAW_SMOOTH * moveDt));
         if (t >= 1) {
           actor.seating = null;
           actor.seated = true;
@@ -658,7 +735,7 @@ export class CustomerSystem {
       }
       // Path following.
       if (actor.waypoints.length > 0 && actor.wpIndex < actor.waypoints.length) {
-        let remaining = WALK_SPEED * dt;
+        let remaining = WALK_SPEED * moveDt;
         let guard = 0;
         let lastDir: Vec2 | null = null;
         while (remaining > 0 && actor.wpIndex < actor.waypoints.length && guard < 6) {
@@ -686,14 +763,14 @@ export class CustomerSystem {
         }
         if (lastDir) {
           const targetYaw = Math.atan2(lastDir.x, lastDir.z);
-          actor.container.rotation.y += angleDelta(actor.container.rotation.y, targetYaw) * (1 - Math.exp(-YAW_SMOOTH * dt));
+          actor.container.rotation.y += angleDelta(actor.container.rotation.y, targetYaw) * (1 - Math.exp(-YAW_SMOOTH * moveDt));
         }
         if (actor.wpIndex >= actor.waypoints.length) {
           this.finishPath(actor);
         }
       } else if (actor.arrived) {
         // Turn smoothly to face the seat / counter / kiosk.
-        actor.container.rotation.y += angleDelta(actor.container.rotation.y, actor.desiredYaw) * (1 - Math.exp(-YAW_SMOOTH * dt));
+        actor.container.rotation.y += angleDelta(actor.container.rotation.y, actor.desiredYaw) * (1 - Math.exp(-YAW_SMOOTH * moveDt));
       }
     }
     this.separateWalkers();

@@ -55,6 +55,16 @@ export const CAMERA_VIEWS: CameraViewDef[] = [
     gameOnly: true,
   },
   {
+    id: 'lobby_flow',
+    name: 'Lobi & pintu masuk',
+    short: 'Pintu & Lobi',
+    description: 'Pandangan luas yang memaparkan pelanggan berjalan masuk dan keluar melalui pintu utama serta dilayan di kedua-dua kaunter.',
+    cam: [7.4, 2.6, 5.2],
+    target: [-0.8, 1.05, 5.1],
+    fov: 56,
+    gameOnly: true,
+  },
+  {
     id: 'staff',
     name: 'Staff work floor',
     short: 'Staff floor',

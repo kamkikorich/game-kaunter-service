@@ -572,6 +572,29 @@ export class QueueSimulation {
     else this.counterExpertise.delete(counterId);
   }
 
+  /** Adjust a waiting ticket's patience (used by Shift training moments). Clamped to [8, 100]. */
+  adjustTicketPatience(ticketId: string, delta: number): boolean {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket || ticket.state !== 'waiting' || !Number.isFinite(delta)) return false;
+    ticket.patience = round2(Math.max(8, Math.min(100, ticket.patience + delta)));
+    const cfg = this.scenario.patience;
+    if (cfg) {
+      if (ticket.patience < cfg.angryAt) ticket.moodEventLevel = 2;
+      else if (ticket.patience < cfg.restlessAt) ticket.moodEventLevel = 1;
+      else ticket.moodEventLevel = 0;
+    }
+    return true;
+  }
+
+  /** Adjust patience for every currently waiting guest; returns the count of affected guests. */
+  adjustAllWaitingPatience(delta: number): number {
+    let count = 0;
+    for (const ticket of this.tickets.values()) {
+      if (ticket.state === 'waiting' && this.adjustTicketPatience(ticket.id, delta)) count += 1;
+    }
+    return count;
+  }
+
   setCounterServiceMultiplier(counterId: string, multiplier: number): void {
     if (!this.counters.some((c) => c.id === counterId)) throw new Error(`Unknown counter: ${counterId}`);
     const clamped = Number.isFinite(multiplier) ? Math.min(3, Math.max(1, multiplier)) : 1;

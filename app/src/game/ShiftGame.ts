@@ -6,6 +6,16 @@
  * numbers are invented for the fictional training prototype and must not be read as PERKESO policy.
  */
 import type { CounterRole, CounterSnapshot, QueueSimulation, QueueSnapshot } from '../sim/queue';
+import {
+  SHIFT_MOMENT_DEFINITIONS,
+  buildShiftDebrief,
+  type ShiftDebriefItem,
+  type ShiftMoment,
+  type ShiftMomentOutcome,
+  type ShiftMomentQuality,
+} from './shiftMoments';
+
+export type { ShiftDebriefItem, ShiftMoment, ShiftMomentOutcome, ShiftMomentQuality };
 
 export interface ShiftEligibleStaff {
   id: string;
@@ -172,6 +182,8 @@ export interface ShiftScoreBreakdown {
   walkoutPenalty: number;
   /** +priorityNeedBonus × priority-needs guests served mesra, −extra for their walkouts. */
   priorityNeedAdjustment: number;
+  /** Bonus/penalty from Hiver-inspired training moments (HEARD, Curveball, Branch Point). */
+  serviceSkillBonus: number;
   total: number;
 }
 
@@ -192,6 +204,9 @@ export interface ShiftResult {
   walkoutsAllowed: number;
   score: ShiftScoreBreakdown;
   medals: ShiftMedal[];
+  momentsAnswered: number;
+  momentsBest: number;
+  debrief: ShiftDebriefItem[];
 }
 
 /** Waiting-guest row for the queue panel: what the player needs to decide on. */
@@ -228,7 +243,19 @@ export interface ShiftState {
   waitingGuests: ShiftWaitingView[];
   counters: ShiftCounterView[];
   staff: ShiftStaffStatus[];
+  activeMoment: ShiftMoment | null;
+  momentsAnswered: number;
+  momentsBest: number;
   result: ShiftResult | null;
+}
+
+export interface ShiftMomentResolution {
+  ok: boolean;
+  message: string;
+  quality?: ShiftMomentQuality;
+  scoreDelta?: number;
+  patienceDelta?: number;
+  technique?: string;
 }
 
 export interface ShiftRotationResult {
@@ -255,6 +282,10 @@ export class ShiftGame {
   private rotationsUsed = 0;
   private priorityUsed = 0;
   private minCounterEnergy = 0;
+  private triggeredMoments = new Set<string>();
+  private activeMomentValue: ShiftMoment | null = null;
+  private momentOutcomes: ShiftMomentOutcome[] = [];
+  private momentBonusScore = 0;
   private resultValue: ShiftResult | null = null;
 
   constructor(sim: QueueSimulation, eligible: EligibilityMap, config: ShiftGameConfig = SHIFT_GAME_CONFIG) {
@@ -348,6 +379,10 @@ export class ShiftGame {
     this.rotationsUsed = 0;
     this.priorityUsed = 0;
     this.minCounterEnergy = this.config.staminaMax;
+    this.triggeredMoments.clear();
+    this.activeMomentValue = null;
+    this.momentOutcomes = [];
+    this.momentBonusScore = 0;
     this.resultValue = null;
     this.phaseValue = 'running';
     this.applyPaces();
@@ -384,8 +419,82 @@ export class ShiftGame {
     }
     this.observeCounterEnergy(snap);
     this.applyPaces();
+    this.updateMoments(snap, used);
     const everyoneGone = snap.stats.arrivalsComplete && snap.stats.active === 0;
     if (this.elapsed >= this.config.durationSeconds - 1e-6 || everyoneGone) this.finish(snap);
+  }
+
+  private updateMoments(snap: QueueSnapshot, usedSeconds: number): void {
+    if (this.activeMomentValue) {
+      this.activeMomentValue = {
+        ...this.activeMomentValue,
+        remainingSeconds: Math.max(0, Math.round((this.activeMomentValue.remainingSeconds - usedSeconds) * 10) / 10),
+      };
+      // Expired unanswered moments close neutrally (no penalty) so passive balance stays intact.
+      if (this.activeMomentValue.remainingSeconds <= 0) this.activeMomentValue = null;
+      return;
+    }
+    const waiting = snap.tickets
+      .filter((t) => t.state === 'waiting')
+      .sort((a, b) => a.patience - b.patience);
+    for (const def of SHIFT_MOMENT_DEFINITIONS) {
+      if (this.triggeredMoments.has(def.id)) continue;
+      if (this.elapsed + 1e-6 < def.triggerAt) continue;
+      if (def.scope === 'target' && waiting.length === 0) continue;
+      this.triggeredMoments.add(def.id);
+      const target = def.scope === 'target' ? waiting[0] : undefined;
+      this.activeMomentValue = {
+        id: def.id,
+        kind: def.kind,
+        badge: def.badge,
+        title: def.title,
+        emotionTag: def.emotionTag,
+        prompt: target ? `[${target.number}] ${def.prompt}` : def.prompt,
+        triggerAt: def.triggerAt,
+        durationSeconds: def.durationSeconds,
+        scope: def.scope,
+        ticketId: target?.id,
+        ticketNumber: target?.number,
+        remainingSeconds: def.durationSeconds,
+        options: def.options.map((o) => ({ ...o })),
+      };
+      break;
+    }
+  }
+
+  /** Answer the active Hiver training moment (HEARD Hot Seat, Curveball, or Branch Point). */
+  resolveMoment(optionId: string): ShiftMomentResolution {
+    if (this.phaseValue !== 'running' || !this.activeMomentValue) {
+      return { ok: false, message: 'Tiada kad keputusan aktif.' };
+    }
+    const moment = this.activeMomentValue;
+    const option = moment.options.find((o) => o.id === optionId);
+    if (!option) return { ok: false, message: 'Pilihan tidak sah.' };
+    if (moment.scope === 'all_waiting') {
+      this.sim.adjustAllWaitingPatience(option.patienceDelta);
+    } else if (moment.ticketId) {
+      const updated = this.sim.adjustTicketPatience(moment.ticketId, option.patienceDelta);
+      if (!updated) this.sim.adjustAllWaitingPatience(Math.round(option.patienceDelta * 0.5));
+    }
+    this.momentBonusScore += option.scoreDelta;
+    this.momentOutcomes.push({
+      momentId: moment.id,
+      title: moment.title,
+      technique: option.toneTag,
+      quality: option.quality,
+      scoreDelta: option.scoreDelta,
+      patienceDelta: option.patienceDelta,
+      coachTip: option.coachTip,
+    });
+    this.activeMomentValue = null;
+    return {
+      ok: true,
+      message: option.feedback,
+      quality: option.quality,
+      scoreDelta: option.scoreDelta,
+      patienceDelta: option.patienceDelta,
+      technique: option.toneTag,
+    };
   }
 
   /** Projected score for any snapshot; the same formula is used live and at the end of the shift. */
@@ -396,7 +505,15 @@ export class ShiftGame {
     const priorityNeedAdjustment =
       snap.stats.priorityNeedServedWell * this.config.priorityNeedBonus -
       snap.stats.priorityNeedWalkouts * this.config.priorityNeedWalkoutPenalty;
-    return { servePoints, moodBonus, walkoutPenalty, priorityNeedAdjustment, total: servePoints + moodBonus + walkoutPenalty + priorityNeedAdjustment };
+    const serviceSkillBonus = this.momentBonusScore;
+    return {
+      servePoints,
+      moodBonus,
+      walkoutPenalty,
+      priorityNeedAdjustment,
+      serviceSkillBonus,
+      total: servePoints + moodBonus + walkoutPenalty + priorityNeedAdjustment + serviceSkillBonus,
+    };
   }
 
   private medalsFor(passed: boolean, walkouts: number, avgWait: number | null, counterEnergy: number): ShiftMedal[] {
@@ -413,6 +530,7 @@ export class ShiftGame {
 
   private finish(snap: QueueSnapshot): void {
     this.phaseValue = 'ended';
+    this.activeMomentValue = null;
     this.observeCounterEnergy(snap);
     const counterEnergy = this.minCounterEnergy;
     const avgWait = snap.stats.avgWaitSeconds;
@@ -426,6 +544,20 @@ export class ShiftGame {
       if (avgWait !== null && avgWait <= this.config.calmWaitTarget) stars += 1;
       if (counterEnergy >= this.config.calmEnergyTarget) stars += 1;
     }
+    const momentsAnswered = this.momentOutcomes.length;
+    const momentsBest = this.momentOutcomes.filter((o) => o.quality === 'best').length;
+    const debrief = buildShiftDebrief({
+      passed,
+      served: snap.stats.completed,
+      targetServed: this.config.targetServed,
+      minCounterEnergy: counterEnergy,
+      energyRequired: this.config.minEnergyToPass,
+      walkouts: snap.stats.walkouts,
+      walkoutsAllowed: this.config.maxWalkouts,
+      avgWaitSeconds: avgWait,
+      calmWaitTarget: this.config.calmWaitTarget,
+      outcomes: this.momentOutcomes,
+    });
     this.resultValue = {
       served: snap.stats.completed,
       targetServed: this.config.targetServed,
@@ -442,6 +574,9 @@ export class ShiftGame {
       walkoutsAllowed: this.config.maxWalkouts,
       score: this.scoreFor(snap),
       medals: this.medalsFor(passed, snap.stats.walkouts, avgWait, counterEnergy),
+      momentsAnswered,
+      momentsBest,
+      debrief,
     };
   }
 
@@ -556,6 +691,9 @@ export class ShiftGame {
         atCounter: atCounter.has(s.id),
         counterId: atCounter.get(s.id) ?? null,
       })),
+      activeMoment: this.activeMomentValue ? { ...this.activeMomentValue, options: this.activeMomentValue.options.map((o) => ({ ...o })) } : null,
+      momentsAnswered: this.momentOutcomes.length,
+      momentsBest: this.momentOutcomes.filter((o) => o.quality === 'best').length,
       result: this.resultValue,
     };
   }

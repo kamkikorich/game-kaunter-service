@@ -83,6 +83,10 @@ export class OfficeScene {
   private rectLights: THREE.RectAreaLight[] = [];
   private cameraTween: CameraTween | null = null;
   private topMode = false;
+  private baseFov = 60;
+  private lastCompact = false;
+  private lastPortrait = false;
+  private manualOrbit = false;
   private resizeObserver: ResizeObserver;
   private baseExposure = 1.0;
   private readonly blobShadows: BlobShadowSystem;
@@ -131,14 +135,21 @@ export class OfficeScene {
     this.controls.minPolarAngle = 0.12;
     this.controls.maxPolarAngle = Math.PI * 0.53;
     this.controls.screenSpacePanning = true;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
     this.controls.addEventListener('start', () => {
       this.cameraTween = null;
+      this.manualOrbit = true;
       this.controls.enabled = !this.topMode;
       this.onOrbitStart?.();
     });
     this.setupSky();
     this.setupLights();
     this.resize();
+    this.lastCompact = this.isCompactViewport();
+    this.lastPortrait = this.isPortraitViewport();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.applyQualitySettings(quality);
@@ -218,13 +229,93 @@ export class OfficeScene {
     }
   }
 
+  private isCompactViewport(): boolean {
+    return this.container.clientWidth <= 880;
+  }
+
+  private isPortraitViewport(): boolean {
+    return this.container.clientWidth < Math.max(1, this.container.clientHeight);
+  }
+
+  private responsiveFov(baseFov: number, isTop = false): number {
+    const aspect = Math.max(0.42, this.container.clientWidth / Math.max(1, this.container.clientHeight));
+    if (aspect >= 1.15) return baseFov;
+    const refAspect = 1.38;
+    const hHalfTan = Math.tan(THREE.MathUtils.degToRad(baseFov) / 2) * refAspect;
+    const targetFov = THREE.MathUtils.radToDeg(2 * Math.atan(hHalfTan / Math.max(aspect, 0.46)));
+    return Math.min(isTop ? 68 : 90, Math.max(baseFov, targetFov));
+  }
+
+  private resolveViewPose(def: CameraViewDef): { pos: THREE.Vector3; target: THREE.Vector3; fov: number } {
+    const compact = this.isCompactViewport();
+    const aspect = Math.max(0.42, this.container.clientWidth / Math.max(1, this.container.clientHeight));
+    if (!compact) {
+      return {
+        pos: new THREE.Vector3(...def.cam),
+        target: new THREE.Vector3(...def.target),
+        fov: def.fov,
+      };
+    }
+    if (def.id === 'shift') {
+      if (aspect < 1) {
+        return {
+          pos: new THREE.Vector3(0, 2.15, 8.55),
+          target: new THREE.Vector3(0, 0.15, 1.6),
+          fov: this.responsiveFov(def.fov),
+        };
+      }
+      return {
+        pos: new THREE.Vector3(1.4, 1.85, 8.35),
+        target: new THREE.Vector3(1.1, 0.95, 1.6),
+        fov: this.responsiveFov(def.fov),
+      };
+    }
+    if (def.id === 'lobby_flow') {
+      if (aspect < 1) {
+        return {
+          pos: new THREE.Vector3(7.2, 2.62, 5.4),
+          target: new THREE.Vector3(-0.6, 0.3, 5.0),
+          fov: this.responsiveFov(def.fov),
+        };
+      }
+      return {
+        pos: new THREE.Vector3(7.5, 2.6, 5.1),
+        target: new THREE.Vector3(-0.2, 0.95, 5.0),
+        fov: this.responsiveFov(def.fov),
+      };
+    }
+    if (def.id === 'top') {
+      return {
+        pos: new THREE.Vector3(0, 36, 0.0001),
+        target: new THREE.Vector3(0, 0, -0.5),
+        fov: this.responsiveFov(def.fov, true),
+      };
+    }
+    return {
+      pos: new THREE.Vector3(...def.cam),
+      target: new THREE.Vector3(...def.target),
+      fov: this.responsiveFov(def.fov),
+    };
+  }
+
   resize(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
+    const compact = this.isCompactViewport();
+    const portrait = this.isPortraitViewport();
+    const layoutChanged = compact !== this.lastCompact || portrait !== this.lastPortrait;
+    this.lastCompact = compact;
+    this.lastPortrait = portrait;
     this.renderer.setPixelRatio(this.effectivePixelRatio());
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    if (!this.cameraTween) {
+      this.camera.fov = this.responsiveFov(this.baseFov, this.topMode);
+    }
     this.camera.updateProjectionMatrix();
+    if (layoutChanged && !this.manualOrbit && !this.cameraTween && (this.currentViewId === 'shift' || this.currentViewId === 'top' || this.currentViewId === 'lobby_flow')) {
+      this.setView(this.currentViewId, { instant: true, silent: true });
+    }
   }
 
   private pixelCapFor(q: QualityLevel): number {
@@ -430,15 +521,18 @@ export class OfficeScene {
     if (!def) return;
     const wasTop = this.topMode;
     this.currentViewId = def.id;
+    this.baseFov = def.fov;
+    this.manualOrbit = false;
     this.cameraTween = null;
+    const pose = this.resolveViewPose(def);
     if (def.top) {
       this.topMode = true;
       this.controls.enabled = false;
       this.camera.up.set(0, 0, -1);
-      this.camera.position.set(def.cam[0], def.cam[1], def.cam[2]);
-      this.camera.fov = def.fov;
+      this.camera.position.copy(pose.pos);
+      this.camera.fov = pose.fov;
       this.camera.updateProjectionMatrix();
-      this.camera.lookAt(def.target[0], def.target[1], def.target[2]);
+      this.camera.lookAt(pose.target);
       this.setCutaway(true, true);
       if (!opts.silent) this.onViewChanged?.(def.id, true);
       return;
@@ -447,12 +541,12 @@ export class OfficeScene {
     this.topMode = false;
     this.camera.up.set(0, 1, 0);
     this.setCutaway(Boolean(def.cutaway), true);
-    const toPos = new THREE.Vector3(...def.cam);
-    const toTarget = new THREE.Vector3(...def.target);
+    const toPos = pose.pos;
+    const toTarget = pose.target;
     if (instant) {
       this.camera.position.copy(toPos);
       this.controls.target.copy(toTarget);
-      this.camera.fov = def.fov;
+      this.camera.fov = pose.fov;
       this.camera.updateProjectionMatrix();
       this.camera.lookAt(toTarget);
       this.controls.enabled = true;
@@ -469,7 +563,7 @@ export class OfficeScene {
         fromTarget,
         toTarget,
         fromFov: this.camera.fov,
-        toFov: def.fov,
+        toFov: pose.fov,
         start: performance.now(),
         duration: opts.duration ?? 1050,
       };
@@ -477,7 +571,7 @@ export class OfficeScene {
     if (!opts.silent) this.onViewChanged?.(def.id, Boolean(def.cutaway));
   }
 
-  update(dt: number): void {
+  update(dt: number, speedScale = 1): void {
     if (this.cameraTween) {
       const t = Math.min(1, (performance.now() - this.cameraTween.start) / this.cameraTween.duration);
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -496,7 +590,7 @@ export class OfficeScene {
     }
     const animationStride = qualityPreset(this.quality).animationStride;
     this.staffSystem?.update(dt, animationStride);
-    this.customerSystem?.update(dt, animationStride);
+    this.customerSystem?.update(dt, animationStride, speedScale);
     this.blobShadows.update();
   }
 

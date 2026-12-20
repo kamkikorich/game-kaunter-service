@@ -28,8 +28,11 @@ function result(overrides: Partial<ShiftResult> = {}): ShiftResult {
     activeRemaining: 10,
     walkouts: 0,
     walkoutsAllowed: 2,
-    score: { servePoints: 1000, moodBonus: 500, walkoutPenalty: 0, priorityNeedAdjustment: 0, total: 1500 },
+    score: { servePoints: 1000, moodBonus: 500, walkoutPenalty: 0, priorityNeedAdjustment: 0, serviceSkillBonus: 0, total: 1500 },
     medals: [],
+    momentsAnswered: 0,
+    momentsBest: 0,
+    debrief: [],
     ...overrides,
   };
 }
