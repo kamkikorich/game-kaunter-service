@@ -225,3 +225,7 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
 ## Frontal 2.5D camera (2026-12-21)
 - Replaced the tilted oblique projection with an elevated symmetric frontal view: horizontal edges stay level, the entrance is centered, and rear depth narrows gently. Removed angled floor/desk signage, made walls balanced, increased character scale, and aligned all click targets to the shared projection.
 - Kept the existing simulation and optional GPU mode unchanged. Production build and 58 unit tests pass, including four new camera geometry tests. Desktop browser preview visually confirmed the level floor and centered entrance. Portrait layout updated; real handset and GPU performance not rebenchmarked.
+
+## Mobile quick play (2026-12-21)
+- Portrait Canvas play has a permanent thumb-friendly action area, starts at Latihan unless an explicit difficulty is supplied, recommends eligible relief by stamina and matching expertise, and selects the least patient unprioritized waiting guest. The full console remains available. All actions use existing ShiftGame rules and budgets.
+- Desktop remains unchanged; landscape retains the full console. 58 unit tests and production build pass. Browser preview at 390×844 and 320×640 via sized frames confirmed the layout; 390px test verified starting, rotating, prioritizing, pausing and returning from the full console. Added automated touch regression script, but local Chromium executable was unavailable; physical iOS/Android verification remains outstanding.

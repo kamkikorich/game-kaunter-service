@@ -117,7 +117,7 @@ let scenarioId = initialScenario;
 const initialDifficulty = params.get('difficulty');
 const startingDifficulty: ShiftDifficultyId = SHIFT_DIFFICULTIES.some((d) => d.id === initialDifficulty)
   ? (initialDifficulty as ShiftDifficultyId)
-  : 'standard';
+  : lightweightMode && window.matchMedia('(max-width: 880px) and (orientation: portrait)').matches ? 'practice' : 'standard';
 let activeShiftDifficultyId: ShiftDifficultyId = startingDifficulty;
 let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
@@ -377,7 +377,12 @@ function isMobileLayout(): boolean {
   return window.innerWidth <= 880;
 }
 
+function isQuickMobile(): boolean {
+  return lightweightMode && window.matchMedia('(max-width: 880px) and (orientation: portrait)').matches;
+}
+
 function setPanelCollapsed(collapsed: boolean): void {
+  if (isQuickMobile()) document.body.dataset.mobileDetails = collapsed ? '0' : '1';
   const panel = document.querySelector<HTMLElement>('.panel');
   if (!panel) return;
   panel.classList.toggle('is-collapsed', collapsed);
@@ -433,6 +438,7 @@ function bindMobilePanelControls(): void {
   });
   document.getElementById('mobile-btn-help')?.addEventListener('click', () => openOverlay('help'));
   window.addEventListener('resize', () => {
+    if (shiftGame && activeTab === 'shift') renderShiftUI();
     if (!isMobileLayout() && panel?.classList.contains('is-expanded')) setSheetExpanded(false);
   });
 }
@@ -480,6 +486,7 @@ function setTab(tab: TabId): void {
     viewBeforeShift = null;
   }
   activeTab = tab;
+  if (isQuickMobile() && tab !== 'shift') setPanelCollapsed(false);
   document.body.dataset.tab = tab;
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => {
     const on = b.dataset.tab === tab;
@@ -582,6 +589,7 @@ function dismissIntro(mode: 'queue' | 'explore'): void {
 
 function startShiftFromIntro(): void {
   hideOverlay('intro', false);
+  if (isQuickMobile()) setPanelCollapsed(true);
   setTab('shift');
   startShift();
   document.getElementById('tab-btn-shift')?.focus();
@@ -850,7 +858,7 @@ function startShift(): void {
   updatePlayUi();
   renderQueueUI();
   renderShiftUI();
-  if (!tutorialSeen() && !tutorialActive) {
+  if (!isQuickMobile() && !tutorialSeen() && !tutorialActive) {
     paused = true;
     updatePlayUi();
     startTutorial();
@@ -911,6 +919,31 @@ window.addEventListener('pointerdown', () => sounds.unlock(), { passive: true })
 window.addEventListener('keydown', () => sounds.unlock());
 
 function bindShiftControls(): void {
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(([entry]) => {
+      if (entry?.target instanceof HTMLElement && entry.target.offsetHeight) {
+        document.body.style.setProperty('--mobile-dock-height', entry.target.offsetHeight + 'px');
+      }
+    }).observe($('mobile-play'));
+  }
+  $('mp-details').addEventListener('click', () => { setPanelCollapsed(false); setSheetExpanded(true); });
+  $('mp-difficulty').addEventListener('click', (event) => {
+    const b = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-mp-level]');
+    if (b && !b.disabled) selectShiftDifficulty(b.dataset.mpLevel ?? 'practice');
+  });
+  for (const i of [0,1]) $('mp-rotate-'+i).addEventListener('click', () => {
+    const b = $<HTMLButtonElement>('mp-rotate-'+i);
+    if (!b.disabled && b.dataset.staff && b.dataset.counter) void rotateShiftStaff(b.dataset.counter, b.dataset.staff);
+  });
+  $('mp-priority').addEventListener('click', () => {
+    const b = $<HTMLButtonElement>('mp-priority');
+    if (!b.disabled && b.dataset.ticket && shiftGame) {
+      const result = shiftGame.prioritize(b.dataset.ticket);
+      shiftMessageText = result.message;
+      if (result.ok) sounds.play('prioritize');
+      renderShiftUI();
+    }
+  });
   $('shift-start').addEventListener('click', () => {
     if (shiftGame?.phase === 'running') return;
     startShift();
@@ -1534,6 +1567,7 @@ function endTutorial(root: HTMLElement): void {
   root.remove();
   document.querySelectorAll('.coach-target').forEach((el) => el.classList.remove('coach-target'));
   if (isMobileLayout()) setSheetExpanded(false);
+  if (isQuickMobile()) setPanelCollapsed(true);
   if (shiftGame?.phase === 'running' && paused) {
     paused = false;
     updatePlayUi();
@@ -1558,7 +1592,7 @@ function startTutorial(): void {
   const pane = document.getElementById('pane-shift');
   if (!pane || tutorialActive) return;
   tutorialActive = true;
-  if (isMobileLayout()) setSheetExpanded(true);
+  if (isMobileLayout()) { setPanelCollapsed(false); setSheetExpanded(true); }
   const root = document.createElement('div');
   root.className = 'coach-layer';
   pane.appendChild(root);
@@ -1697,6 +1731,46 @@ function hearShiftEvents(): void {
   }
 }
 
+function renderQuickMobile(state: ShiftState): void {
+  if (!isQuickMobile()) return;
+  const canAct = state.phase === 'running' && !paused && !shiftRotating && !state.activeMoment;
+  $('mp-level').textContent = currentShiftDifficulty().label;
+  $('mp-score').textContent = state.liveScore + ' mata';
+  $('mp-rotations').textContent = state.rotationsLeft + ' pertukaran lagi';
+  $('mp-priorities').textContent = state.priorityLeft + ' keutamaan lagi';
+  $('mp-message').textContent = state.result
+    ? (state.result.passed ? 'Syabas! Syif lulus' : 'Syif tamat, cuba lagi') + ' · ' + '★'.repeat(state.result.stars) + ' · ' + state.served + '/' + state.targetServed + ' pelanggan'
+    : shiftMessageText || (state.phase === 'briefing' ? 'Pilih tahap, tekan Mula. Pelanggan dilayan automatik.' : 'Ganti staf sebelum tenaga terlalu rendah. Utamakan pelanggan yang hampir marah.');
+  $('mp-difficulty').hidden = state.phase === 'running';
+  document.querySelectorAll<HTMLButtonElement>('[data-mp-level]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.mpLevel === activeShiftDifficultyId));
+    b.disabled = state.phase === 'running';
+  });
+  const stamina = new Map(state.staff.map(s => [s.id, s]));
+  for (const [i,c] of state.counters.entries()) {
+    const b=$<HTMLButtonElement>('mp-rotate-'+i);
+    const category = snapshot?.tickets.find(t => t.number === c.ticketNumber)?.category;
+    const options = c.options.filter(o => !stamina.get(o.id)?.atCounter && shiftGame?.canRotate(c.id,o.id).ok)
+      .sort((a,b) => {
+        const rank=(o: typeof a) => (stamina.get(o.id)?.stamina ?? 0) + (category && o.expertise.includes(category) ? 15 : 0);
+        return rank(b)-rank(a);
+      });
+    const relief=options[0];
+    b.dataset.counter=c.id; b.dataset.staff=relief?.id ?? '';
+    b.dataset.warn= c.stamina < (shiftGame?.config.minEnergyToPass ?? 35)+15 ? 'yes' : 'no';
+    $('mp-energy-'+i).textContent=Math.round(c.stamina)+'%';
+    $('mp-fill-'+i).style.width=Math.max(0,Math.min(100,c.stamina))+'%';
+    $('mp-relief-'+i).textContent=relief ? 'Ganti · '+relief.shortName : 'Ganti staf';
+    b.disabled=!canAct || state.rotationsLeft<=0 || !relief;
+  }
+  const guest=state.waitingGuests.filter(g=>!g.prioritized).sort((a,b)=>a.patience-b.patience || Number(b.priorityNeed)-Number(a.priorityNeed))[0];
+  const priority=$<HTMLButtonElement>('mp-priority');
+  priority.dataset.ticket=guest?.ticketId??'';
+  priority.disabled=!canAct || state.priorityLeft<=0 || !guest;
+  priority.dataset.warn=guest && guest.patience<40?'yes':'no';
+  $('mp-guest').textContent=guest ? guest.number+' · '+Math.round(guest.patience)+'% sabar' : 'Tiada pelanggan menunggu';
+}
+
 function renderShiftUI(): void {
   if (!sim || !shiftGame || sim.scenario.id !== 'shift') return;
   const state = shiftGame.getState();
@@ -1771,6 +1845,7 @@ function renderShiftUI(): void {
   updateShiftObjectives(state, cfg);
   renderShiftQueue(state);
   renderShiftMoment(state);
+  renderQuickMobile(state);
   $('shift-message').textContent = shiftMessageText;
 }
 
