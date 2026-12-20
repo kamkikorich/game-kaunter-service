@@ -2911,3 +2911,51 @@ body[data-tab='shift'] .caption {
 #pane-shift {
   position: relative;
 }
+/* Khidmat Bermakna campaign: small, touch-friendly cards within the shift console. */
+.service-story {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid rgba(87, 206, 183, .38);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(52, 150, 137, .19), rgba(12, 31, 49, .8));
+}
+.story-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: #e3faf3; font-size: 13px; font-weight: 800; }
+.story-head strong { color: #8be2cd; font-size: 11px; font-variant-numeric: tabular-nums; }
+.story-label { display: block; margin-bottom: 4px; color: #c4e0d9; font-size: 11px; }
+.story-select { width: 100%; min-height: 40px; padding: 8px; border: 1px solid #5b9089; border-radius: 8px; background: #102c3c; color: #f2faf7; font: inherit; font-size: 13px; }
+.story-select:focus-visible, .story-actions button:focus-visible, .story-welcome:focus-visible { outline: 2px solid #8be2cd; outline-offset: 2px; }
+#story-briefing h3 { margin: 12px 0 5px; font-size: 17px; color: #f2faf7; line-height: 1.25; }
+#story-briefing p, #story-active { margin: 6px 0 0; color: #d2e4e0; font-size: 12px; line-height: 1.48; }
+#story-briefing .story-tip { color: #bee7de; }
+.story-welcome { margin: 12px 0 0; min-height: 40px; width: 100%; color: #8be2cd; border-color: #5b9089; }
+.story-debrief { margin-top: 12px; padding: 10px; border-radius: 10px; background: rgba(76, 176, 153, .12); border: 1px solid rgba(91, 183, 159, .4); }
+.story-debrief h4 { margin: 0 0 6px; color: #a9edda; font-size: 13px; line-height: 1.4; }
+.story-debrief ul { list-style: none; margin: 6px 0 8px; padding: 0; font-size: 11px; line-height: 1.6; }
+.story-met { color: #a9edda; }
+.story-unmet { color: #ffbca6; }
+.story-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.story-actions .btn { min-height: 40px; flex: 1 1 140px; }
+#story-share-output { width: 100%; border: 1px solid #5b9089; border-radius: 8px; background: #102c3c; color: #f2faf7; font: inherit; font-size: 12px; padding: 8px; resize: vertical; }
+#story-share-status:not(:empty) { margin-top: 8px; color: #a9edda; }
+
+.mode-switch { color: #b9ece1; font: inherit; font-weight: 700; border: 1px solid #527c79; border-radius: 6px; background: #17393e; padding: 5px 8px; cursor: pointer; white-space: nowrap; }
+.mode-switch:focus-visible { outline: 2px solid #8be2cd; outline-offset: 2px; }
+body[data-mode="2d"] #tab-btn-explore, body[data-mode="2d"] #caption, body[data-mode="2d"] #labels, body[data-mode="2d"] #shift-hud { display: none; }
+body[data-mode="2d"] #loading-mode-switch { display: none; }
+body[data-mode="2d"] #perf-calls, body[data-mode="2d"] #perf-tri { display: none; }
+
+/* Persistent shift actions at the top of the compact console. */
+#pane-shift > .shift-controls {
+  position: sticky;
+  top: -1px;
+  z-index: 4;
+  padding: 5px 0 8px;
+  margin: 0 0 8px;
+  background: #102337;
+}
+#pane-shift > .shift-controls .btn { min-height: 40px; flex: 1; }
+.story-welcome.btn-primary { margin: 12px 0 8px; color: #142538; border-color: #e2b665; font-size: 13px; font-weight: 850; }
+body[data-mode="2d"] #chip-view { display: none; }
+
+body[data-mode="2d"] .perf-frame { display: none; }
+#shift-result { scroll-margin-top: 56px; }

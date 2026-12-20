@@ -136,3 +136,20 @@ Deep-dive notes: [SHIFT_GAME.md](docs/SHIFT_GAME.md), [RESEARCH.md](docs/RESEARC
 ### Licences and credits
 
 Original code, models, textures, signage, animation clips and documentation were created for this prototype. Character bases, rigs, skin and clothing topology originate from **MPFB / MakeHuman Community system assets (CC0)**; the MPFB add-on itself is GPL-3.0-or-later. Fonts: **Manrope** (SIL OFL 1.1). Libraries: Three.js, Vite, TypeScript, Vitest, glTF-Validator, Playwright (MIT / Apache-2.0 where applicable). Full details: [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Khidmat Bermakna — play the campaign
+
+A fictional public-service strategy game about people, patience, fair waiting and team wellbeing. Pick **Misi khidmat** in the welcome screen or Shift console and play four two-minute chapters. Workloads and targets are synthetic; human care matters more than a score.
+
+```bash
+cd app
+npm ci
+npm run build
+npm run preview
+```
+
+- Lightweight board (no GLB downloads): `http://127.0.0.1:4173/?mode=2d`
+- Campaign: `http://127.0.0.1:4173/?tab=shift&mode=2d&story=first-day`
+- 3D office: `http://127.0.0.1:4173/?mode=3d`
+
+Progress stays in your browser; result sharing copies only a fictional summary and challenge link. Local preview addresses work on the machine serving them, not as public links. No public deployment is enabled by this release. Refer to [public-release gates](docs/PUBLIC_RELEASE.md) before sharing externally.

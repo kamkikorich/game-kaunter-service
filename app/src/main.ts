@@ -2,6 +2,9 @@ import '@fontsource-variable/manrope';
 import './styles.css';
 import * as THREE from 'three';
 import { OfficeScene, detectGpu, QUALITY_LABELS, type QualityLevel } from './scene/OfficeScene';
+import { LiteBoard } from './scene/LiteBoard';
+import { chooseInitialQuality } from './scene/qualityDefaults';
+import { SERVICE_STORIES, serviceStory, evaluateServiceStory, serviceStoryShare, scenarioForServiceStory, parseStoryProgress, completeStory, serviceGoalTarget, SERVICE_STORY_PROGRESS_KEY } from './game/serviceStories';
 import { CAMERA_VIEWS, VIEW_BY_ID } from './scene/cameraViews';
 import { loadCharacterLibrary } from './scene/CharacterLibrary';
 import {
@@ -90,7 +93,12 @@ const TABS: TabId[] = ['shift', 'explore', 'queue', 'cast'];
 const QUALITIES: QualityLevel[] = ['high', 'balanced', 'lite'];
 
 const params = new URLSearchParams(window.location.search);
-const initialTab = TABS.includes(params.get('tab') as TabId) ? (params.get('tab') as TabId) : 'explore';
+const linkedStory = serviceStory(params.get('story') ?? '');
+let lightweightMode = params.get('mode') === '2d' || (params.get('mode') !== '3d' && !QUALITIES.includes(params.get('quality') as QualityLevel)
+  && (window.innerWidth <= 880 || window.matchMedia('(pointer: coarse)').matches));
+let liteBoard: LiteBoard | null = null;
+const requestedTab = TABS.includes(params.get('tab') as TabId) ? (params.get('tab') as TabId) : null;
+const initialTab: TabId = linkedStory ? 'shift' : lightweightMode && (!requestedTab || requestedTab === 'explore') ? 'shift' : requestedTab ?? 'explore';
 const initialView = VIEW_BY_ID.has(params.get('view') ?? '') ? (params.get('view') as string) : 'entrance';
 const initialScenario = initialTab === 'shift'
   ? 'shift'
@@ -109,13 +117,17 @@ const initialDifficulty = params.get('difficulty');
 const startingDifficulty: ShiftDifficultyId = SHIFT_DIFFICULTIES.some((d) => d.id === initialDifficulty)
   ? (initialDifficulty as ShiftDifficultyId)
   : 'standard';
-let activeShiftDifficultyId: ShiftDifficultyId = startingDifficulty;
+let activeStory = linkedStory;
+let storyProgress = parseStoryProgress(null);
+const STORY_STORAGE = SERVICE_STORY_PROGRESS_KEY;
+let activeShiftDifficultyId: ShiftDifficultyId = linkedStory?.difficulty ?? startingDifficulty;
 let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
 let snapshot: QueueSnapshot | null = null;
 let shiftGame: ShiftGame | null = null;
 let shiftRecords: ShiftRecordTable = {};
 let shiftRotating = false;
+let resultPresented = false;
 let shiftMessageText = '';
 const sounds = new SoundSystem();
 let lastHeardEventId = 0;
@@ -375,6 +387,7 @@ function updateShiftHud(): void {
 
 // ----------------------------------------------------------------------------- tabs & controls
 function setTab(tab: TabId): void {
+  if (lightweightMode && tab === 'explore') tab = 'shift';
   if (tab === 'shift' && activeTab !== 'shift' && scene && activeViewId !== SHIFT_VIEW_ID) {
     viewBeforeShift = activeViewId;
     officeSetView(SHIFT_VIEW_ID);
@@ -458,7 +471,21 @@ function trapOverlayFocus(event: KeyboardEvent, overlay: HTMLElement): void {
   }
 }
 
+function switchDisplayMode(mode: '2d' | '3d'): void {
+  if (shiftGame?.phase === 'running' && !window.confirm('Syif sedang berjalan. Tukar paparan dan mulakan syif semula?')) return;
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('mode', mode);
+  // Mode changes preserve the chosen challenge, not a partially completed run.
+  url.searchParams.set('tab', 'shift');
+  if (activeStory) url.searchParams.set('story', activeStory.id);
+  else url.searchParams.set('difficulty', activeShiftDifficultyId);
+  window.location.assign(url.href);
+}
+
 function dismissIntro(mode: 'queue' | 'explore'): void {
+  if (lightweightMode && mode === 'explore') { switchDisplayMode('3d'); return; }
   hideOverlay('intro', false);
   if (mode === 'queue') {
     setTab('queue');
@@ -478,6 +505,9 @@ function startShiftFromIntro(): void {
 }
 
 function bindOnboarding(): void {
+  $('mode-switch').addEventListener('click', () => switchDisplayMode(lightweightMode ? '3d' : '2d'));
+  $('loading-mode-switch').addEventListener('click', () => switchDisplayMode('2d'));
+  $('fatal-mode-switch').addEventListener('click', () => switchDisplayMode('2d'));
   $('btn-help').addEventListener('click', () => openOverlay('help'));
   const soundBtn = document.getElementById('btn-sound') as HTMLButtonElement | null;
   const syncSoundBtn = (): void => {
@@ -510,6 +540,12 @@ function bindOnboarding(): void {
   $('help').addEventListener('click', (event) => {
     if (event.target === $('help')) hideOverlay('help');
   });
+  $('intro-story-choice').addEventListener('click', () => {
+    hideOverlay('intro', false);
+    setTab('shift');
+    selectServiceStory(SERVICE_STORIES.find((story) => !storyProgress.includes(story.id))?.id ?? SERVICE_STORIES[0].id);
+    $('story-select').focus();
+  });
   $('intro-shift-choice').addEventListener('click', () => startShiftFromIntro());
   $('intro-queue-choice').addEventListener('click', () => dismissIntro('queue'));
   $('intro-explore-choice').addEventListener('click', () => dismissIntro('explore'));
@@ -530,6 +566,10 @@ function shiftStorage(): Storage | null {
 
 function loadShiftRecords(): void {
   shiftRecords = readShiftRecords(shiftStorage());
+  try { storyProgress = parseStoryProgress(shiftStorage()?.getItem(STORY_STORAGE) ?? null); } catch { /* storage optional */ }
+  const picker = $<HTMLSelectElement>('story-select');
+  for (const story of SERVICE_STORIES) picker.add(new Option(story.title, story.id));
+  picker.value = activeStory?.id ?? '';
 }
 
 function formatShiftRecord(record: ShiftRecord | undefined): string {
@@ -543,7 +583,13 @@ function formatShiftRecord(record: ShiftRecord | undefined): string {
 function recordShiftCompletion(): void {
   if (!shiftGame) return;
   const result = shiftGame.getState().result;
-  if (!result || !result.passed) return;
+  if (!result) return;
+  if (activeStory && evaluateServiceStory(activeStory, result).completed) {
+    storyProgress = completeStory(storyProgress, activeStory, result);
+    try { shiftStorage()?.setItem(STORY_STORAGE, JSON.stringify(storyProgress)); } catch { /* storage optional */ }
+  }
+  // Different campaign workloads must never overwrite free-shift difficulty records.
+  if (activeStory || !result.passed) return;
   const def = currentShiftDifficulty();
   const record = shiftRecordFromResult(def.id, result);
   if (!record) return;
@@ -603,7 +649,7 @@ function syncSceneToSim(resetCustomers: boolean): void {
 
 function initializeShiftSimulation(): void {
   scenarioId = 'shift';
-  sim = new QueueSimulation(scenarioById('shift'), simConfig);
+  sim = new QueueSimulation(scenarioForServiceStory(activeStory), simConfig);
   snapshot = sim.getSnapshot();
   shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
   shiftRotating = false;
@@ -630,23 +676,64 @@ function ensureShiftSetup(): ShiftGame | null {
   return shiftGame;
 }
 
-function selectShiftDifficulty(id: string): void {
+function selectServiceStory(id: string): void {
+  if (!sim || shiftGame?.phase === 'running') return;
+  activeStory = serviceStory(id);
+  selectShiftDifficulty(activeStory?.difficulty ?? activeShiftDifficultyId, true);
+}
+
+function renderServiceStory(state: ShiftState): void {
+  const picker = $<HTMLSelectElement>('story-select');
+  picker.value = activeStory?.id ?? '';
+  for (const option of picker.options) {
+    const story = serviceStory(option.value);
+    if (story) option.textContent = `${storyProgress.includes(story.id) ? '✓ ' : ''}${story.title}`;
+  }
+  $('story-progress').textContent = `${storyProgress.length} / ${SERVICE_STORIES.length} selesai`;
+  $('service-story').hidden = state.phase === 'running' && !activeStory;
+  $('story-picker').hidden = state.phase === 'running';
+  const brief = $('story-briefing');
+  brief.hidden = !activeStory || state.phase !== 'briefing';
+  brief.innerHTML = activeStory && state.phase === 'briefing'
+    ? `<h3>${esc(activeStory.title)}</h3><p class="story-tip">${esc(activeStory.subtitle)}</p><p>${esc(activeStory.briefing)}</p><p class="story-tip"><strong>Strategi:</strong> ${esc(activeStory.hint)}</p><p class="story-tip"><strong>Matlamat misi:</strong> ${activeStory.goals.map(g => esc(g.label + ' ' + serviceGoalTarget(g))).join(' · ')}</p>` : '';
+  const active = $('story-active');
+  active.hidden = !activeStory || state.phase === 'briefing';
+  const extraGoals = activeStory?.goals.filter(g => g.metric === 'avgWaitSeconds' || (g.metric === 'minCounterEnergy' && g.value > shiftGame!.config.minEnergyToPass)) ?? [];
+  active.textContent = activeStory ? [activeStory.title, ...extraGoals.map(g => g.label + ' ' + serviceGoalTarget(g))].join(' · ') : '';
+}
+
+function shareCurrentStory(): void {
+  const result = shiftGame?.getState().result;
+  if (!result) return;
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('tab', 'shift');
+  if (lightweightMode) url.searchParams.set('mode', '2d');
+  if (activeStory) url.searchParams.set('story', activeStory.id);
+  else url.searchParams.set('difficulty', activeShiftDifficultyId);
+  const statement = (activeStory ? serviceStoryShare(activeStory, result) : '') || `Khidmat Bermakna — syif ${result.passed ? 'lulus' : 'tamat'}! ${result.served} pelanggan selesai, tenaga minimum ${result.minCounterEnergy}%, ${result.stars}/3 bintang. Simulasi fiksyen.`;
+  const shareText = `${statement}
+Cuba cabaran ini: ${url.href}`;
+  const output = $<HTMLTextAreaElement>('story-share-output');
+  output.value = shareText;
+  output.hidden = false;
+  output.focus();
+  output.select();
+  const status = $('story-share-status');
+  status.textContent = 'Teks sedia disalin secara manual.';
+  void navigator.clipboard?.writeText(shareText).then(() => {
+    status.textContent = /^(localhost|127\.0\.0\.1)$/.test(url.hostname) ? 'Disalin. Pautan ini setempat; kongsi selepas permainan diterbitkan.' : 'Teks dan pautan disalin. Kongsi dengan rakan!';
+  }).catch(() => { /* selected text is available */ });
+}
+
+function selectShiftDifficulty(id: string, keepStory = false): void {
   if (!sim) return;
   if (shiftGame?.phase === 'running') return;
+  if (!keepStory) activeStory = undefined;
   const def = shiftDifficulty(id);
   activeShiftDifficultyId = def.id;
-  if (sim.scenario.id !== 'shift') {
-    initializeShiftSimulation();
-  } else {
-    sim.reset();
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, def.config);
-    shiftRotating = false;
-    shiftMessageText = '';
-    paused = true;
-    document.getElementById('scene-wipe')?.classList.remove('is-on');
-    snapshot = sim.getSnapshot();
-    syncSceneToSim(true);
-  }
+  initializeShiftSimulation();
   queueDirty = true;
   applyShiftConfigTexts(def);
   updatePlayUi();
@@ -664,6 +751,7 @@ function startShift(): void {
   const game = ensureShiftSetup();
   if (!game || !sim) return;
   game.start();
+  resultPresented = false;
   shiftRotating = false;
   shiftMessageText = '';
   paused = false;
@@ -731,6 +819,15 @@ window.addEventListener('pointerdown', () => sounds.unlock(), { passive: true })
 window.addEventListener('keydown', () => sounds.unlock());
 
 function bindShiftControls(): void {
+  $<HTMLSelectElement>('story-select').addEventListener('change', (event) => selectServiceStory((event.target as HTMLSelectElement).value));
+  $('shift-result').addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('#story-share')) shareCurrentStory();
+    if (target.closest('#story-next')) {
+      const next = SERVICE_STORIES.find(story => !storyProgress.includes(story.id));
+      if (next) { selectServiceStory(next.id); $('panel-body').scrollTop = 0; $('story-select').focus(); }
+    }
+  });
   $('shift-start').addEventListener('click', () => {
     if (shiftGame?.phase === 'running') return;
     startShift();
@@ -936,6 +1033,14 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficulty
         )
         .join('')}
     </div>`;
+  const mission = activeStory ? evaluateServiceStory(activeStory, result) : null;
+  const nextMission = SERVICE_STORIES.find(story => !storyProgress.includes(story.id));
+  const missionBlock = mission && activeStory ? `
+    <section class="story-debrief">
+      <h4>${mission.completed ? 'Misi selesai!' : 'Misi belum selesai'} · ${esc(activeStory.title)}</h4>
+      <ul>${mission.goals.map(g => `<li class="${g.met ? 'story-met' : 'story-unmet'}">${g.met ? '✓' : '○'} ${esc(g.label)} · ${esc(g.actual)} / ${esc(g.target)}</li>`).join('')}</ul>
+      <p>${esc(mission.reflection)}</p>
+    </section>` : `<section class="story-debrief"><h4>Renungan syif</h4><p>${result.walkouts > 0 ? 'Ada pelanggan yang belum mendapat khidmat. Apakah tindakan yang boleh mengurangkan masa menunggu mereka?' : 'Anda membantu pelanggan menunggu dengan sabar. Teruskan menjaga kesejahteraan pasukan.'}</p></section>`;
   el.innerHTML = `
     <div class="shift-result-kicker">Keputusan syif · ${esc(difficultyLabel)}</div>
     <h3>${result.passed ? 'Syif lulus' : 'Belum lulus'}</h3>
@@ -949,7 +1054,14 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficulty
       <div><span>Beredar marah</span><strong>${result.walkouts} · had ${result.walkoutsAllowed}</strong></div>
       <div><span>Pertukaran digunakan</span><strong>${result.rotationsUsed} / ${cfg.maxRotations}</strong></div>
     </div>
-    <div class="shift-record-line${record ? '' : ' is-empty'}"><span>Rekod setempat ${esc(difficultyLabel)}</span><strong>${esc(formatShiftRecord(record))}</strong></div>`;
+    ${activeStory ? '' : `<div class="shift-record-line${record ? '' : ' is-empty'}"><span>Rekod setempat ${esc(difficultyLabel)}</span><strong>${esc(formatShiftRecord(record))}</strong></div>`}
+    ${missionBlock}
+    <div class="story-actions">
+      <button class="btn btn-primary" type="button" id="story-share">Kongsi keputusan</button>
+      ${nextMission && (!activeStory || mission?.completed) ? '<button class="btn" type="button" id="story-next">Misi seterusnya →</button>' : ''}
+    </div>
+    <p id="story-share-status" role="status"></p>
+    <textarea id="story-share-output" hidden readonly rows="4" aria-label="Teks perkongsian"></textarea>`;
 }
 
 /** One short, state-driven instruction: what the player should do right now. */
@@ -1256,10 +1368,12 @@ function hearShiftEvents(): void {
 function renderShiftUI(): void {
   if (!sim || !shiftGame || sim.scenario.id !== 'shift') return;
   const state = shiftGame.getState();
+  if (snapshot) liteBoard?.render(snapshot, state);
   const cfg = shiftGame.config;
   const difficulty = currentShiftDifficulty();
   const result = state.result;
   const isRunning = state.phase === 'running';
+  renderServiceStory(state);
   const clockSeconds = state.phase === 'briefing' ? state.durationSeconds : state.phase === 'ended' ? 0 : Math.ceil(state.remainingSeconds);
   $('shift-clock').textContent = formatClock(clockSeconds);
   $('shift-phase-label').textContent = state.phase === 'briefing'
@@ -1289,7 +1403,7 @@ function renderShiftUI(): void {
   // Difficulty stays visible in the ended state — that is exactly when the player picks another tier.
   if (setup) setup.hidden = state.phase === 'running';
   document.querySelectorAll<HTMLButtonElement>('#shift-difficulty [data-difficulty]').forEach((button) => {
-    button.disabled = state.phase === 'running' || shiftRotating;
+    button.disabled = state.phase === 'running' || shiftRotating || Boolean(activeStory);
   });
   $('shift-intro-copy').innerHTML = shiftNudge(state, cfg, paused);
 
@@ -1309,9 +1423,16 @@ function renderShiftUI(): void {
 
   const record = shiftRecords[difficulty.id];
   const recordLine = $('shift-record');
+  recordLine.hidden = Boolean(activeStory);
   recordLine.textContent = `Rekod terbaik ${difficulty.label}: ${formatShiftRecord(record)}`;
   recordLine.classList.toggle('is-empty', !record);
-  if (state.phase === 'ended' && result) renderShiftResult(result, cfg, difficulty.label, record);
+  if (state.phase === 'ended' && result) {
+    renderShiftResult(result, cfg, difficulty.label, record);
+    if (!resultPresented && activeTab === 'shift') {
+      resultPresented = true;
+      $('shift-result').scrollIntoView({ block: 'start' });
+    }
+  }
   else {
     $('shift-result').hidden = true;
     $('shift-result').innerHTML = '';
@@ -1354,7 +1475,7 @@ function updatePlayUi(): void {
 }
 
 function selectScenario(id: string): void {
-  const sc = scenarioById(id);
+  const sc = id === 'shift' ? scenarioForServiceStory(activeStory) : scenarioById(id);
   scenarioId = sc.id;
   sim = new QueueSimulation(sc, simConfig);
   shiftGame = null;
@@ -1511,6 +1632,7 @@ function phaseLabel(phase: string): string {
 
 function renderQueueUI(): void {
   if (!snapshot) return;
+  if (activeTab !== 'shift') liteBoard?.render(snapshot, shiftGame?.getState());
   const snap = snapshot;
   const sc = scenarioById(snap.scenarioId);
   $('scenario-desc').textContent = sc.description;
@@ -1639,7 +1761,7 @@ async function boot(): Promise<void> {
   loadShiftRecords();
   applyShiftConfigTexts(currentShiftDifficulty());
 
-  sim = new QueueSimulation(scenarioById(scenarioId), simConfig);
+  sim = new QueueSimulation(scenarioId === 'shift' ? scenarioForServiceStory(activeStory) : scenarioById(scenarioId), simConfig);
   snapshot = sim.getSnapshot();
   if (sim.scenario.id === 'shift') {
     shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
@@ -1651,10 +1773,32 @@ async function boot(): Promise<void> {
   if (shiftGame) renderShiftUI();
   setTab(initialTab);
 
-  const probe = detectGpu();
-  const qParam = params.get('quality') as QualityLevel | null;
-  const initialQuality: QualityLevel = qParam && QUALITIES.includes(qParam) ? qParam : probe.software ? 'lite' : 'high';
-  updateLoading(probe.software ? 'Software WebGL detected — using Lite defaults…' : 'Hardware WebGL detected — preparing High quality…', 0.04);
+  const probe = lightweightMode ? null : detectGpu();
+  // A missing WebGL2 context must not prevent access to the same simulation game.
+  if (probe && !probe.webgl2) {
+    lightweightMode = true;
+    $<HTMLButtonElement>('mode-switch').disabled = true;
+    $<HTMLButtonElement>('intro-explore-choice').disabled = true;
+  }
+  document.body.dataset.mode = lightweightMode ? '2d' : '3d';
+  $('mode-switch').textContent = probe && !probe.webgl2 ? 'WebGL2 tiada' : lightweightMode ? 'Paparan 3D' : 'Mod ringan 2D';
+  if (lightweightMode) {
+    $('intro-explore-choice').querySelector('strong')!.textContent = 'Tukar ke pejabat 3D';
+    if (activeTab === 'explore' || !sim) {
+      initializeShiftSimulation();
+      setTab('shift');
+    }
+    $('chip-view').textContent = '2D · ringan';
+    $('perf-gpu').textContent = '2D · tanpa WebGL';
+    $('perf-calls').textContent = 'Tiada GLB';
+    $('perf-tri').textContent = 'Mod ringan';
+    $('loading-mode-switch').hidden = true;
+    liteBoard = new LiteBoard($('scene'));
+    liteBoard.render(snapshot!, shiftGame?.getState());
+    renderShiftUI();
+  } else {
+  const initialQuality = chooseInitialQuality({ override: params.get('quality'), software: probe!.software, viewportWidth: window.innerWidth, coarsePointer: window.matchMedia('(pointer: coarse)').matches });
+  updateLoading(`Menyiapkan grafik ${QUALITY_LABELS[initialQuality]}…`, 0.04);
 
   const sceneEl = $('scene');
   scene = new OfficeScene(sceneEl, initialQuality);
@@ -1687,8 +1831,9 @@ async function boot(): Promise<void> {
   scene.render();
   scene.update(0.016);
   refreshPerfLabels(true);
+  }
 
-  updateLoading('Ready', 1);
+  updateLoading('Sedia', 1);
   await new Promise((resolve) => window.setTimeout(resolve, 220));
   $('loading').classList.add('is-done');
   window.setTimeout(() => { const el = document.getElementById('loading'); if (el) el.style.display = 'none'; }, 900);
@@ -1745,6 +1890,7 @@ async function boot(): Promise<void> {
     if (uiRefreshTimer >= 0.25) {
       uiRefreshTimer = 0;
       if (queueDirty) {
+        if (snapshot && activeTab !== 'shift') liteBoard?.render(snapshot, shiftGame?.getState());
         if (activeTab === 'queue') {
           renderQueueUI();
           queueDirty = false;
@@ -1904,7 +2050,7 @@ function buildDebugApi(): OfficeDebugApi {
 // ----------------------------------------------------------------------------- start
 debugApi = buildDebugApi();
 window.__OFFICE__ = debugApi;
-debugApi.gpu = detectGpu();
+debugApi.gpu = lightweightMode ? null : detectGpu();
 Object.defineProperty(debugApi, 'sim', { get: () => sim, configurable: true });
 Object.defineProperty(debugApi, 'scene', { get: () => scene, configurable: true });
 

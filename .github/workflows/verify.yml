@@ -1,0 +1,56 @@
+name: Verify browser game
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Typecheck and production build
+        run: npm run build
+      - name: Verify runtime notices are included
+        run: |
+          test -s dist/licenses/three-MIT.txt
+          test -s dist/licenses/manrope-OFL.txt
+          test -s dist/licenses/THIRD_PARTY_NOTICES.md
+          cmp node_modules/three/LICENSE dist/licenses/three-MIT.txt
+          cmp node_modules/@fontsource-variable/manrope/LICENSE dist/licenses/manrope-OFL.txt
+
+      - name: Install Chromium for lightweight gameplay check
+        run: npx playwright-core install --with-deps chromium
+      - name: Verify lightweight campaign in browser
+        run: |
+          npm run preview > /tmp/kaunter-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/service_stories_check.mjs
