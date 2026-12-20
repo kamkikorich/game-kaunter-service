@@ -1,0 +1,36 @@
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+const base = process.env.APP_URL || 'http://127.0.0.1:4173/';
+const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||chromium.executablePath(), headless:true,args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage']});
+try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  const requests=[],errors=[];
+  page.on('request',r=>requests.push(r.url()));page.on('pageerror',e=>errors.push(String(e)));
+  await page.addInitScript(()=>localStorage.setItem('perkeso-sim-tutorial-v1','1'));
+  const started=Date.now();
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__OFFICE__?.ready||window.__OFFICE__?.error,{},{timeout:30000});
+  assert.equal(await page.evaluate(()=>window.__OFFICE__.error),null);
+  const readyMs=Date.now()-started;
+  assert.equal(await page.evaluate(()=>document.body.dataset.mode),'2d');
+  const canvas=page.locator('.lb-world');
+  await canvas.waitFor({state:'visible'});
+  const colors=await canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const seen=new Set();for(let i=0;i<d.length;i+=400)seen.add(d[i]+','+d[i+1]+','+d[i+2]);return seen.size});
+  assert.ok(colors>20,'Canvas must contain rendered scene');
+  await page.locator('#intro-shift-choice').click().catch(async()=>{await page.locator('#intro button').first().click()});
+  await page.waitForFunction(()=>window.__OFFICE__.getShiftState()?.phase==='running');
+  await page.locator('.coach-skip').click({timeout:1500}).catch(()=>{});
+  await page.waitForTimeout(2500);
+  assert.ok(Number(await canvas.getAttribute('data-frame'))>1);
+  const stat=await page.evaluate(()=>({phase:window.__OFFICE__.getShiftState().phase,stats:window.__OFFICE__.getSnapshot().stats,actors:document.querySelector('.lb-world').dataset.actors,frame:document.querySelector('.lb-world').dataset.frame}));
+  mkdirSync('../renders/qa',{recursive:true});
+  await page.screenshot({path:'../renders/qa/cloud-remaster-desktop.png',timeout:15000});
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForTimeout(300);
+  await page.screenshot({path:'../renders/qa/cloud-remaster-mobile.png',timeout:15000});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(requests.filter(u=>/\.glb(?:$|\?)|(?:three\.(?:core|module)|OfficeScene|CharacterLibrary)-[^/]+\.js/.test(u)).length,0);
+  assert.deepEqual(errors,[]);
+  console.log('CLOUD_MODE_PASS',JSON.stringify({readyMs,colors,stat,requestCount:requests.length}));
+}finally{await browser.close()}

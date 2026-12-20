@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import path from 'node:path';
+import { mkdir, copyFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -8,6 +9,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // Blender exports and the web app share one canonical binary asset location.
 export default defineConfig({
   base: './',
+  plugins: [{
+    name: 'bundle-runtime-notices',
+    apply: 'build',
+    async writeBundle(options) {
+      if (!options.dir) throw new Error('Missing build output directory');
+      const dest = path.join(options.dir, 'licenses');
+      await mkdir(dest, { recursive: true });
+      await Promise.all([
+        copyFile(path.join(here, 'node_modules/three/LICENSE'), path.join(dest, 'three-MIT.txt')),
+        copyFile(path.join(here, 'node_modules/@fontsource-variable/manrope/LICENSE'), path.join(dest, 'manrope-OFL.txt')),
+        copyFile(path.join(here, '../THIRD_PARTY_NOTICES.md'), path.join(dest, 'THIRD_PARTY_NOTICES.md')),
+      ]);
+    },
+  }],
   publicDir: path.resolve(here, '../assets/gltf'),
   server: {
     host: '127.0.0.1',

@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { projectFrontal as project } from '../src/scene/frontalProjection';
+
+describe('frontal office camera', () => {
+  it('keeps horizontal edges level regardless of depth and height', () => {
+    for (const y of [-9, -2.1, 0, 9]) for (const z of [0, .89, 1.25]) {
+      expect(project(-12, y, z)[1]).toBe(project(12, y, z)[1]);
+    }
+  });
+  it('centres the entrance and rear wall and balances the side edges', () => {
+    for (const y of [-9, 0, 9]) {
+      expect(project(0, y)[0]).toBe(500);
+      expect(project(-12, y)[0] + project(12, y)[0]).toBeCloseTo(1000);
+    }
+  });
+  it('preserves elevated depth with a mildly narrower rear wall', () => {
+    expect(project(12, 9)[0]).toBeLessThan(project(12, -9)[0]);
+    expect(project(0, 9)[1]).toBeLessThan(project(0, -9)[1]);
+    expect(project(0, 0, 1)[1]).toBeLessThan(project(0, 0)[1]);
+  });
+  it('fits the entire floor inside the 1000 × 600 canvas', () => {
+    for (const x of [-12.19, 12.19]) for (const y of [-9.14, 9.14]) {
+      const [sx, sy] = project(x, y, -.36);
+      expect(sx).toBeGreaterThan(0); expect(sx).toBeLessThan(1000);
+      expect(sy).toBeGreaterThan(0); expect(sy).toBeLessThan(600);
+    }
+  });
+});

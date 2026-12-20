@@ -434,6 +434,7 @@
         </div>
 
         <footer class="panel-foot" aria-label="Live renderer performance">
+          <button type="button" id="mode-switch" class="btn cloud-mode-switch">Grafik ringan</button>
           <span class="perf-item"><strong id="perf-fps">–</strong> fps</span>
           <span class="perf-item" id="perf-calls">– calls</span>
           <span class="perf-item" id="perf-tri">– tris</span>
@@ -564,7 +565,8 @@
             <span id="load-stage">Checking graphics capabilities…</span>
             <span id="load-pct" class="mono">0%</span>
           </div>
-          <p class="loading-note">17 staff · 2 counters · 1 original 3D office · synthetic data only</p>
+          <p class="loading-note">17 staf · 2 kaunter · data fiksyen</p>
+          <button type="button" id="loading-mode-switch" class="btn btn-primary">Main sekarang tanpa WebGL</button>
         </div>
       </div>
 
@@ -573,6 +575,7 @@
           <div class="brand-mark brand-mark-xl" aria-hidden="true"><span></span></div>
           <h2>Unable to start the 3D prototype</h2>
           <p id="fatal-message"></p>
+          <button type="button" id="fatal-mode-switch" class="btn btn-primary">Cuba grafik ringan</button>
           <p class="loading-note">Try a WebGL2-capable browser, or run <span class="mono">npm run dev</span> again.</p>
         </div>
       </div>

@@ -1,9 +1,12 @@
 import '@fontsource-variable/manrope';
 import './styles.css';
-import * as THREE from 'three';
-import { OfficeScene, detectGpu, normalizeQuality, QUALITY_LABELS, type QualityInput, type QualityLevel } from './scene/OfficeScene';
+import type * as Three from 'three';
+import type { OfficeScene, detectGpu } from './scene/OfficeScene';
+import { normalizeQuality, QUALITY_LABELS, type QualityInput, type QualityLevel } from './scene/quality';
+import { LiteWorld } from './scene/LiteWorld';
+import './cloud-lite.css';
+let Vector3: typeof Three.Vector3;
 import { CAMERA_VIEWS, VIEW_BY_ID } from './scene/cameraViews';
-import { loadCharacterLibrary } from './scene/CharacterLibrary';
 import {
   ALL_CHARACTER_ARCHETYPES,
   SHIFT_ELIGIBLE_CLERKS,
@@ -49,7 +52,7 @@ import {
   type SimEvent,
   type TicketSnapshot,
 } from './sim/queue';
-import { staffLocation } from './scene/StaffSystem';
+import { staffLocation } from './data/staffLocation';
 
 declare global {
   interface Window {
@@ -91,7 +94,12 @@ const TABS: TabId[] = ['shift', 'explore', 'queue', 'cast'];
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 
 const params = new URLSearchParams(window.location.search);
-const initialTab = TABS.includes(params.get('tab') as TabId) ? (params.get('tab') as TabId) : 'explore';
+// Cloud-safe visual mode is the default; explicit 3D links and benchmarks stay available.
+const lightweightMode = params.get('mode') === '2d' || (params.get('mode') !== '3d'
+  && !normalizeQuality(params.get('quality')) && !params.has('view') && params.get('tab') !== 'explore');
+let liteWorld: LiteWorld | null = null;
+const requestedTab = TABS.includes(params.get('tab') as TabId) ? params.get('tab') as TabId : null;
+const initialTab: TabId = lightweightMode ? (requestedTab === 'queue' || requestedTab === 'cast' ? requestedTab : 'shift') : requestedTab ?? 'explore';
 const initialView = VIEW_BY_ID.has(params.get('view') ?? '') ? (params.get('view') as string) : 'entrance';
 const initialScenario = initialTab === 'shift'
   ? 'shift'
@@ -313,17 +321,17 @@ function buildRosterList(): void {
 }
 
 function buildLabels(): void {
-  const defs: Array<{ text: string; pos: THREE.Vector3; accent?: boolean; topOnly?: boolean }> = [
-    { text: 'Entrance', pos: new THREE.Vector3(0, 2.55, 8.9) },
-    { text: 'Customer kiosks', pos: new THREE.Vector3(-10.05, 2.35, 7.2) },
-    { text: 'Consultation', pos: new THREE.Vector3(-8.3, 2.35, 3.9) },
-    { text: 'Counter 1 · Officer', pos: new THREE.Vector3(-2.42, 2.5, 1.95), accent: true },
-    { text: 'Counter 2 · Clerk', pos: new THREE.Vector3(2.42, 2.5, 1.95), accent: true },
+  const defs: Array<{ text: string; pos: [number, number, number]; accent?: boolean; topOnly?: boolean }> = [
+    { text: 'Entrance', pos: [0, 2.55, 8.9] },
+    { text: 'Customer kiosks', pos: [-10.05, 2.35, 7.2] },
+    { text: 'Consultation', pos: [-8.3, 2.35, 3.9] },
+    { text: 'Counter 1 · Officer', pos: [-2.42, 2.5, 1.95], accent: true },
+    { text: 'Counter 2 · Clerk', pos: [2.42, 2.5, 1.95], accent: true },
     // Room tags are only shown in the cutaway plan, where they do not overlap foreground objects.
-    { text: 'Staff workstations', pos: new THREE.Vector3(0, 1.2, -1.8), topOnly: true },
-    { text: 'Manager office', pos: new THREE.Vector3(-9.0, 1.2, -6.4), topOnly: true },
-    { text: 'Document archive', pos: new THREE.Vector3(9.0, 1.2, -6.8), topOnly: true },
-    { text: 'Staff pantry', pos: new THREE.Vector3(0, 1.2, -7.4), topOnly: true },
+    { text: 'Staff workstations', pos: [0, 1.2, -1.8], topOnly: true },
+    { text: 'Manager office', pos: [-9.0, 1.2, -6.4], topOnly: true },
+    { text: 'Document archive', pos: [9.0, 1.2, -6.8], topOnly: true },
+    { text: 'Staff pantry', pos: [0, 1.2, -7.4], topOnly: true },
   ];
   const layer = $('labels');
   layer.innerHTML = '';
@@ -331,7 +339,7 @@ function buildLabels(): void {
     const el = document.createElement('div');
     el.className = `scene-label${def.accent ? ' scene-label-accent' : ''}${def.topOnly ? ' scene-label-top' : ''}`;
     el.textContent = def.text;
-    el.dataset.anchor = `${def.pos.x},${def.pos.y},${def.pos.z}`;
+    el.dataset.anchor = `${def.pos.join(",")}`;
     if (def.topOnly) el.dataset.topOnly = '1';
     layer.appendChild(el);
   }
@@ -349,7 +357,7 @@ function updateLabels(): void {
       continue;
     }
     const [x, y, z] = (el.dataset.anchor ?? '0,0,0').split(',').map(Number);
-    const p = scene.project(new THREE.Vector3(x, y, z));
+    const p = scene.project(new Vector3(x, y, z));
     if (!p.visible) {
       el.style.opacity = '0';
       continue;
@@ -449,7 +457,7 @@ function updateShiftHud(): void {
   layer.querySelectorAll<HTMLElement>('.shift-hud-chip').forEach((chip) => {
     const anchor = SHIFT_HUD_ANCHORS[chip.dataset.hudCounter ?? ''];
     if (!anchor) return;
-    const p = scene!.project(new THREE.Vector3(anchor[0], anchor[1], anchor[2]));
+    const p = scene!.project(new Vector3(anchor[0], anchor[1], anchor[2]));
     const chipHalfW = mobile ? 56 : 66;
     const maxCenterX = window.innerWidth - panelGuard - chipHalfW - 6;
     const minCenterX = chipHalfW + 6;
@@ -463,6 +471,7 @@ function updateShiftHud(): void {
 
 // ----------------------------------------------------------------------------- tabs & controls
 function setTab(tab: TabId): void {
+  if (lightweightMode && tab === 'explore') tab = 'shift';
   if (tab === 'shift' && activeTab !== 'shift' && scene && activeViewId !== SHIFT_VIEW_ID) {
     viewBeforeShift = activeViewId;
     officeSetView(SHIFT_VIEW_ID);
@@ -546,7 +555,18 @@ function trapOverlayFocus(event: KeyboardEvent, overlay: HTMLElement): void {
   }
 }
 
+function switchVisualMode(mode: '2d' | '3d', keepTab = true): void {
+  if (shiftGame?.phase === 'running' && !window.confirm('Tukar grafik dan mulakan syif semula?')) return;
+  const url = new URL(window.location.href);
+  url.searchParams.set('mode', mode);
+  if (mode === '2d') { url.searchParams.delete('quality'); url.searchParams.delete('view'); }
+  else if (!url.searchParams.has('quality')) url.searchParams.set('quality','low');
+  url.searchParams.set('tab', keepTab && activeTab !== 'explore' ? activeTab : mode === '3d' ? 'explore' : 'shift');
+  url.searchParams.set('intro','0');
+  window.location.assign(url.href);
+}
 function dismissIntro(mode: 'queue' | 'explore'): void {
+  if (lightweightMode && mode === 'explore') { switchVisualMode('3d', false); return; }
   hideOverlay('intro', false);
   if (mode === 'queue') {
     setTab('queue');
@@ -568,6 +588,9 @@ function startShiftFromIntro(): void {
 }
 
 function bindOnboarding(): void {
+  $('mode-switch').addEventListener('click', () => switchVisualMode(lightweightMode ? '3d' : '2d'));
+  $('loading-mode-switch').addEventListener('click', () => switchVisualMode('2d'));
+  $('fatal-mode-switch').addEventListener('click', () => switchVisualMode('2d'));
   $('btn-help').addEventListener('click', () => openOverlay('help'));
   const soundBtn = document.getElementById('btn-sound') as HTMLButtonElement | null;
   const syncSoundBtn = (): void => {
@@ -690,6 +713,7 @@ function applyShiftConfigTexts(def: ShiftDifficultyDefinition): void {
 
 function syncSceneToSim(resetCustomers: boolean): void {
   if (!sim) return;
+  if (snapshot) liteWorld?.render(snapshot);
   if (resetCustomers) scene?.resetCustomers();
   if (snapshot) scene?.syncCustomers(snapshot);
   scene?.staffSystem?.applyCounters(snapshot?.counters ?? sim.getSnapshot().counters);
@@ -712,7 +736,7 @@ function spawnGameFx(opts: {
   let x = mobile ? window.innerWidth * 0.5 : Math.max(180, (window.innerWidth - 400) * 0.5);
   let y = mobile ? window.innerHeight * 0.28 : window.innerHeight * 0.36;
   if (opts.anchor && scene) {
-    const p = scene.project(new THREE.Vector3(opts.anchor[0], opts.anchor[1], opts.anchor[2]));
+    const p = scene.project(new Vector3(opts.anchor[0], opts.anchor[1], opts.anchor[2]));
     const maxX = mobile ? window.innerWidth - 52 : window.innerWidth - 430;
     const minY = mobile ? 96 : 110;
     const maxY = mobile ? window.innerHeight * 0.48 : window.innerHeight - 130;
@@ -745,6 +769,7 @@ function spawnGameFx(opts: {
 }
 
 function initializeShiftSimulation(): void {
+  lastHeardEventId = 0;
   scenarioId = 'shift';
   sim = new QueueSimulation(scenarioById('shift'), simConfig);
   snapshot = sim.getSnapshot();
@@ -861,6 +886,7 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
     if (result.ok) {
       snapshot = simRef.getSnapshot();
       scene?.staffSystem?.applyCounters(snapshot.counters);
+      liteWorld?.render(snapshot);
       sounds.play('rotate');
       shiftXp += 15;
       spawnGameFx({
@@ -989,6 +1015,7 @@ function handleShiftMomentChoice(optionId: string): void {
   shiftMessageText = `${res.message}${scorePart}`;
   snapshot = sim.getSnapshot();
   scene?.syncCustomers(snapshot);
+  liteWorld?.render(snapshot);
   queueDirty = true;
   renderShiftUI();
 }
@@ -1779,6 +1806,7 @@ function updatePlayUi(): void {
 }
 
 function selectScenario(id: string): void {
+  lastHeardEventId = 0;
   const sc = scenarioById(id);
   scenarioId = sc.id;
   sim = new QueueSimulation(sc, simConfig);
@@ -1799,6 +1827,7 @@ function selectScenario(id: string): void {
 }
 
 function resetSimulation(): void {
+  lastHeardEventId = 0;
   if (!sim) return;
   sim.reset();
   if (shiftGame && sim.scenario.id === 'shift') {
@@ -1825,6 +1854,7 @@ function stepSimulation(seconds: number): void {
     shiftGame.tick(seconds);
     snapshot = sim.getSnapshot();
     scene?.syncCustomers(snapshot);
+    liteWorld?.render(snapshot);
     if ((shiftGame.phase as string) === 'ended') {
       shiftMessageText = '';
       recordShiftCompletion();
@@ -1841,6 +1871,7 @@ function stepSimulation(seconds: number): void {
   sim.advance(seconds);
   snapshot = sim.getSnapshot();
   scene?.syncCustomers(snapshot);
+  liteWorld?.render(snapshot);
   queueDirty = true;
   renderQueueUI();
 }
@@ -2085,7 +2116,42 @@ async function boot(): Promise<void> {
   if (shiftGame) renderShiftUI();
   setTab(initialTab);
 
-  const probe = detectGpu();
+  document.body.dataset.mode = lightweightMode ? '2d' : '3d';
+  $('mode-switch').textContent = lightweightMode ? 'Paparan 3D (GPU)' : 'Grafik ringan';
+  if (lightweightMode) {
+    $('tab-btn-explore').hidden = true;
+    $('btn-panel-collapse').textContent = 'Lihat ruang';
+    $('btn-panel-collapse').setAttribute('aria-label','Sorok panel untuk melihat ruang permainan');
+    $('perf-fps').parentElement?.setAttribute('hidden','');
+    $('intro-explore-choice').querySelector('strong')!.textContent = 'Paparan 3D (GPU)';
+    $('perf-gpu').textContent = 'Canvas 2D · tanpa WebGL';
+    $('perf-calls').textContent = '0 GLB dimuat';
+    $('perf-tri').textContent = 'Grafik ringan';
+    $('loading-mode-switch').hidden = true;
+    const host = document.createElement('div'); host.className='cloud-world';
+    const frame = document.createElement('div'); frame.className='cloud-world-frame'; host.append(frame);
+    const caption = document.createElement('p'); caption.className='cloud-world-caption';
+    caption.textContent = 'Pilih pelanggan atau kaunter untuk melihat tindakan. Simulasi fiksyen.';
+    host.append(caption); $('scene').append(host);
+    const focusControl = (selector: string) => {
+      if (activeTab !== 'shift') setTab('shift');
+      const el = document.querySelector<HTMLElement>(selector);
+      if (el) { setPanelCollapsed(false); el.scrollIntoView({block:'center'}); el.focus({preventScroll:true}); }
+    };
+    liteWorld = new LiteWorld(frame, {
+      onGuest: id => focusControl('[data-ticket="' + CSS.escape(id) + '"] [data-prioritize]'),
+      onCounter: id => focusControl('[data-shift-counter="' + CSS.escape(id) + '"] [data-field="relief"]'),
+    });
+    if (snapshot) liteWorld.render(snapshot);
+    if (frame.dataset.canvasFallback === 'true') caption.textContent='Grafik Canvas tidak tersedia. Gunakan panel kawalan untuk bermain.';
+  } else {
+  try {
+  const engine = await import('./scene/OfficeScene');
+  const [three, chars] = await Promise.all([import('three'), import('./scene/CharacterLibrary')]);
+  Vector3 = three.Vector3;
+  const probe = engine.detectGpu();
+  if (debugApi) debugApi.gpu = probe;
+  if (!probe.webgl2) throw new Error('WebGL2 tidak tersedia');
   const qParam = normalizeQuality(params.get('quality'));
   const mobileLike = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
     || (navigator.maxTouchPoints > 0 && Math.min(window.screen.width, window.screen.height) < 900);
@@ -2093,7 +2159,7 @@ async function boot(): Promise<void> {
   updateLoading(probe.software || mobileLike ? 'Software/mobile WebGL detected — using adaptive LOW defaults…' : 'Hardware WebGL detected — preparing HIGH quality…', 0.04);
 
   const sceneEl = $('scene');
-  scene = new OfficeScene(sceneEl, initialQuality);
+  scene = new engine.OfficeScene(sceneEl, initialQuality);
   $<HTMLSelectElement>('quality-select').value = initialQuality;
   scene.onViewChanged = (id, cutaway) => applyViewUi(id, cutaway);
   scene.onOrbitStart = () => {
@@ -2103,7 +2169,7 @@ async function boot(): Promise<void> {
   updateLoading('Loading office environment (GLB)…', 0.08);
   await scene.loadEnvironment((f) => updateLoading('Loading office environment (GLB)…', 0.08 + 0.4 * f));
   updateLoading('Loading 21 character prototypes (17 staff + 4 guests)…', 0.5);
-  const library = await loadCharacterLibrary(ALL_CHARACTER_ARCHETYPES, (loaded, total) => {
+  const library = await chars.loadCharacterLibrary(ALL_CHARACTER_ARCHETYPES, (loaded, total) => {
     updateLoading(`Loading character prototypes ${loaded} / ${total}…`, 0.5 + 0.45 * (loaded / total));
   });
   scene.initActors(library);
@@ -2123,8 +2189,16 @@ async function boot(): Promise<void> {
   scene.render();
   scene.update(0.016);
   refreshPerfLabels(true);
+  } catch (error) {
+    console.warn('3D unavailable; returning to lightweight mode', error);
+    const url = new URL(window.location.href);
+    url.searchParams.set('mode','2d'); url.searchParams.delete('quality'); url.searchParams.delete('view');
+    url.searchParams.set('tab','shift'); url.searchParams.set('intro','1');
+    window.location.replace(url.href); return;
+  }
+  }
 
-  updateLoading('Ready', 1);
+  updateLoading('Sedia', 1);
   await new Promise((resolve) => window.setTimeout(resolve, 220));
   $('loading').classList.add('is-done');
   window.setTimeout(() => { const el = document.getElementById('loading'); if (el) el.style.display = 'none'; }, 900);
@@ -2155,6 +2229,7 @@ async function boot(): Promise<void> {
       if (next.time !== before) {
         snapshot = next;
         scene?.syncCustomers(snapshot);
+        if (lightweightMode) liteWorld?.render(snapshot);
         queueDirty = true;
         hearShiftEvents();
       }
@@ -2175,8 +2250,7 @@ async function boot(): Promise<void> {
     scene?.noteFrameTime(realDt * 1000);
     scene?.update(dt, paused ? 1 : speed);
     scene?.render();
-    updateLabels();
-    updateShiftHud();
+    if (scene) { updateLabels(); updateShiftHud(); }
     frameCounter += 1;
     fpsWindowTime += realDt;
     uiRefreshTimer += realDt;
@@ -2195,13 +2269,17 @@ async function boot(): Promise<void> {
     }
     if (fpsWindowTime >= 0.5) {
       liveFps = frameCounter / fpsWindowTime;
-      $('perf-fps').textContent = liveFps >= 100 ? String(Math.round(liveFps)) : liveFps.toFixed(liveFps < 10 ? 1 : 0);
+      if (scene) $('perf-fps').textContent = liveFps >= 100 ? String(Math.round(liveFps)) : liveFps.toFixed(liveFps < 10 ? 1 : 0);
       frameCounter = 0;
       fpsWindowTime = 0;
     }
-    window.requestAnimationFrame(loop);
+    scheduleLoop();
   };
-  window.requestAnimationFrame(loop);
+  function scheduleLoop(): void {
+    if (lightweightMode) window.setTimeout(() => loop(performance.now()), 100);
+    else window.requestAnimationFrame(loop);
+  }
+  scheduleLoop();
 }
 
 async function runBenchmark(seconds = 8): Promise<Record<string, unknown>> {
@@ -2322,6 +2400,7 @@ function buildDebugApi(): OfficeDebugApi {
       if (result.ok) {
         snapshot = sim.getSnapshot();
         scene?.staffSystem?.applyCounters(snapshot.counters);
+      liteWorld?.render(snapshot);
         queueDirty = true;
         renderQueueUI();
         renderShiftUI();
@@ -2343,6 +2422,7 @@ function buildDebugApi(): OfficeDebugApi {
       if (result.ok) {
         snapshot = sim.getSnapshot();
         scene?.syncCustomers(snapshot);
+        if (lightweightMode) liteWorld?.render(snapshot);
         queueDirty = true;
         renderShiftUI();
       }
@@ -2384,7 +2464,7 @@ function buildDebugApi(): OfficeDebugApi {
 // ----------------------------------------------------------------------------- start
 debugApi = buildDebugApi();
 window.__OFFICE__ = debugApi;
-debugApi.gpu = detectGpu();
+debugApi.gpu = null;
 Object.defineProperty(debugApi, 'sim', { get: () => sim, configurable: true });
 Object.defineProperty(debugApi, 'scene', { get: () => scene, configurable: true });
 

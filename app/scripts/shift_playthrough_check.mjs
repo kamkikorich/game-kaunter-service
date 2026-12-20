@@ -13,7 +13,7 @@ await page.addInitScript(() => { try { localStorage.setItem('perkeso-sim-tutoria
 const errors = [];
 page.on('pageerror', e => errors.push('pageerror: ' + String(e)));
 page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push('console: ' + m.text()); });
-await page.goto(base + '?tab=shift&autoplay=0&quality=lite', { waitUntil: 'domcontentloaded', timeout: 120000 });
+await page.goto(base + (process.env.CLOUD_LITE === '1' ? '?tab=shift&autoplay=0&mode=2d' : '?tab=shift&autoplay=0&quality=lite'), { waitUntil: 'domcontentloaded', timeout: 120000 });
 await page.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
 await page.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
 

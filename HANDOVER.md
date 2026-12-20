@@ -224,3 +224,6 @@ The workstation has an RTX 4080 16 GB (PCI `01:00.0`, AD103), but the sandbox ha
 - **Third-party software/fonts:** see `THIRD_PARTY_NOTICES.md`.
 - **Do not distribute** with the assumption that the fictional PERKESO Keningau name/marks are cleared; obtain permission and legal review first.
 - **No human sign-off contact** was supplied to this agent; handover is via this repository and its docs. The next agent should treat unresolved items in `PRD.md` §6 and `PROGRESS.md` §6 as its starting backlog.
+
+### Codex Cloud mode
+Use `cd app && npm ci && npm run dev` or `npm run build && npm run preview`. Bare URL starts the animated Canvas scene; choose the graphics switch to test remaster 3D, or use `?mode=3d&quality=low`. `?mode=2d` explicitly selects no WebGL. The integration is based on the remaster branch, with a symmetric frontal 2.5D camera as the default Canvas view. The optional GPU mode retains its original movable 3D camera. Run `CHROME_PATH=/path/to/chromium node scripts/cloud_mode_check.mjs` against the preview server. Publish only with appropriate branding and distribution permission as described in `docs/ASSET_LICENSES.md`.
