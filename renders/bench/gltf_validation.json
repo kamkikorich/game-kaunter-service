@@ -1,30 +1,30 @@
 {
-  "generatedAt": "2026-12-19T18:51:10.833Z",
+  "generatedAt": "2026-12-20T07:13:53.175Z",
   "validator": "gltf-validator",
   "totals": {
     "files": 22,
     "errors": 0,
-    "warnings": 164
+    "warnings": 141
   },
   "results": [
     {
       "file": "assets/gltf/environment/perkeso_keningau_office.glb",
-      "bytes": 19906976,
+      "bytes": 3108600,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 0,
-        "infos": 270,
+        "infos": 33,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 0,
-        "materialCount": 107,
-        "drawCallCount": 315,
-        "totalTriangleCount": 395872,
-        "totalVertexCount": 487004,
+        "materialCount": 55,
+        "drawCallCount": 105,
+        "totalTriangleCount": 231587,
+        "totalVertexCount": 349550,
         "maxUVs": 1,
         "maxInfluences": 0,
         "maxAttributes": 3,
@@ -35,76 +35,33 @@
     },
     {
       "file": "assets/gltf/characters/customer_man_a.glb",
-      "bytes": 1710392,
+      "bytes": 517832,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
-        "warnings": 7,
+        "warnings": 0,
         "infos": 1,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 7,
         "drawCallCount": 7,
-        "totalTriangleCount": 21764,
-        "totalVertexCount": 12061,
+        "totalTriangleCount": 11637,
+        "totalVertexCount": 6773,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
         "hasSkins": true,
         "hasMorphTargets": false
       },
-      "messages": [
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/53"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/54"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/55"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/56"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/57"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/58"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/59"
-        }
-      ]
+      "messages": []
     },
     {
       "file": "assets/gltf/characters/customer_man_b.glb",
-      "bytes": 1632632,
+      "bytes": 506004,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -114,12 +71,12 @@
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 7,
         "drawCallCount": 7,
-        "totalTriangleCount": 20342,
-        "totalVertexCount": 11301,
+        "totalTriangleCount": 10536,
+        "totalVertexCount": 6181,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -128,44 +85,44 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         }
@@ -173,7 +130,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_woman_a.glb",
-      "bytes": 1910420,
+      "bytes": 592932,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -183,12 +140,12 @@
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 7,
         "drawCallCount": 7,
-        "totalTriangleCount": 23156,
-        "totalVertexCount": 13923,
+        "totalTriangleCount": 12202,
+        "totalVertexCount": 7882,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -197,44 +154,44 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         }
@@ -242,7 +199,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_woman_b.glb",
-      "bytes": 1794736,
+      "bytes": 610212,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -252,12 +209,12 @@
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 7,
         "drawCallCount": 7,
-        "totalTriangleCount": 21296,
-        "totalVertexCount": 12299,
+        "totalTriangleCount": 11637,
+        "totalVertexCount": 7241,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -266,44 +223,44 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         }
@@ -311,97 +268,48 @@
     },
     {
       "file": "assets/gltf/characters/staff_adrian.glb",
-      "bytes": 1700680,
+      "bytes": 543148,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
-        "warnings": 8,
-        "infos": 5,
+        "warnings": 0,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 20672,
-        "totalVertexCount": 11461,
+        "totalTriangleCount": 10695,
+        "totalVertexCount": 6277,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
         "hasSkins": true,
         "hasMorphTargets": false
       },
-      "messages": [
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/53"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/54"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/55"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/56"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/57"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/58"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/59"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/60"
-        }
-      ]
+      "messages": []
     },
     {
       "file": "assets/gltf/characters/staff_alicia.glb",
-      "bytes": 1778056,
+      "bytes": 594100,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11847,
+        "totalVertexCount": 7351,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -410,50 +318,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -461,22 +369,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_amira.glb",
-      "bytes": 1858364,
+      "bytes": 642328,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11853,
+        "totalVertexCount": 7352,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -485,50 +393,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -536,22 +444,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_azlan.glb",
-      "bytes": 1756500,
+      "bytes": 544872,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 22094,
-        "totalVertexCount": 12221,
+        "totalTriangleCount": 11821,
+        "totalVertexCount": 6869,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -560,50 +468,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -611,97 +519,48 @@
     },
     {
       "file": "assets/gltf/characters/staff_daniel.glb",
-      "bytes": 1987312,
+      "bytes": 562204,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
-        "warnings": 8,
-        "infos": 5,
+        "warnings": 0,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 30652,
-        "totalVertexCount": 16840,
+        "totalTriangleCount": 15718,
+        "totalVertexCount": 9035,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
         "hasSkins": true,
         "hasMorphTargets": false
       },
-      "messages": [
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/53"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/54"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/55"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/56"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/57"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/58"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/59"
-        },
-        {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
-          "severity": 1,
-          "pointer": "/nodes/60"
-        }
-      ]
+      "messages": []
     },
     {
       "file": "assets/gltf/characters/staff_diana.glb",
-      "bytes": 1710564,
+      "bytes": 567012,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11831,
+        "totalVertexCount": 7344,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -710,50 +569,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -761,22 +620,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_farah.glb",
-      "bytes": 1855652,
+      "bytes": 643228,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11842,
+        "totalVertexCount": 7351,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -785,50 +644,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -836,22 +695,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_farhan.glb",
-      "bytes": 1750064,
+      "bytes": 542224,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 22094,
-        "totalVertexCount": 12221,
+        "totalTriangleCount": 11808,
+        "totalVertexCount": 6867,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -860,50 +719,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -911,22 +770,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_hakim.glb",
-      "bytes": 2008380,
+      "bytes": 566868,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 30652,
-        "totalVertexCount": 16840,
+        "totalTriangleCount": 15726,
+        "totalVertexCount": 9036,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -935,50 +794,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -986,22 +845,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_johan.glb",
-      "bytes": 1682140,
+      "bytes": 532496,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 20672,
-        "totalVertexCount": 11461,
+        "totalTriangleCount": 10729,
+        "totalVertexCount": 6293,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1010,50 +869,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -1061,22 +920,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_linda.glb",
-      "bytes": 1749320,
+      "bytes": 587704,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11841,
+        "totalVertexCount": 7351,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1085,50 +944,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -1136,22 +995,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_marina.glb",
-      "bytes": 1761444,
+      "bytes": 588416,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11833,
+        "totalVertexCount": 7342,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1160,50 +1019,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -1211,22 +1070,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_melissa.glb",
-      "bytes": 1822092,
+      "bytes": 627688,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11840,
+        "totalVertexCount": 7344,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1235,50 +1094,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -1286,22 +1145,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_nadia.glb",
-      "bytes": 1741752,
+      "bytes": 584280,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11859,
+        "totalVertexCount": 7358,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1310,50 +1169,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -1361,22 +1220,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_natasha.glb",
-      "bytes": 1784412,
+      "bytes": 617636,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 21626,
-        "totalVertexCount": 12459,
+        "totalTriangleCount": 11851,
+        "totalVertexCount": 7350,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1385,50 +1244,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -1436,22 +1295,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_rahman.glb",
-      "bytes": 1656876,
+      "bytes": 525508,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 20672,
-        "totalVertexCount": 11461,
+        "totalTriangleCount": 10743,
+        "totalVertexCount": 6303,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1460,50 +1319,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }
@@ -1511,22 +1370,22 @@
     },
     {
       "file": "assets/gltf/characters/staff_rizal.glb",
-      "bytes": 1748200,
+      "bytes": 541096,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
         "warnings": 8,
-        "infos": 5,
+        "infos": 2,
         "hints": 0
       },
       "info": {
         "version": "2.0",
-        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 22094,
-        "totalVertexCount": 12221,
+        "totalTriangleCount": 11833,
+        "totalVertexCount": 6874,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1535,50 +1394,50 @@
       },
       "messages": [
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/53"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/54"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/55"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/56"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/57"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/58"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/59"
         },
         {
-          "code": "NODE_SKINNED_MESH_NON_ROOT",
-          "message": "Node with a skinned mesh is not root. Parent transforms will not affect a skinned mesh.",
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
           "severity": 1,
           "pointer": "/nodes/60"
         }

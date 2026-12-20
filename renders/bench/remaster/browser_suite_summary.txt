@@ -1,0 +1,16 @@
+RUN e2e_check
+PASS e2e_check
+RUN ui_check
+PASS ui_check
+RUN onboarding_check
+PASS onboarding_check
+RUN shift_check
+FAIL shift_check
+RUN shift_tabs_check
+PASS shift_tabs_check
+RUN shift_records_check
+PASS shift_records_check
+RUN shift_playthrough_check
+PASS shift_playthrough_check
+RUN moodchip_check
+PASS moodchip_check

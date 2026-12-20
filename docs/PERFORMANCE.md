@@ -4,7 +4,12 @@
 - **Status:** CPU / software-WebGL baselines recorded and re-run after the follow-up Shift game/onboarding/difficulty/record work. **RTX 4080 measurement not possible inside the sandbox; host validation is the top open verification step.**
 - **Raw evidence:** `renders/bench/hardware_probe.txt`, `renders/bench/web_swiftshader_*.json`, `renders/bench/blender_cpu_renders.jsonl`, `renders/bench/gltf_validation.json`.
 
+
 ---
+
+## 0. Remaster update (2026-12-20)
+
+This file is the historical Phase 0 performance report. For the optimized stylized renderer on branch `remaster/stylized-3d-optimization`, **use `docs/BENCHMARK.md` as the current source of truth**. The remaster re-measured a controlled before/after workload and changed quality names to LOW/MEDIUM/HIGH/ULTRA (`lite`/`balanced` are aliases). Several optimization candidates listed below as future work have now been implemented in first form: reduced draw calls/triangles, meshopt+WebP GLBs, scaled shadows/lights, adaptive resolution, runtime texture/material sharing and instanced blob shadows. KTX2/Basis, true atlasing, lightmapped AO and real GPU validation remain open.
 
 ## 1. Hardware and environment
 

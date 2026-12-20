@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { CAMERA_VIEWS, VIEW_BY_ID, type CameraViewDef } from './cameraViews';
-import type { CharacterLibrary } from './CharacterLibrary';
+import type { CharacterLibrary, ResourceSharingStats } from './CharacterLibrary';
 import { StaffSystem } from './StaffSystem';
 import { CustomerSystem } from './CustomerSystem';
+import { BlobShadowSystem } from './BlobShadowSystem';
 import { createPublicNavPlan, type PublicNavPlan } from './publicNav';
+import { applyStylizedMaterial, forEachMaterial } from './stylizedMaterials';
+import { normalizeQuality, qualityPreset, QUALITY_LABELS, type QualityInput, type QualityLevel, type QualityPreset } from './quality';
 import { ALL_CHARACTER_ARCHETYPES } from '../data/roster';
 import type { QueueSnapshot } from '../sim/queue/types';
 
-export type QualityLevel = 'high' | 'balanced' | 'lite';
-export const QUALITY_LABELS: Record<QualityLevel, string> = { high: 'High', balanced: 'Balanced', lite: 'Lite' };
+export { normalizeQuality, QUALITY_LABELS };
+export type { QualityInput, QualityLevel };
 
 function assetUrl(path: string): string {
   const base = import.meta.env.BASE_URL || './';
@@ -81,14 +85,25 @@ export class OfficeScene {
   private topMode = false;
   private resizeObserver: ResizeObserver;
   private baseExposure = 1.0;
+  private readonly blobShadows: BlobShadowSystem;
+  private resolutionScale = 1;
+  private adaptiveFrameMs = 16.7;
+  private lastAdaptiveChange = 0;
+  private frameIndex = 0;
+  private resourceEstimateCache: { at: number; geometryBytes: number; textureBytes: number } | null = null;
+  private characterResourceSharing: ResourceSharingStats | null = null;
 
-  constructor(container: HTMLElement, quality: QualityLevel) {
+  constructor(container: HTMLElement, inputQuality: QualityInput) {
     this.container = container;
+    const quality = normalizeQuality(inputQuality) ?? 'high';
+    const preset = qualityPreset(quality);
     this.quality = quality;
     this.gpu = detectGpu();
     this.navPlan = createPublicNavPlan();
     this.renderer = new THREE.WebGLRenderer({
-      antialias: quality !== 'lite',
+      // MSAA is fixed when the WebGL context is created; adaptive quality changes below
+      // control resolution, shadows, lights and materials after startup.
+      antialias: preset.shadowMode !== 'off',
       powerPreference: 'high-performance',
       alpha: false,
       stencil: false,
@@ -96,12 +111,13 @@ export class OfficeScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = this.baseExposure;
-    this.renderer.shadowMap.enabled = quality !== 'lite';
-    this.renderer.shadowMap.type = quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.renderer.shadowMap.enabled = preset.shadowMode !== 'off';
+    this.renderer.shadowMap.type = preset.shadowMode === 'soft' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.domElement.setAttribute('aria-label', 'Interactive 3D view of the PERKESO Keningau office prototype');
     this.renderer.domElement.setAttribute('role', 'img');
     container.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
+    this.blobShadows = new BlobShadowSystem(this.scene, 96);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.05, 180);
     this.camera.position.set(2.55, 1.78, 8.55);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -205,43 +221,117 @@ export class OfficeScene {
   resize(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
-    this.renderer.setPixelRatio(this.pixelRatioFor(this.quality));
+    this.renderer.setPixelRatio(this.effectivePixelRatio());
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
 
-  private pixelRatioFor(q: QualityLevel): number {
-    const dpr = window.devicePixelRatio || 1;
-    if (q === 'high') return Math.min(dpr, 2);
-    if (q === 'balanced') return Math.min(dpr, 1.25);
-    return Math.min(dpr, 0.82);
+  private pixelCapFor(q: QualityLevel): number {
+    const preset = qualityPreset(q);
+    return Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio);
+  }
+
+  private resolutionFloorScale(q: QualityLevel): number {
+    const preset = qualityPreset(q);
+    const cap = this.pixelCapFor(q);
+    return cap > 0 ? Math.min(1, preset.minPixelRatio / cap) : 1;
+  }
+
+  private effectivePixelRatio(): number {
+    const preset = qualityPreset(this.quality);
+    return Math.max(preset.minPixelRatio, this.pixelCapFor(this.quality) * this.resolutionScale);
+  }
+
+  private updateRectLightBudget(preset: QualityPreset): void {
+    // Counter/service readability comes first, then broad public/staff fills, then rear areas.
+    const priority = ['counters', 'publicCenter', 'staffCenter', 'publicLeft', 'publicRight', 'pantry', 'staffLeftWing', 'staffRightWing', 'manager', 'archive'];
+    for (const light of this.rectLights) {
+      const rank = priority.indexOf(light.name);
+      light.visible = rank >= 0 && rank < preset.rectLightBudget;
+    }
+  }
+
+  private applyEnvironmentShadowMode(preset: QualityPreset): void {
+    if (!this.environmentRoot) return;
+    const keyProp = /Public_Counters|Public_Waiting|Public_Consult|Public_Kiosks|Staff_Pods/;
+    this.environmentRoot.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!(mesh as unknown as { isMesh?: boolean }).isMesh) return;
+      const baseCast = mesh.userData.baseCastShadow === true;
+      if (preset.environmentShadowCasters === 'full') mesh.castShadow = baseCast;
+      else if (preset.environmentShadowCasters === 'key-props') mesh.castShadow = baseCast && keyProp.test(mesh.name || '');
+      else mesh.castShadow = false;
+    });
+  }
+
+  private applyStylizedLook(preset: QualityPreset): void {
+    if (this.environmentRoot) {
+      forEachMaterial(this.environmentRoot, (material) => applyStylizedMaterial(material, preset));
+    }
+    if (this.library) {
+      for (const prototype of this.library.values()) {
+        forEachMaterial(prototype.scene, (material) => applyStylizedMaterial(material, preset));
+      }
+    }
   }
 
   private applyQualitySettings(q: QualityLevel): void {
-    this.renderer.setPixelRatio(this.pixelRatioFor(q));
-    const shadows = q !== 'lite';
+    const preset = qualityPreset(q);
+    this.resolutionScale = 1;
+    this.adaptiveFrameMs = preset.targetFrameMs;
+    this.lastAdaptiveChange = performance.now();
+    this.renderer.setPixelRatio(this.effectivePixelRatio());
+    const shadows = preset.shadowMode !== 'off';
     this.renderer.shadowMap.enabled = shadows;
-    this.renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = preset.shadowMode === 'soft' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.sun.castShadow = shadows;
-    const size = q === 'high' ? 2048 : 1024;
-    if (this.sun.shadow.mapSize.x !== size) {
-      this.sun.shadow.mapSize.set(size, size);
+    if (!shadows && this.sun.shadow.map) {
+      this.sun.shadow.map.dispose();
+      this.sun.shadow.map = null;
+    }
+    if (preset.shadowMapSize > 0 && this.sun.shadow.mapSize.x !== preset.shadowMapSize) {
+      this.sun.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
+    this.sun.shadow.radius = preset.shadowRadius;
+    this.sun.intensity = preset.sunIntensity;
+    this.hemi.intensity = preset.hemisphereIntensity;
+    this.scene.environmentIntensity = preset.environmentIntensity;
     this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.toneMappingExposure = q === 'lite' ? this.baseExposure + 0.12 : this.baseExposure;
+    this.renderer.toneMappingExposure = preset.exposure;
+    this.blobShadows.setOpacity(preset.blobShadowOpacity);
+    this.updateRectLightBudget(preset);
+    this.applyEnvironmentShadowMode(preset);
+    this.applyStylizedLook(preset);
   }
 
-  setQuality(q: QualityLevel): void {
+  setQuality(input: QualityInput): void {
+    const q = normalizeQuality(input);
+    if (!q) return;
     this.quality = q;
     this.applyQualitySettings(q);
     this.resize();
   }
 
-  private setupExposureForSoftware(q: QualityLevel): void {
-    void q;
+  /** Feed one real frame time into the adaptive-resolution controller. */
+  noteFrameTime(frameMs: number): void {
+    const preset = qualityPreset(this.quality);
+    if (!preset.adaptiveResolution || frameMs <= 0 || !Number.isFinite(frameMs)) return;
+    this.adaptiveFrameMs = this.adaptiveFrameMs * 0.9 + frameMs * 0.1;
+    const now = performance.now();
+    if (now - this.lastAdaptiveChange < 1200) return;
+    const floor = this.resolutionFloorScale(this.quality);
+    if (this.adaptiveFrameMs > preset.targetFrameMs * 1.25 && this.resolutionScale > floor + 0.01) {
+      this.resolutionScale = Math.max(floor, this.resolutionScale * 0.86);
+      this.lastAdaptiveChange = now;
+      this.resize();
+    } else if (this.adaptiveFrameMs < preset.targetFrameMs * 0.58 && this.resolutionScale < 0.995) {
+      this.resolutionScale = Math.min(1, this.resolutionScale * 1.08);
+      this.lastAdaptiveChange = now;
+      this.resize();
+    }
   }
 
   private assetUrl(path: string): string {
@@ -250,6 +340,7 @@ export class OfficeScene {
 
   async loadEnvironment(onProgress?: (fraction: number) => void): Promise<void> {
     const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
     const gltf = await loader.loadAsync(this.assetUrl('environment/perkeso_keningau_office.glb'), (ev) => {
       if (ev.total > 0) onProgress?.(Math.min(1, ev.loaded / ev.total));
     });
@@ -296,18 +387,28 @@ export class OfficeScene {
       if (isCeiling) this.ceilingNodes.push(mesh);
       if (isExterior) this.exteriorNodes.push(mesh);
       mesh.receiveShadow = !isExterior;
-      mesh.castShadow = !(isCeiling || isGlassNode || isExterior || isFloor);
+      mesh.userData.baseCastShadow = !(isCeiling || isGlassNode || isExterior || isFloor);
+      mesh.castShadow = mesh.userData.baseCastShadow;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const mat of mats) adjust(mat);
     });
     this.scene.add(root);
+    const preset = qualityPreset(this.quality);
+    this.applyEnvironmentShadowMode(preset);
+    this.applyStylizedLook(preset);
     onProgress?.(1);
   }
 
   initActors(library: CharacterLibrary): void {
     this.library = library;
+    this.characterResourceSharing = library.resourceSharing ?? null;
     this.staffSystem = new StaffSystem(library, this.scene);
-    this.customerSystem = new CustomerSystem(library, this.scene, this.navPlan);
+    for (const actor of this.staffSystem.actors) {
+      const radius = typeof actor.container.userData.blobShadowRadius === 'number' ? actor.container.userData.blobShadowRadius : 0.46;
+      this.blobShadows.register(actor.container, radius);
+    }
+    this.customerSystem = new CustomerSystem(library, this.scene, this.navPlan, this.blobShadows);
+    this.applyStylizedLook(qualityPreset(this.quality));
   }
 
   syncCustomers(snapshot: QueueSnapshot): void {
@@ -393,11 +494,18 @@ export class OfficeScene {
     } else if (this.controls.enabled) {
       this.controls.update();
     }
-    this.staffSystem?.update(dt);
-    this.customerSystem?.update(dt);
+    const animationStride = qualityPreset(this.quality).animationStride;
+    this.staffSystem?.update(dt, animationStride);
+    this.customerSystem?.update(dt, animationStride);
+    this.blobShadows.update();
   }
 
   render(): void {
+    this.frameIndex += 1;
+    if (this.renderer.shadowMap.enabled) {
+      const stride = qualityPreset(this.quality).shadowUpdateStride;
+      if (stride <= 1 || this.frameIndex % stride === 0) this.renderer.shadowMap.needsUpdate = true;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -412,20 +520,90 @@ export class OfficeScene {
     };
   }
 
+  /**
+   * Conservative renderer-resident footprint estimate. WebGL does not expose real GPU heap
+   * usage, so this sums unique geometry backing arrays and decoded texture surfaces (including
+   * the mip chain) as a comparable before/after approximation rather than a driver measurement.
+   */
+  private estimateResourceBytes(): { geometryBytes: number; textureBytes: number } {
+    const now = performance.now();
+    if (this.resourceEstimateCache && now - this.resourceEstimateCache.at < 1000) {
+      return { geometryBytes: this.resourceEstimateCache.geometryBytes, textureBytes: this.resourceEstimateCache.textureBytes };
+    }
+    const geometryArrays = new Set<object>();
+    let geometryBytes = 0;
+    const addArray = (array: unknown): void => {
+      if (!array || typeof array !== 'object') return;
+      const typed = array as ArrayBufferView;
+      if (!ArrayBuffer.isView(typed) || geometryArrays.has(typed)) return;
+      geometryArrays.add(typed);
+      geometryBytes += typed.byteLength;
+    };
+    const textures = new Set<THREE.Texture>();
+    this.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!(mesh as unknown as { isMesh?: boolean }).isMesh) return;
+      const geometry = mesh.geometry as THREE.BufferGeometry | undefined;
+      if (geometry) {
+        for (const attribute of Object.values(geometry.attributes)) {
+          const attr = attribute as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+          if ('data' in attr) addArray(attr.data.array);
+          else addArray(attr.array);
+        }
+        if (geometry.index) addArray(geometry.index.array);
+      }
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        if (!material) continue;
+        const record = material as unknown as Record<string, unknown>;
+        for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'specularMap']) {
+          const texture = record[key] as THREE.Texture | null | undefined;
+          if (texture?.isTexture) textures.add(texture);
+        }
+      }
+    });
+    let textureBytes = 0;
+    for (const texture of textures) {
+      const image = texture.image as { width?: number; height?: number } | undefined;
+      const width = image?.width ?? 0;
+      const height = image?.height ?? 0;
+      if (!width || !height) continue;
+      const mipChain = texture.generateMipmaps ? 4 / 3 : 1;
+      textureBytes += Math.round(width * height * 4 * mipChain);
+    }
+    this.resourceEstimateCache = { at: now, geometryBytes, textureBytes };
+    return { geometryBytes, textureBytes };
+  }
+
   getStats(): Record<string, number | string | boolean> {
     const info = this.renderer.info;
     const size = new THREE.Vector2();
     this.renderer.getSize(size);
+    const preset = qualityPreset(this.quality);
+    const resources = this.estimateResourceBytes();
     return {
       drawCalls: info.render.calls,
       triangles: info.render.triangles,
       lines: info.render.lines,
       geometries: info.memory.geometries,
       textures: info.memory.textures,
+      estimatedGeometryBytes: resources.geometryBytes,
+      estimatedTextureBytes: resources.textureBytes,
       width: Math.round(size.x * this.renderer.getPixelRatio()),
       height: Math.round(size.y * this.renderer.getPixelRatio()),
       pixelRatio: this.renderer.getPixelRatio(),
+      resolutionScale: this.resolutionScale,
+      adaptiveFrameMs: this.adaptiveFrameMs,
       quality: this.quality,
+      shadowMapSize: preset.shadowMapSize,
+      shadowUpdateStride: preset.shadowUpdateStride,
+      rectLightsActive: this.rectLights.filter((light) => light.visible).length,
+      animationStride: preset.animationStride,
+      blobShadowInstances: this.blobShadows.mesh.count,
+      characterTexturesBeforeSharing: this.characterResourceSharing?.texturesBefore ?? 0,
+      characterTexturesAfterSharing: this.characterResourceSharing?.texturesAfter ?? 0,
+      characterMaterialsBeforeSharing: this.characterResourceSharing?.materialsBefore ?? 0,
+      characterMaterialsAfterSharing: this.characterResourceSharing?.materialsAfter ?? 0,
       renderer: this.gpu.renderer,
       webgl2: this.gpu.webgl2,
       software: this.gpu.software,

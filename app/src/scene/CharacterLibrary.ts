@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const CHARACTER_CLIPS = ['Idle', 'Walk', 'SitIdle', 'SitType', 'Talk', 'Serve'] as const;
 export type CharacterClip = (typeof CHARACTER_CLIPS)[number];
@@ -12,7 +13,16 @@ export interface CharacterPrototype {
   duration: Map<string, number>;
 }
 
-export type CharacterLibrary = Map<string, CharacterPrototype>;
+export interface ResourceSharingStats {
+  texturesBefore: number;
+  texturesAfter: number;
+  materialsBefore: number;
+  materialsAfter: number;
+}
+
+export interface CharacterLibrary extends Map<string, CharacterPrototype> {
+  resourceSharing?: ResourceSharingStats;
+}
 
 function assetUrl(path: string): string {
   const base = import.meta.env.BASE_URL || './';
@@ -28,6 +38,7 @@ export async function loadCharacterLibrary(
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<CharacterLibrary> {
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   const library: CharacterLibrary = new Map();
   let loaded = 0;
   const total = ids.length;
@@ -43,7 +54,121 @@ export async function loadCharacterLibrary(
       onProgress?.(loaded, total);
     });
   }
+  library.resourceSharing = shareCharacterResources(library);
   return library;
+}
+
+const TEXTURE_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'] as const;
+
+function textureFingerprint(texture: THREE.Texture): string | null {
+  // Character texture names are authored/ exported as variant names (skin_m_warm,
+  // hair_short03_black, f_suit_cream). Unnamed textures are never deduplicated.
+  if (!texture.name) return null;
+  const image = texture.image as { width?: number; height?: number } | undefined;
+  return JSON.stringify({
+    name: texture.name,
+    width: image?.width ?? 0,
+    height: image?.height ?? 0,
+    colorSpace: texture.colorSpace,
+    wrapS: texture.wrapS,
+    wrapT: texture.wrapT,
+    flipY: texture.flipY,
+    channel: texture.channel,
+    repeat: texture.repeat.toArray(),
+    offset: texture.offset.toArray(),
+    rotation: texture.rotation,
+  });
+}
+
+function materialFingerprint(material: THREE.Material): string {
+  const m = material as THREE.MeshStandardMaterial;
+  const textures: Record<string, string> = {};
+  for (const slot of TEXTURE_SLOTS) {
+    const texture = (m as unknown as Record<string, THREE.Texture | null | undefined>)[slot];
+    if (texture) textures[slot] = texture.uuid;
+  }
+  return JSON.stringify({
+    name: m.name,
+    type: m.type,
+    color: m.color?.getHex(),
+    emissive: m.emissive?.getHex(),
+    emissiveIntensity: m.emissiveIntensity,
+    roughness: m.roughness,
+    metalness: m.metalness,
+    envMapIntensity: m.envMapIntensity,
+    opacity: m.opacity,
+    transparent: m.transparent,
+    alphaTest: m.alphaTest,
+    side: m.side,
+    depthWrite: m.depthWrite,
+    vertexColors: m.vertexColors,
+    flatShading: m.flatShading,
+    textures,
+  });
+}
+
+/**
+ * Deduplicate the repeated embedded textures/materials across independently loaded character GLBs.
+ * Every prototype remains self-contained on disk, but at runtime the same named variant shares one
+ * Three.js texture object and, when the full material fingerprint matches, one material instance.
+ */
+function shareCharacterResources(library: CharacterLibrary): ResourceSharingStats {
+  const textureCache = new Map<string, THREE.Texture>();
+  const materialCache = new Map<string, THREE.Material>();
+  const texturesBefore = new Set<THREE.Texture>();
+  const texturesAfter = new Set<THREE.Texture>();
+  const materialsBefore = new Set<THREE.Material>();
+  const materialsAfter = new Set<THREE.Material>();
+
+  const canonicalTexture = (texture: THREE.Texture): THREE.Texture => {
+    texturesBefore.add(texture);
+    const key = textureFingerprint(texture);
+    if (!key) {
+      texturesAfter.add(texture);
+      return texture;
+    }
+    const cached = textureCache.get(key);
+    if (cached) {
+      texturesAfter.add(cached);
+      return cached;
+    }
+    textureCache.set(key, texture);
+    texturesAfter.add(texture);
+    return texture;
+  };
+
+  const remapMaterial = (material: THREE.Material): THREE.Material => {
+    materialsBefore.add(material);
+    const record = material as unknown as Record<string, THREE.Texture | null | undefined>;
+    for (const slot of TEXTURE_SLOTS) {
+      if (record[slot]) record[slot] = canonicalTexture(record[slot]!);
+    }
+    const key = materialFingerprint(material);
+    const cached = materialCache.get(key);
+    if (cached) {
+      materialsAfter.add(cached);
+      return cached;
+    }
+    materialCache.set(key, material);
+    materialsAfter.add(material);
+    return material;
+  };
+
+  for (const prototype of library.values()) {
+    prototype.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!(mesh as unknown as { isMesh?: boolean }).isMesh) return;
+      if (Array.isArray(mesh.material)) mesh.material = mesh.material.map((material) => remapMaterial(material));
+      else if (mesh.material) mesh.material = remapMaterial(mesh.material);
+    });
+  }
+
+  return {
+    texturesBefore: texturesBefore.size,
+    texturesAfter: texturesAfter.size,
+    materialsBefore: materialsBefore.size,
+    materialsAfter: materialsAfter.size,
+  };
 }
 
 function preparePrototype(id: string, gltf: GLTF): CharacterPrototype {
@@ -58,7 +183,16 @@ function preparePrototype(id: string, gltf: GLTF): CharacterPrototype {
     if (!(mesh as unknown as { isMesh?: boolean }).isMesh) return;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false; // skinned meshes translate vertically with seated clips
+    const skinned = mesh as THREE.SkinnedMesh;
+    if (skinned.isSkinnedMesh) {
+      // Keep frustum culling enabled: walking is moved by the actor container, while the
+      // clips themselves are in-place. A small safety margin covers seated/typing poses.
+      skinned.computeBoundingSphere();
+      if (skinned.boundingSphere) skinned.boundingSphere.radius = Math.max(skinned.boundingSphere.radius * 1.12, 1.05);
+      mesh.frustumCulled = true;
+    } else {
+      mesh.frustumCulled = false;
+    }
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const mat of materials) {
       const m = mat as THREE.MeshStandardMaterial;
@@ -90,10 +224,13 @@ export interface AnimationOptions {
 
 /** Small wrapper around THREE.AnimationMixer with cross-fades between looping clips. */
 export class CharacterAnimator {
+  private static nextStridePhase = 0;
   private mixer: THREE.AnimationMixer;
   private actions = new Map<string, THREE.AnimationAction>();
   private durations = new Map<string, number>();
   private currentName: string | null = null;
+  private accumulatedDt = 0;
+  private stridePhase = CharacterAnimator.nextStridePhase++;
 
   constructor(root: THREE.Object3D, prototype: CharacterPrototype) {
     this.mixer = new THREE.AnimationMixer(root);
@@ -138,8 +275,23 @@ export class CharacterAnimator {
     if (this.currentName) this.actions.get(this.currentName)?.setEffectiveTimeScale(scale);
   }
 
-  update(dt: number): void {
-    this.mixer.update(dt);
+  /**
+   * Advance the animation clock. LOW quality may call this with stride 2 so only half of
+   * the cast evaluates bone matrices each frame; accumulated time preserves animation speed.
+   */
+  update(dt: number, stride = 1): void {
+    if (stride <= 1) {
+      const total = this.accumulatedDt + dt;
+      this.accumulatedDt = 0;
+      this.mixer.update(total);
+      return;
+    }
+    this.accumulatedDt += dt;
+    this.stridePhase = (this.stridePhase + 1) % stride;
+    if (this.stridePhase === 0) {
+      this.mixer.update(this.accumulatedDt);
+      this.accumulatedDt = 0;
+    }
   }
 }
 
@@ -163,37 +315,19 @@ export function getBlobShadowTexture(): THREE.Texture {
   return blobTexture;
 }
 
-export function createBlobShadow(radius = 0.48): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
-  const mat = new THREE.MeshBasicMaterial({
-    map: getBlobShadowTexture(),
-    transparent: true,
-    opacity: 0.62,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    toneMapped: false,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.014;
-  mesh.renderOrder = 2;
-  return mesh;
-}
-
 export interface ActorRig {
   container: THREE.Group;
   animator: CharacterAnimator;
 }
 
-/** Clone a prototype into a new actor container with a soft blob shadow. */
+/** Clone a prototype into a new actor container. Blob shadows are tagged here and batched by BlobShadowSystem. */
 export function instantiateCharacter(prototype: CharacterPrototype, opts: { shadowBlob?: boolean; blobRadius?: number } = {}): ActorRig {
   const container = new THREE.Group();
   container.name = `actor_${prototype.id}`;
   const model = cloneSkeleton(prototype.scene) as THREE.Group;
   model.position.set(0, 0, 0);
   container.add(model);
-  if (opts.shadowBlob !== false) container.add(createBlobShadow(opts.blobRadius ?? 0.48));
+  if (opts.shadowBlob !== false) container.userData.blobShadowRadius = opts.blobRadius ?? 0.48;
   const animator = new CharacterAnimator(model, prototype);
   return { container, animator };
 }

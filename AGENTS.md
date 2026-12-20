@@ -1,6 +1,6 @@
 # AGENTS.md — working instructions for the next agent
 
-You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional training prototype. Phase 0 (foundation) is complete; a post-handover follow-up added first-run onboarding and a minimal playable **Shift Challenge** game preview. Full Phase 1 is not started. Read this file first, then `PROGRESS.md`, `HANDOVER.md`, and the document relevant to your task (for the game, `docs/SHIFT_GAME.md`).
+You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional training prototype. Phase 0 (foundation) is complete; a post-handover follow-up added first-run onboarding and a playable **Shift Challenge** preview. Branch `remaster/stylized-3d-optimization` adds a stylized, optimized rendering foundation intended for Codex Cloud artistic refinement. Full Phase 1 is not started. Read this file first, then `PROGRESS.md`, `HANDOVER.md`, and the document relevant to your task: `docs/GRAPHICS_ARCHITECTURE.md`, `docs/ART_DIRECTION.md`, `docs/ASSET_INVENTORY.md`, `docs/BENCHMARK.md` and `docs/KNOWN_ISSUES.md` for graphics/performance work, or `docs/SHIFT_GAME.md` for gameplay.
 
 ## Non-negotiable rules
 
@@ -13,6 +13,7 @@ You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional tra
 7. **Update docs with the work.** Every meaningful change updates `PROGRESS.md`; architectural decisions go in `TECH_STACK.md` or `HANDOVER.md`; new open questions go in `PRD.md`.
 8. **Keep the invariant.** Exactly two counters are staffed at all times: **one officer + one clerk**, two distinct staff. See `app/src/sim/queue/QueueSimulation.ts` (`validateCounterStaffing`). Never silently relax it — including during Shift-game relief swaps.
 9. **The Shift game is synthetic too.** Energy rates, fatigue thresholds, difficulty presets (Latihan/Piawai/Puncak), whole-shift minimum-energy rule, relief eligibility (officer = `Pegawai`; clerk = `Kerani`/general assistant; manager and unit head excluded), stars and rotation budget are invented game rules, not HR or operating policy. A late swap must not be able to erase an early energy dip: pass/stars use the minimum energy reached while serving, not final energy.
+10. **Do not undo the rendering contract.** The canonical quality levels are `low`, `medium`, `high`, `ultra` (`lite`/`balanced` are compatibility aliases). Shipping GLBs are meshopt/WebP optimized and must retain all six character clips, animation channels, node order and validator-clean output. Any simplification, texture atlasing, shader or lighting change requires actual screenshot inspection plus `validate_assets`/`quality_check`.
 
 ## Environment facts (discovered 2026-12-19)
 
@@ -77,6 +78,8 @@ node scripts/capture_showcase.mjs   # onboarding/help/Shift final screenshots
 node scripts/benchmark.mjs ../renders/bench/web.json '?scenario=busy&autoplay=1&labels=0' 10
 USE_GPU=1 node scripts/benchmark.mjs ../renders/bench/web_rtx.json '?scenario=busy&autoplay=1&labels=0' 30  # host RTX run
 node scripts/validate_assets.mjs
+node scripts/quality_check.mjs          # verifies real LOW/MEDIUM/HIGH/ULTRA renderer states + resource sharing
+node scripts/optimize_gltf_assets.mjs   # copy-first meshopt/WebP optimization; skips already optimized files
 node scripts/capture.mjs ../renders/web/shot.png '?autoplay=0' --view=counters --pause=1
 ```
 
@@ -120,7 +123,10 @@ python3 scripts/compose_cast_boards.py                                         #
 
 - `app/src/main.ts` — UI wiring, loading, render loop, debug API, benchmark.
 - `app/src/styles.css`, `app/index.html` — console design and static markup.
-- `app/src/scene/OfficeScene.ts` — renderer, camera, lighting, quality, environment loading/materials, view switching.
+- `app/src/scene/OfficeScene.ts` — renderer, camera, lighting, quality application, adaptive resolution, environment loading/materials, view switching, memory stats.
+- `app/src/scene/quality.ts` — functional LOW/MEDIUM/HIGH/ULTRA preset definitions.
+- `app/src/scene/stylizedMaterials.ts` — shared semi-realistic band/rim/saturation shader patch.
+- `app/src/scene/BlobShadowSystem.ts` — one instanced mesh for actor contact shadows.
 - `app/src/scene/cameraViews.ts` — camera presets and descriptions.
 - `app/src/scene/CharacterLibrary.ts` — character loading/cloning, animator, blob shadows.
 - `app/src/scene/StaffSystem.ts` — placement of 17 staff with `Serve`/`SitType`/`SitIdle`.
@@ -131,7 +137,7 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/src/game/shiftRecords.ts` — pure/safe local best-record conversion, ranking, parsing and storage helpers; main.ts wires it to `localStorage`.
 - `app/src/data/roster.ts`, `layout.ts`, `office_layout.json` — roster, invariants, typed layout.
 - `app/tests/*.test.ts` — queue/nav/roster invariants, 11 Shift-game tests and 4 Shift-record helper tests.
-- `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate.
+- `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate, quality preset verification, GLB optimization.
 - `tools/blender/office_lib.py` — primitives, materials, plant/leaf/_frond helpers, `LB` local-space builder.
 - `tools/blender/office_architecture.py`, `office_public.py`, `office_staff.py`, `office_rear.py`, `office_furniture.py`, `office_spec.py`, `office_export.py`.
 - `tools/blender/char_animations.py` — all six clips.
@@ -152,10 +158,13 @@ python3 scripts/compose_cast_boards.py                                         #
 - **Evidence scripts**: `scripts/render_environment_set.sh`, `scripts/render_character_evidence.sh`, `scripts/compose_cast_boards.py`, `scripts/compose_animation_storyboard.py`, `app/scripts/capture.mjs`, `benchmark.mjs`, `e2e_check.mjs`, `ui_check.mjs`, `validate_assets.mjs` are the canonical evidence pipeline. Background render jobs in this sandbox once stalled without an active Blender process; run long render sets in the foreground or be ready to resume with `SKIP_EXISTING=1`.
 - **No homepage/API endpoints**: all functionality is client-side; there is no server or database. Don't add one without a PRD update.
 - **Shift timing**: the render loop uses a 0.1 s visual animation dt but a separate simulation dt (capped 1 s) so the 120 s shift clock stays near wall time under software WebGL. With a Shift running, the queue advances only through `shiftGame.tick(...)`; `scene.staffSystem.applyCounters(snapshot.counters)` keeps the 3D actors, counter cards and Cast labels aligned after a relief swap. Pass and star logic use `minCounterEnergy` (lowest energy while serving during the whole shift), not final energy.
-- **Shift records**: best records are saved locally under `perkeso-keningau.shift.records.v1` and only for passed runs that beat the existing record (stars → minimum energy → lower average wait → served). `main.ts` calls `recordShiftCompletion()` at both end transitions (live loop and `stepSimulation`). `shiftRecords.ts` must keep validating untrusted stored data and degrading safely when storage is missing/throwing. There is no clear/export UI; synthetic scores only, no personal data.
+- **Shift records**: best records are saved locally under `perkeso-keningau.shift.records.v2` and only for passed runs that beat the existing record (stars → minimum energy → lower average wait → served). `main.ts` calls `recordShiftCompletion()` at both end transitions (live loop and `stepSimulation`). `shiftRecords.ts` must keep validating untrusted stored data and degrading safely when storage is missing/throwing. There is no clear/export UI; synthetic scores only, no personal data.
 - **Shift scenario visibility**: `shift` has `gameOnly: true`; the Queue dropdown is built from `SCENARIOS.filter(s => !s.gameOnly)` plus a disabled entry. If you add a new scenario, decide whether it belongs in the Queue demo or only the game. Difficulty is a game-layer config (`SHIFT_DIFFICULTIES`, `shiftDifficulty(id).config`), selected in the Shift tab or via `?difficulty=`; the selected preset is locked while running and buttons reset to a briefing when changed between shifts.
 - **Follow-up checks**: `onboarding_check.mjs`, `shift_check.mjs`, `shift_tabs_check.mjs` and `shift_records_check.mjs` are required after touching overlays, Shift UI, roster labels, scenario selection, difficulty presets, the minimum-energy rule, records or the game loop. QA screenshots are intentionally written to ignored `renders/qa/`; curated evidence is `renders/web/13`–`18` from `capture_showcase.mjs`.
+- **Meshopt/WebP assets**: GLB loaders must call `loader.setMeshoptDecoder(MeshoptDecoder)`. `optimize_gltf_assets.mjs` is idempotent and refuses replacement when clips/channels/node order or validator status regress. Runtime character texture/material sharing is fingerprint-based; unnamed textures are never deduplicated.
+- **Graphics regression checks**: after changing `quality.ts`, `stylizedMaterials.ts`, lighting, shadows, asset compression or resource sharing, run `quality_check.mjs`, inspect entrance/counters/top screenshots at HIGH plus entrance at LOW, and update `docs/BENCHMARK.md` / `docs/visual-reference/` when the intended look changes.
+- **WebGL MSAA limitation**: the antialias context attribute is fixed at renderer creation. Runtime quality changes cannot truly toggle MSAA; use pixel ratio, shadows, lights and material settings instead.
 
 ## Current state and next steps
 
-Phase 0 is complete and the follow-up usability pass now provides onboarding + the playable Shift mini-game with difficulty presets, whole-shift minimum-energy scoring and local best records (see `PROGRESS.md` §8 and `docs/SHIFT_GAME.md`). **Host-level RTX 4080 validation is still the top open verification step** (see `HANDOVER.md` and `docs/PERFORMANCE.md`), followed by deeper Phase 1 gameplay and refinement of the Shift rules. Keep the Phase 0 docs truthful when you change things: update status, metrics, defects and evidence.
+Phase 0 is complete, the follow-up usability pass provides onboarding + the playable Shift mini-game, and the remaster branch now provides an optimized stylized rendering foundation (see `PROGRESS.md` §8 Step 7 plus the graphics handover documents). **Host-level real-GPU validation is still the top open verification step**: all current browser numbers are SwiftShader software-WebGL comparisons. Codex Cloud should begin with `docs/GRAPHICS_ARCHITECTURE.md`, `docs/ART_DIRECTION.md`, `docs/ASSET_INVENTORY.md`, `docs/BENCHMARK.md` and `docs/KNOWN_ISSUES.md`, then refine art without breaking gameplay, assets or the rendering contract. Keep docs truthful when you change things: update status, metrics, defects and evidence.

@@ -136,7 +136,7 @@ export class StaffSystem {
     }
   }
 
-  update(dt: number): void {
-    for (const actor of this.actors) actor.animator.update(dt);
+  update(dt: number, animationStride = 1): void {
+    for (const actor of this.actors) actor.animator.update(dt, animationStride);
   }
 }

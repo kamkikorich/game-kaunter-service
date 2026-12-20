@@ -1,0 +1,8 @@
+RUN low
+{"out":"../renders/bench/remaster/after_low_1440x900.json","fps":8.18,"onePercentLowFps":2.31,"p95":199.9,"syncMsAvg":23.58,"loadMs":4084,"drawCalls":354,"triangles":549308,"browserMemoryBytes":44206658,"quality":"low","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","errors":0}
+RUN medium
+{"out":"../renders/bench/remaster/after_medium_1440x900.json","fps":3.08,"onePercentLowFps":1.02,"p95":716.7,"syncMsAvg":71.34,"loadMs":3834,"drawCalls":660,"triangles":990070,"browserMemoryBytes":66627936,"quality":"medium","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","errors":0}
+RUN high
+{"out":"../renders/bench/remaster/after_high_1440x900.json","fps":2.03,"onePercentLowFps":0.76,"p95":1316.6,"syncMsAvg":120.07,"loadMs":3788,"drawCalls":720,"triangles":1109803,"browserMemoryBytes":61230784,"quality":"high","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","errors":0}
+RUN ultra
+{"out":"../renders/bench/remaster/after_ultra_1440x900.json","fps":1.06,"onePercentLowFps":0.91,"p95":1099.9,"syncMsAvg":239.69,"loadMs":3912,"drawCalls":720,"triangles":1109803,"browserMemoryBytes":70955891,"quality":"ultra","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","errors":0}

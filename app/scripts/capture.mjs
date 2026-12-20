@@ -1,4 +1,4 @@
-// Usage: node scripts/capture.mjs <outfile> [query] [--tab=queue] [--view=counters] [--labels=1] [--cutaway=1] [--step=30] [--pause=1] [--quality=balanced] [--hideui=0]
+// Usage: node scripts/capture.mjs <outfile> [query] [--tab=queue] [--view=counters] [--labels=1] [--cutaway=1] [--step=30] [--pause=1] [--quality=medium] [--hideui=0]
 import { chromium } from 'playwright-core';
 const args = process.argv.slice(2);
 const out = args[0] || '../renders/web/capture.png';

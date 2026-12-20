@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CharacterLibrary, CharacterAnimator } from './CharacterLibrary';
 import { instantiateCharacter } from './CharacterLibrary';
 import type { PublicNavPlan, WaitSeatPlan } from './publicNav';
+import type { BlobShadowSystem } from './BlobShadowSystem';
 import type { Vec2 } from './navGrid';
 import type { QueueSnapshot, TicketSnapshot, TicketState } from '../sim/queue/types';
 import { CUSTOMER_ARCHETYPES } from '../data/roster';
@@ -80,11 +81,13 @@ export class CustomerSystem {
   private readonly scene: THREE.Scene;
   private readonly library: CharacterLibrary;
   private readonly nav: PublicNavPlan;
+  private readonly blobShadows: BlobShadowSystem | null;
 
-  constructor(library: CharacterLibrary, scene: THREE.Scene, nav: PublicNavPlan) {
+  constructor(library: CharacterLibrary, scene: THREE.Scene, nav: PublicNavPlan, blobShadows: BlobShadowSystem | null = null) {
     this.library = library;
     this.scene = scene;
     this.nav = nav;
+    this.blobShadows = blobShadows;
   }
 
   get actorCount(): number {
@@ -92,7 +95,10 @@ export class CustomerSystem {
   }
 
   reset(): void {
-    for (const actor of this.actors.values()) this.scene.remove(actor.container);
+    for (const actor of this.actors.values()) {
+      this.blobShadows?.unregister(actor.container);
+      this.scene.remove(actor.container);
+    }
     this.actors.clear();
   }
 
@@ -137,6 +143,7 @@ export class CustomerSystem {
       arrivalOffset: (ticket.sequence * 0.37) % 2.4,
       moodChip: null,
     };
+    this.blobShadows?.register(container, typeof container.userData.blobShadowRadius === 'number' ? container.userData.blobShadowRadius : 0.46);
     this.actors.set(ticket.id, actor);
     return actor;
   }
@@ -146,6 +153,7 @@ export class CustomerSystem {
       actor.moodChip.texture.dispose();
       actor.moodChip.sprite.material.dispose();
     }
+    this.blobShadows?.unregister(actor.container);
     this.scene.remove(actor.container);
     this.actors.delete(actor.id);
   }
@@ -610,10 +618,10 @@ export class CustomerSystem {
     });
   }
 
-  update(dtRaw: number): void {
+  update(dtRaw: number, animationStride = 1): void {
     const dt = Math.min(Math.max(dtRaw, 0), MAX_DT);
     if (dt <= 0) return;
-    for (const actor of this.actors.values()) actor.animator.update(dt);
+    for (const actor of this.actors.values()) actor.animator.update(dt, animationStride);
     // Mood chip presentation: bob gently, sit lower over seated guests, pulse when angry.
     const now = performance.now() / 1000;
     for (const actor of this.actors.values()) {

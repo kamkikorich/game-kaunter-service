@@ -1,0 +1,6 @@
+RUN lite
+{"out":"../renders/bench/remaster/baseline_memory_lite_1440x900.json","fps":1.34,"p95":900,"syncMsAvg":176.75,"loadMs":6534,"drawCalls":585,"triangles":1048722,"browserMemoryBytes":39210232,"quality":"lite","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","errors":0}
+RUN balanced
+{"out":"../renders/bench/remaster/baseline_memory_balanced_1440x900.json","fps":0.88,"p95":1433.3,"syncMsAvg":318.97,"loadMs":6611,"drawCalls":1134,"triangles":2062052,"browserMemoryBytes":41196368,"quality":"balanced","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","errors":0}
+RUN high
+{"out":"../renders/bench/remaster/baseline_memory_high_1440x900.json","fps":0.81,"p95":1250,"syncMsAvg":272.41,"loadMs":6742,"drawCalls":1134,"triangles":2062052,"browserMemoryBytes":40079180,"quality":"high","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","errors":0}

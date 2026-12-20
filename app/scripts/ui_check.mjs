@@ -37,7 +37,7 @@ log('labels', await page.evaluate(() => ({ labels: window.__OFFICE__.getStats().
 await page.locator('#toggle-cutaway').check({ force: true });
 log('cutaway', await page.evaluate(() => ({ cutaway: window.__OFFICE__.getStats().cutaway })));
 // quality select
-await page.selectOption('#quality-select', 'balanced');
+await page.selectOption('#quality-select', 'medium');
 log('quality', await page.evaluate(() => ({ q: window.__OFFICE__.getStats().scene.quality })));
 // top view resets cutaway true
 await page.locator('.view-btn[data-view="top"]').click();

@@ -1,6 +1,6 @@
 # Technology Stack — Decision Record and Evaluation
 
-- **Version:** Phase 0 · 2026-12-19
+- **Version:** Phase 0 + stylized remaster foundation · 2026-12-20
 - **Decision status:** Accepted for Phase 0 and the follow-up Shift preview. Some choices are explicitly provisional pending host RTX 4080 validation and Phase 1 requirements.
 - **Research log with citations:** [docs/RESEARCH.md](docs/RESEARCH.md)
 
@@ -22,6 +22,9 @@
 | Tests | Vitest + Playwright-core + gltf-validator | vitest 5.1.2, playwright-core 1.66.1, gltf-validator 2.0.0-dev.3.10 | Pure-domain tests, browser workflow/UI checks, asset validation |
 | UI font | Manrope (Fontsource variable) | `@fontsource-variable/manrope` 5.3.2, SIL OFL 1.1 | Bundled locally; clean geometric humanist face |
 | Quality management | Pure functions + deterministic snapshots | no React/Redux/Zustand | Single-page demo; avoids dependency weight; state derives from simulation snapshots |
+| Runtime quality scaling | Four functional presets + adaptive resolution | `app/src/scene/quality.ts`; LOW/MEDIUM/HIGH/ULTRA | Keeps WebGL2 compatibility while scaling resolution, shadows, lights, materials and animation cost by hardware tier |
+| Runtime art pipeline | Semi-realistic stylized standard-material patch | `app/src/scene/stylizedMaterials.ts` | Preserves skinning/PBR textures while adding banded diffuse, controlled saturation and rim readability |
+| Asset compression | meshopt geometry + WebP textures via the programmatic gltf-transform SDK | `app/scripts/optimize_gltf_assets.mjs`; `EXT_meshopt_compression` | Large local payload/geometry reduction with validator/invariant gates; WebGPU not required |
 
 ---
 
@@ -62,6 +65,11 @@
   2. Moving to WebGPURenderer changes material authoring (TSL/node materials), shadow/light APIs and debugging tools; it is a Phase 1+ evaluation, not a drop-in flag change for this codebase.
   3. Performance gains are workload-dependent and need measurement on the actual RTX 4080 host. No GPU measurement was possible in the sandbox.
 - **Recommendation:** keep WebGLRenderer as the supported renderer; after host RTX 4080 baselines exist, prototype a WebGPU branch behind a feature flag and compare at identical quality settings before considering adoption. Do not make WebGPU a requirement until browser/host support and QA pipelines are proven for the team.
+
+
+### Remaster addendum (2026-12-20)
+
+The remaster deliberately stays on Three.js/WebGL2 rather than migrating engines. Meshopt/WebP compression, conservative simplification, adaptive resolution, scaled lighting/shadows, instanced blob shadows, runtime resource sharing and stylized standard-material patching were chosen because they preserve the existing GLB/skinning/gameplay stack and can be verified in software WebGL. KTX2/Basis, full texture atlasing, lightmapped AO, LOD variants and any WebGPU/post-processing experiment remain later measured branches, not assumptions. See `docs/GRAPHICS_ARCHITECTURE.md` and `docs/BENCHMARK.md`.
 
 ### WebGL2 vs WebGL1 and other web engines
 

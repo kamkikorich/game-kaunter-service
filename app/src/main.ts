@@ -1,7 +1,7 @@
 import '@fontsource-variable/manrope';
 import './styles.css';
 import * as THREE from 'three';
-import { OfficeScene, detectGpu, QUALITY_LABELS, type QualityLevel } from './scene/OfficeScene';
+import { OfficeScene, detectGpu, normalizeQuality, QUALITY_LABELS, type QualityInput, type QualityLevel } from './scene/OfficeScene';
 import { CAMERA_VIEWS, VIEW_BY_ID } from './scene/cameraViews';
 import { loadCharacterLibrary } from './scene/CharacterLibrary';
 import {
@@ -63,7 +63,7 @@ interface OfficeDebugApi {
   gpu: ReturnType<typeof detectGpu> | null;
   setView: (id: string, opts?: { instant?: boolean }) => void;
   setTab: (tab: TabId) => void;
-  setQuality: (quality: QualityLevel) => void;
+  setQuality: (quality: QualityInput) => void;
   setCutaway: (hidden: boolean) => void;
   setLabels: (enabled: boolean) => void;
   setPaused: (paused: boolean) => void;
@@ -87,7 +87,7 @@ interface OfficeDebugApi {
 
 type TabId = 'shift' | 'explore' | 'queue' | 'cast';
 const TABS: TabId[] = ['shift', 'explore', 'queue', 'cast'];
-const QUALITIES: QualityLevel[] = ['high', 'balanced', 'lite'];
+const QUALITIES: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 
 const params = new URLSearchParams(window.location.search);
 const initialTab = TABS.includes(params.get('tab') as TabId) ? (params.get('tab') as TabId) : 'explore';
@@ -1468,8 +1468,9 @@ function bindExploreControls(): void {
   });
 }
 
-function setQuality(quality: QualityLevel): void {
-  if (!QUALITIES.includes(quality)) return;
+function setQuality(input: QualityInput): void {
+  const quality = normalizeQuality(input);
+  if (!quality || !QUALITIES.includes(quality)) return;
   if (scene) scene.setQuality(quality);
   $<HTMLSelectElement>('quality-select').value = quality;
   queueDirty = true;
@@ -1652,9 +1653,11 @@ async function boot(): Promise<void> {
   setTab(initialTab);
 
   const probe = detectGpu();
-  const qParam = params.get('quality') as QualityLevel | null;
-  const initialQuality: QualityLevel = qParam && QUALITIES.includes(qParam) ? qParam : probe.software ? 'lite' : 'high';
-  updateLoading(probe.software ? 'Software WebGL detected — using Lite defaults…' : 'Hardware WebGL detected — preparing High quality…', 0.04);
+  const qParam = normalizeQuality(params.get('quality'));
+  const mobileLike = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || (navigator.maxTouchPoints > 0 && Math.min(window.screen.width, window.screen.height) < 900);
+  const initialQuality: QualityLevel = qParam ?? (probe.software || mobileLike ? 'low' : 'high');
+  updateLoading(probe.software || mobileLike ? 'Software/mobile WebGL detected — using adaptive LOW defaults…' : 'Hardware WebGL detected — preparing HIGH quality…', 0.04);
 
   const sceneEl = $('scene');
   scene = new OfficeScene(sceneEl, initialQuality);
@@ -1728,6 +1731,7 @@ async function boot(): Promise<void> {
         recordShiftCompletion();
         updatePlayUi();
         queueDirty = true;
+        renderShiftUI();
         const result = shiftGame?.getState().result;
         if (result) {
           sounds.play(result.passed ? 'pass' : 'fail');
@@ -1735,6 +1739,7 @@ async function boot(): Promise<void> {
         }
       }
     }
+    scene?.noteFrameTime(realDt * 1000);
     scene?.update(dt);
     scene?.render();
     updateLabels();
@@ -1779,6 +1784,17 @@ async function runBenchmark(seconds = 8): Promise<Record<string, unknown>> {
   const sorted = [...valid].sort((a, b) => a - b);
   const pct = (p: number): number => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] : 0);
   const fps = elapsed > 0 ? valid.length / (elapsed / 1000) : 0;
+  // 1% low FPS: mean reciprocal frame time of the slowest 1% of frames (minimum one frame).
+  const descending = [...valid].sort((a, b) => b - a);
+  const lowCount = Math.max(1, Math.ceil(descending.length * 0.01));
+  const lowMeanMs = descending.slice(0, lowCount).reduce((a, b) => a + b, 0) / lowCount;
+  const onePercentLowFps = lowMeanMs > 0 ? 1000 / lowMeanMs : 0;
+  const meanMs = valid.length ? elapsed / valid.length : 0;
+  const variance = valid.length ? valid.reduce((a, b) => a + (b - meanMs) ** 2, 0) / valid.length : 0;
+  const frameMsStdDev = Math.sqrt(variance);
+  const chromeMemory = (performance as Performance & {
+    memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number };
+  }).memory;
   // Synchronous draw timing (forces GPU completion with gl.finish).
   const gl = scene.renderer.getContext();
   const renderTimes: number[] = [];
@@ -1801,6 +1817,13 @@ async function runBenchmark(seconds = 8): Promise<Record<string, unknown>> {
     p50FrameMs: Number(pct(0.5).toFixed(2)),
     p95FrameMs: Number(pct(0.95).toFixed(2)),
     p99FrameMs: Number(pct(0.99).toFixed(2)),
+    onePercentLowFps: Number(onePercentLowFps.toFixed(2)),
+    frameMsStdDev: Number(frameMsStdDev.toFixed(2)),
+    browserMemory: chromeMemory ? {
+      usedJSHeapSize: chromeMemory.usedJSHeapSize,
+      totalJSHeapSize: chromeMemory.totalJSHeapSize,
+      jsHeapSizeLimit: chromeMemory.jsHeapSizeLimit,
+    } : null,
     syncRenderMsAvg: Number((rt.reduce((a, b) => a + b, 0) / rt.length).toFixed(2)),
     syncRenderMsP95: Number(rt[Math.min(rt.length - 1, Math.floor(rt.length * 0.95))].toFixed(2)),
     quality: scene.quality,
@@ -1811,8 +1834,21 @@ async function runBenchmark(seconds = 8): Promise<Record<string, unknown>> {
     pixelRatio: stats.pixelRatio,
     drawCalls: stats.drawCalls,
     triangles: stats.triangles,
+    resolutionScale: stats.resolutionScale,
+    adaptiveFrameMs: stats.adaptiveFrameMs,
+    shadowMapSize: stats.shadowMapSize,
+    shadowUpdateStride: stats.shadowUpdateStride,
+    rectLightsActive: stats.rectLightsActive,
+    animationStride: stats.animationStride,
+    blobShadowInstances: stats.blobShadowInstances,
+    characterTexturesBeforeSharing: stats.characterTexturesBeforeSharing,
+    characterTexturesAfterSharing: stats.characterTexturesAfterSharing,
+    characterMaterialsBeforeSharing: stats.characterMaterialsBeforeSharing,
+    characterMaterialsAfterSharing: stats.characterMaterialsAfterSharing,
     geometries: stats.geometries,
     textures: stats.textures,
+    estimatedGeometryBytes: stats.estimatedGeometryBytes,
+    estimatedTextureBytes: stats.estimatedTextureBytes,
     actorCount: scene.customerSystem?.actorCount ?? 0,
     staffCount: scene.staffSystem?.actors.length ?? 0,
     simTime: snapshot?.time ?? 0,
