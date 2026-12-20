@@ -120,7 +120,7 @@
 - The songkok accessory was removed from Rahman for Phase 0 (cap sat incorrectly once hair/head transforms were fixed); the generator code remains for future fit work. Customers use clean office-casual outfits instead of the experimental T-shirt textures, which retained a stock graphic and two-tone mask issues.
 - Character hair uses stock MPFB caps with side-swept fringes that can cover one eye; lanyard geometry can read as thin straps in close-up boards. Hair textures, songkok fit and customer T-shirt textures were all checked and corrected/removed before the final cast boards.
 - Automated screenshot comparison/regression is not set up; images were reviewed manually.
-- GitHub remote configured on 2026-12-20 during the remaster: private repo `kamkikorich/perkeso-keningau-office-simulator` (`origin`); `master` and `remaster/stylized-3d-optimization` are pushed. Before that date all work was local-only.
+- GitHub remotes configured on 2026-12-20 during the remaster. Canonical owner-designated repo: public `kamkikorich/game-kaunter-service` (remote `gamekaunter`); mirror/backup: private `kamkikorich/perkeso-keningau-office-simulator` (remote `origin`). `master` and `remaster/stylized-3d-optimization` are pushed to both. Before that date all work was local-only.
 
 ---
 
