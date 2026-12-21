@@ -234,3 +234,7 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
 - Added fullscreen request on mobile start gesture, explicit enter/exit button in the shift bar, fullscreen state synchronization, safe-area-aware layout and an explanatory fallback for browsers that deny the request. Added a fullscreen/standalone manifest and home-screen icons; this is not an offline app.
 - Landscape quick controls now sit beside the larger frontal canvas on short wide phone viewports; portrait retains the thumb-friendly lower dock. Existing simulation, optional 3D, difficulty tiers and manual console are preserved.
 - All 58 unit tests and production build passed. Verified 320×640 portrait and 932×430 landscape sized frames in browser preview; landscape start and staff rotation worked. Embedded preview denied actual fullscreen, and the fallback notice appeared. Actual fullscreen and home-screen installation on physical Android/iOS devices are not verified.
+
+### Android portrait camera
+- Dedicated 680×780 projection, responsive safe-area-aware touch dock, direct mobile briefing and in-screen goals.
+- Verified 60/60 unit tests, TypeScript and production build; browser preview at 393×852 and 360×760, with start, prioritize and staff rotation exercised at 393×852. Physical Reno 11 5G not tested.

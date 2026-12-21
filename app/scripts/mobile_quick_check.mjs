@@ -8,7 +8,7 @@ try {
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(base);
  await page.waitForFunction(()=>window.__OFFICE__?.ready===true);
- await page.locator('#intro-shift-choice').tap();
+ await page.locator('#mobile-shift-action').tap();
  await page.waitForFunction(()=>window.__OFFICE__.getShiftState()?.phase==='running');
  await page.locator('#mp-rotate-0').waitFor({state:'visible'});
  await page.waitForFunction(()=>!document.querySelector('#mp-rotate-0').disabled);

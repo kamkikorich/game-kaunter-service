@@ -105,9 +105,9 @@
       <div class="mobile-shift-bar glass" id="mobile-shift-bar" aria-label="Ringkasan misi syif">
         <div class="msb-clock mono" id="mobile-shift-clock">02:00</div>
         <div class="msb-goals">
-          <span class="msb-pill" id="mobile-obj-served" data-status="warn" title="Pelanggan selesai / sasaran">0/9</span>
-          <span class="msb-pill" id="mobile-obj-energy" data-status="ok" title="Tenaga minimum staf kaunter">100%</span>
-          <span class="msb-pill" id="mobile-obj-walkouts" data-status="ok" title="Pelanggan beredar marah / had">0/2</span>
+          <span class="msb-pill" id="mobile-obj-served" data-label="Layani" data-status="warn" title="Pelanggan selesai / sasaran">0/9</span>
+          <span class="msb-pill" id="mobile-obj-energy" data-label="Tenaga" data-status="ok" title="Tenaga minimum staf kaunter">100%</span>
+          <span class="msb-pill" id="mobile-obj-walkouts" data-label="Marah" data-status="ok" title="Pelanggan beredar marah / had">0/2</span>
         </div>
         <button id="mobile-shift-action" class="btn btn-primary msb-action" type="button">Mula</button>
         <button id="mobile-fullscreen" class="tab-help msb-help" type="button" aria-label="Skrin penuh" aria-pressed="false" title="Skrin penuh">
@@ -119,6 +119,7 @@
       <div id="fullscreen-notice" class="fullscreen-notice glass" role="status" hidden><span id="fullscreen-notice-text"></span><button type="button" id="fullscreen-notice-close" aria-label="Tutup makluman">OK</button></div>
       <section class="mobile-play glass" id="mobile-play" aria-label="Kawalan permainan mudah">
         <div class="mp-heading"><div><strong id="mp-level">Latihan</strong><span id="mp-score">0 mata</span></div><div class="mp-head-actions"><button type="button" class="mp-details" id="mp-details">Kawalan penuh</button><button type="button" class="mp-details mp-help" id="mobile-btn-help" aria-label="Panduan dan misi">?</button></div></div>
+        <div id="mp-goals" class="mp-goals">Layani 8 · Tenaga ≥30% · Marah ≤3</div>
         <p id="mp-message" class="mp-message">Pelanggan dilayan automatik. Jaga tenaga staf dan kesabaran pelanggan.</p>
         <div id="mp-difficulty" class="mp-difficulty" aria-label="Pilih tahap">
           <button type="button" data-mp-level="practice">Latihan</button><button type="button" data-mp-level="standard">Piawai</button><button type="button" data-mp-level="peak">Puncak</button>

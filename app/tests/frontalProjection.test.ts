@@ -26,3 +26,28 @@ describe('frontal office camera', () => {
     }
   });
 });
+
+import { projectPortrait, PORTRAIT_WIDTH, PORTRAIT_HEIGHT } from '../src/scene/frontalProjection';
+
+describe('portrait phone camera', () => {
+  it('fits the full office on a tall frame without tilting horizontal edges', () => {
+    for (const y of [-9.14, 0, 9.14]) {
+      const left = projectPortrait(-12.19, y);
+      const right = projectPortrait(12.19, y);
+      expect(left[1]).toBe(right[1]);
+      expect(left[0]).toBeGreaterThan(0);
+      expect(right[0]).toBeLessThan(PORTRAIT_WIDTH);
+      expect(left[1]).toBeGreaterThan(0);
+      expect(right[1]).toBeLessThan(PORTRAIT_HEIGHT);
+      expect(projectPortrait(0, y)[0]).toBe(PORTRAIT_WIDTH / 2);
+    }
+    expect(projectPortrait(0,9,1.25)[1]).toBeGreaterThan(0);
+    expect(projectPortrait(0,-9.14,-.36)[1]).toBeLessThan(PORTRAIT_HEIGHT);
+    expect(PORTRAIT_HEIGHT).toBeGreaterThan(PORTRAIT_WIDTH);
+  });
+  it('uses more vertical pixels for the office public area', () => {
+    const portraitDepth=projectPortrait(0,-9)[1]-projectPortrait(0,9)[1];
+    const desktopDepth=project(0,-9)[1]-project(0,9)[1];
+    expect(portraitDepth).toBeGreaterThan(desktopDepth);
+  });
+});

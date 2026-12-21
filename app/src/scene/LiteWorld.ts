@@ -1,7 +1,7 @@
 import type { QueueSnapshot, TicketSnapshot, CounterSnapshot } from '../sim/queue/types';
 import { OFFICE_LAYOUT, DESK_BY_STAFF_ID, WAITING_SEAT_BY_ID, COUNTER_STATION_BY_ID } from '../data/layout';
 import { STAFF_ROSTER } from '../data/roster';
-import { projectFrontal as project } from './frontalProjection';
+import { projectFrontal, projectPortrait, PORTRAIT_WIDTH, PORTRAIT_HEIGHT } from './frontalProjection';
 
 type XY = [number, number];
 type Ink = CanvasRenderingContext2D;
@@ -11,8 +11,16 @@ export interface LiteWorldActions {
   onGuest?: (ticketId: string) => void;
   onCounter?: (counterId: string) => void;
 }
-const W = 1000;
-const H = 600;
+// There is one active LiteWorld per application. Static art and hit testing share
+// the camera; only an orientation change rebuilds the cached illustration.
+let W = 1000;
+let H = 600;
+let project = projectFrontal;
+function configureProjection(portrait: boolean): void {
+  W = portrait ? PORTRAIT_WIDTH : 1000;
+  H = portrait ? PORTRAIT_HEIGHT : 600;
+  project = portrait ? projectPortrait : projectFrontal;
+}
 const MIN_FRAME = 1000 / 24;
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const dist = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -101,9 +109,10 @@ function roundTable(c: Ink,x:number,y:number,r=.64):void {
   shadow(c,x,y,r,.54);
   box(c,x-.08,y-.08,.16,.16,.70,['#68899c','#496779','#4b6a7c']);
   const p=project(x,y,.76);
-  ellipse(c,p[0],p[1]+3,r*30,r*15,'#795a40');
-  ellipse(c,p[0],p[1],r*30,r*15,'#e3c08b');
-  ellipse(c,p[0]-3,p[1]-2,r*23,r*9,'#edcd9c');
+  const tableX=W===PORTRAIT_WIDTH?25:30,tableY=W===PORTRAIT_WIDTH?22:15;
+  ellipse(c,p[0],p[1]+3,r*tableX,r*tableY,'#795a40');
+  ellipse(c,p[0],p[1],r*tableX,r*tableY,'#e3c08b');
+  ellipse(c,p[0]-3,p[1]-2,r*tableX*.76,r*tableY*.60,'#edcd9c');
 }
 function kiosk(c: Ink,x:number,y:number):void {
   shadow(c,x,y,.45,.45);
@@ -144,7 +153,7 @@ function drawFloor(c:Ink):void {
   c.fillStyle=g;c.fillRect(0,0,W,H);
   // Subtle concentric terrain contour lines keep the game scene focused in the centre.
   for(let i=0;i<6;i++){
-    c.beginPath();c.ellipse(500,324,400+i*30,198+i*22,0,0,Math.PI*2);c.strokeStyle='#a2c7c409';c.lineWidth=1.4;c.stroke();
+    c.beginPath();c.ellipse(W/2,H*.54,W*.40+i*30,H*.33+i*22,0,0,Math.PI*2);c.strokeStyle='#a2c7c409';c.lineWidth=1.4;c.stroke();
   }
   const floor: XY[]=[project(-12,-9),project(12,-9),project(12,9),project(-12,9)];
   c.save();c.translate(0,14);poly(c,floor,'#0b1c2d9e');c.restore();
@@ -334,8 +343,11 @@ export class LiteWorld {
   private lastTime=0;
   private frame=0;
   private reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  private portraitMedia=window.matchMedia('(max-width: 880px) and (orientation: portrait)');
   constructor(host:HTMLElement, actions:LiteWorldActions={}){
     this.actions=actions;
+    configureProjection(this.portraitMedia.matches);
+    host.dataset.camera=this.portraitMedia.matches?'portrait':'wide';
     this.element=canvas(W,H);
     this.element.className='lb-world';this.element.setAttribute('aria-hidden','true');
     this.element.dataset.actors='0';this.element.dataset.moving='0';this.element.dataset.frame='0';
@@ -346,6 +358,14 @@ export class LiteWorld {
     this.hitLayer=document.createElement('div');this.hitLayer.className='lb-world-targets';
     host.append(this.element,this.hitLayer);
     if(!this.surface){ this.element.hidden=true;host.dataset.canvasFallback='true';return; }
+    this.portraitMedia.addEventListener('change',ev=>{
+      configureProjection(ev.matches);
+      host.dataset.camera=ev.matches?'portrait':'wide';
+      for(const layer of [this.element,this.staticScene,this.counterArt]){layer.width=W;layer.height=H;}
+      const bg=this.staticScene.getContext('2d',{alpha:false});if(bg)drawFloor(bg);
+      const desks=this.counterArt.getContext('2d');if(desks){drawCounter(desks,0);drawCounter(desks,1);}
+      if(this.snapshot){this.ensureTargets();this.paint(performance.now());}
+    });
     this.element.addEventListener('click',ev=>{
       const box=this.element.getBoundingClientRect();
       const point:XY=[(ev.clientX-box.left)/box.width*W,(ev.clientY-box.top)/box.height*H];
@@ -449,7 +469,7 @@ export class LiteWorld {
       if(this.cache.size>=180)this.cache.delete(this.cache.keys().next().value!);
       this.cache.set(key,sprite);
     }
-    const w=42*scale,h=57.4*scale;const bob=posture==='walk'?Math.abs(Math.sin(frame*Math.PI/2))*1.6:0;
+    const w=42*scale*(W===PORTRAIT_WIDTH&&staff ? .87 : 1),h=57.4*scale;const bob=posture==='walk'?Math.abs(Math.sin(frame*Math.PI/2))*1.6:0;
     ctx.drawImage(sprite,point[0]-w/2,point[1]-h+1-lift*24-bob,w,h);
   }
   private ensureTargets():void{

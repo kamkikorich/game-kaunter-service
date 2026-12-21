@@ -108,18 +108,19 @@ const initialScenario = initialTab === 'shift'
     : 'busy';
 const initialSpeed = [1, 2, 4].includes(Number(params.get('speed'))) ? Number(params.get('speed')) : 1;
 /** Show the welcome screen only on a bare URL (or when explicitly requested). Scripts use query params and skip it. */
-const introPending = (params.toString() === '' || params.get('intro') === '1') && params.get('intro') !== '0';
+const MOBILE_QUICK_QUERY = '(max-width: 880px) and (orientation: portrait), (max-width: 1024px) and (max-height: 500px) and (orientation: landscape)';
+const introPending = (params.get('intro') === '1' || (params.toString() === '' && !(lightweightMode && window.matchMedia(MOBILE_QUICK_QUERY).matches))) && params.get('intro') !== '0';
 let labelsEnabled = params.get('labels') === '1';
 let activeTab: TabId = initialTab;
 let paused = initialTab === 'shift' || initialScenario === 'shift' || params.get('autoplay') === '0' || introPending;
 let speed = initialSpeed;
 let scenarioId = initialScenario;
 const initialDifficulty = params.get('difficulty');
-const MOBILE_QUICK_QUERY = '(max-width: 880px) and (orientation: portrait), (max-width: 1024px) and (max-height: 500px) and (orientation: landscape)';
 const startingDifficulty: ShiftDifficultyId = SHIFT_DIFFICULTIES.some((d) => d.id === initialDifficulty)
   ? (initialDifficulty as ShiftDifficultyId)
   : lightweightMode && window.matchMedia(MOBILE_QUICK_QUERY).matches ? 'practice' : 'standard';
 let activeShiftDifficultyId: ShiftDifficultyId = startingDifficulty;
+let mobileSelectedTicket: string | null = null;
 let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
 let snapshot: QueueSnapshot | null = null;
@@ -894,6 +895,7 @@ function startShift(): void {
   const game = ensureShiftSetup();
   if (!game || !sim) return;
   game.start();
+  mobileSelectedTicket = null;
   shiftRotating = false;
   shiftMessageText = '';
   shiftCombo = 0;
@@ -1787,12 +1789,13 @@ function renderQuickMobile(state: ShiftState): void {
   if (!isQuickMobile()) return;
   const canAct = state.phase === 'running' && !paused && !shiftRotating && !state.activeMoment;
   $('mp-level').textContent = currentShiftDifficulty().label;
+  $('mp-goals').textContent = 'Layani '+state.targetServed+' · Tenaga ≥'+(shiftGame?.config.minEnergyToPass ?? 35)+'% · Marah ≤'+state.walkoutsAllowed;
   $('mp-score').textContent = state.liveScore + ' mata';
   $('mp-rotations').textContent = state.rotationsLeft + ' pertukaran lagi';
   $('mp-priorities').textContent = state.priorityLeft + ' keutamaan lagi';
   $('mp-message').textContent = state.result
     ? (state.result.passed ? 'Syabas! Syif lulus' : 'Syif tamat, cuba lagi') + ' · ' + '★'.repeat(state.result.stars) + ' · ' + state.served + '/' + state.targetServed + ' pelanggan'
-    : shiftMessageText || (state.phase === 'briefing' ? 'Pilih tahap, tekan Mula. Pelanggan dilayan automatik.' : 'Ganti staf sebelum tenaga terlalu rendah. Utamakan pelanggan yang hampir marah.');
+    : shiftMessageText || (state.phase === 'briefing' ? 'Tekan Mula. Pelanggan dilayan automatik.' : 'Ganti sebelum tenaga rendah. Utamakan apabila pelanggan resah.');
   $('mp-difficulty').hidden = state.phase === 'running';
   document.querySelectorAll<HTMLButtonElement>('[data-mp-level]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.mpLevel === activeShiftDifficultyId));
@@ -1815,12 +1818,15 @@ function renderQuickMobile(state: ShiftState): void {
     $('mp-relief-'+i).textContent=relief ? 'Ganti · '+relief.shortName : 'Ganti staf';
     b.disabled=!canAct || state.rotationsLeft<=0 || !relief;
   }
-  const guest=state.waitingGuests.filter(g=>!g.prioritized).sort((a,b)=>a.patience-b.patience || Number(b.priorityNeed)-Number(a.priorityNeed))[0];
+  const waiting = state.waitingGuests.filter(g=>!g.prioritized);
+  const picked = waiting.find(g => g.ticketId===mobileSelectedTicket);
+  if(!picked) mobileSelectedTicket=null;
+  const guest=picked ?? waiting.sort((a,b)=>a.patience-b.patience || Number(b.priorityNeed)-Number(a.priorityNeed))[0];
   const priority=$<HTMLButtonElement>('mp-priority');
   priority.dataset.ticket=guest?.ticketId??'';
   priority.disabled=!canAct || state.priorityLeft<=0 || !guest;
   priority.dataset.warn=guest && guest.patience<40?'yes':'no';
-  $('mp-guest').textContent=guest ? guest.number+' · '+Math.round(guest.patience)+'% sabar' : 'Tiada pelanggan menunggu';
+  $('mp-guest').textContent=guest ? (picked?'Dipilih: ':'')+guest.number+' · '+Math.round(guest.patience)+'% sabar' : 'Tiada pelanggan menunggu';
 }
 
 function renderShiftUI(): void {
@@ -2266,8 +2272,20 @@ async function boot(): Promise<void> {
       if (el) { setPanelCollapsed(false); el.scrollIntoView({block:'center'}); el.focus({preventScroll:true}); }
     };
     liteWorld = new LiteWorld(frame, {
-      onGuest: id => focusControl('[data-ticket="' + CSS.escape(id) + '"] [data-prioritize]'),
-      onCounter: id => focusControl('[data-shift-counter="' + CSS.escape(id) + '"] [data-field="relief"]'),
+      onGuest: id => {
+        if (isQuickMobile() && activeTab==='shift' && document.body.dataset.mobileDetails!=='1') {
+          mobileSelectedTicket=id; renderShiftUI(); $('mp-priority').focus({preventScroll:true}); return;
+        }
+        focusControl('[data-ticket="' + CSS.escape(id) + '"] [data-prioritize]');
+      },
+      onCounter: id => {
+        if (isQuickMobile() && activeTab==='shift' && document.body.dataset.mobileDetails!=='1') {
+          const index=shiftGame?.getState().counters.findIndex(c=>c.id===id)??-1;
+          if(index>=0) $('mp-rotate-'+index).focus({preventScroll:true});
+          return;
+        }
+        focusControl('[data-shift-counter="' + CSS.escape(id) + '"] [data-field="relief"]');
+      },
     });
     if (snapshot) liteWorld.render(snapshot);
     if (frame.dataset.canvasFallback === 'true') caption.textContent='Grafik Canvas tidak tersedia. Gunakan panel kawalan untuk bermain.';
