@@ -2,7 +2,7 @@
 
 - **Status date:** 2026-12-20
 - **Phase:** 0 (foundation) — delivered; post-handover follow-up delivered onboarding + a minimal Shift game preview; full Phase 1 not started
-- **Repository:** `/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/perkeso-keningau-office-simulator`
+- **Repository:** `[local reference path removed]`
 - **Headline:** The office, 21 rigged characters, six animation clips, navigation, queue prototype, browser app, tests, performance baselines, renders and required documentation are in place. A follow-up pass now adds first-run onboarding/help and a playable two-minute **Shift Challenge** mini-game. The only Phase 0 item that could not be fully completed is direct RTX 4080 measurement inside this sandbox (GPU device nodes are unavailable); a host rerun procedure is documented.
 
 ---
@@ -238,3 +238,7 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
 ### Android portrait camera
 - Dedicated 680×780 projection, responsive safe-area-aware touch dock, direct mobile briefing and in-screen goals.
 - Verified 60/60 unit tests, TypeScript and production build; browser preview at 393×852 and 360×760, with start, prioritize and staff rotation exercised at 393×852. Physical Reno 11 5G not tested.
+
+### Immersive mobile viewport
+- Full-viewport canvas, aspect-aware responsive projection, floating mission guide and corner touch controls; preserve both portrait and landscape.
+- 64/64 unit tests and production build passed. Visual browser frames 393×852 and 852×393; start, prioritize and staff rotation exercised. True Android fullscreen behavior was not tested on the physical Reno 11 5G.

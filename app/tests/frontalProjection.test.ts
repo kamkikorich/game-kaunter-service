@@ -51,3 +51,22 @@ describe('portrait phone camera', () => {
     expect(portraitDepth).toBeGreaterThan(desktopDepth);
   });
 });
+
+import { immersiveProjection } from '../src/scene/frontalProjection';
+describe('immersive Android viewport', () => {
+  for (const [w,h,portrait] of [[680,1474,true],[680,1209,true],[1301,600,false],[1067,600,false]] as const) {
+    it(`keeps the office and active targets inside ${w} × ${h}`, () => {
+      const p=immersiveProjection(w,h,portrait);
+      for(const y of [-9.14,0,9.14]){
+        expect(p(-12.19,y)[0]).toBeGreaterThan(0);
+        expect(p(12.19,y)[0]).toBeLessThan(w);
+        expect(p(-12.19,y)[1]).toEqual(p(12.19,y)[1]);
+        expect(p(0,y)[1]).toBeGreaterThan(0);
+        expect(p(0,y)[1]).toBeLessThan(h);
+      }
+      expect(p(0,9,1.25)[1]).toBeGreaterThan(0);
+      expect(p(0,-9,0)[1]).toBeLessThan(h);
+      expect(p(0,-2,2.14)[0]).toEqual(w/2);
+    });
+  }
+});

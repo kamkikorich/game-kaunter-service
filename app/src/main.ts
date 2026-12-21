@@ -1276,7 +1276,8 @@ function updateShiftCounters(state: ShiftState): void {
         select.dataset.sig = sig;
         if (cv.options.length) select.value = cv.options[0].id;
       }
-      const canAct = state.phase === 'running' && state.rotationsLeft > 0 && !shiftRotating && cv.options.length > 0;
+      document.body.dataset.shiftPhase = state.phase;
+  const canAct = state.phase === 'running' && state.rotationsLeft > 0 && !shiftRotating && cv.options.length > 0;
       select.disabled = !canAct;
       button.disabled = !canAct;
     }
@@ -1515,6 +1516,7 @@ function renderShiftQueue(state: ShiftState): void {
   const budget = document.getElementById('shift-priority-budget');
   if (budget) budget.textContent = `Keutamaan mesra: ${state.priorityLeft}`;
   empty.hidden = state.waitingGuests.length > 0;
+  document.body.dataset.shiftPhase = state.phase;
   const canAct = state.phase === 'running' && state.priorityLeft > 0 && !paused;
   const sig = state.waitingGuests.map((g) => `${g.ticketId}:${g.prioritized ? 1 : 0}`).join('|');
   if (list.dataset.sig !== sig) {
@@ -1787,6 +1789,7 @@ function hearShiftEvents(): void {
 
 function renderQuickMobile(state: ShiftState): void {
   if (!isQuickMobile()) return;
+  document.body.dataset.shiftPhase = state.phase;
   const canAct = state.phase === 'running' && !paused && !shiftRotating && !state.activeMoment;
   $('mp-level').textContent = currentShiftDifficulty().label;
   $('mp-goals').textContent = 'Layani '+state.targetServed+' · Tenaga ≥'+(shiftGame?.config.minEnergyToPass ?? 35)+'% · Marah ≤'+state.walkoutsAllowed;
@@ -1795,7 +1798,7 @@ function renderQuickMobile(state: ShiftState): void {
   $('mp-priorities').textContent = state.priorityLeft + ' keutamaan lagi';
   $('mp-message').textContent = state.result
     ? (state.result.passed ? 'Syabas! Syif lulus' : 'Syif tamat, cuba lagi') + ' · ' + '★'.repeat(state.result.stars) + ' · ' + state.served + '/' + state.targetServed + ' pelanggan'
-    : shiftMessageText || (state.phase === 'briefing' ? 'Tekan Mula. Pelanggan dilayan automatik.' : 'Ganti sebelum tenaga rendah. Utamakan apabila pelanggan resah.');
+    : shiftMessageText || (state.phase === 'briefing' ? 'Tekan Mula. Pelanggan dilayan automatik.' : 'Pelanggan dilayan automatik.');
   $('mp-difficulty').hidden = state.phase === 'running';
   document.querySelectorAll<HTMLButtonElement>('[data-mp-level]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.mpLevel === activeShiftDifficultyId));

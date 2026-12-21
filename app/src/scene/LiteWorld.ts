@@ -1,7 +1,7 @@
 import type { QueueSnapshot, TicketSnapshot, CounterSnapshot } from '../sim/queue/types';
 import { OFFICE_LAYOUT, DESK_BY_STAFF_ID, WAITING_SEAT_BY_ID, COUNTER_STATION_BY_ID } from '../data/layout';
 import { STAFF_ROSTER } from '../data/roster';
-import { projectFrontal, projectPortrait, PORTRAIT_WIDTH, PORTRAIT_HEIGHT } from './frontalProjection';
+import { projectFrontal, projectPortrait, PORTRAIT_WIDTH, PORTRAIT_HEIGHT, immersiveProjection } from './frontalProjection';
 
 type XY = [number, number];
 type Ink = CanvasRenderingContext2D;
@@ -358,14 +358,32 @@ export class LiteWorld {
     this.hitLayer=document.createElement('div');this.hitLayer.className='lb-world-targets';
     host.append(this.element,this.hitLayer);
     if(!this.surface){ this.element.hidden=true;host.dataset.canvasFallback='true';return; }
-    this.portraitMedia.addEventListener('change',ev=>{
-      configureProjection(ev.matches);
-      host.dataset.camera=ev.matches?'portrait':'wide';
-      for(const layer of [this.element,this.staticScene,this.counterArt]){layer.width=W;layer.height=H;}
+    // Resize the actual render surface, not just a miniature desktop image.
+    // The same camera is used by the static art, actors and hit targets.
+    const resizeCamera = () => {
+      const portrait = this.portraitMedia.matches;
+      const immersive = document.body.dataset.tab === 'shift' &&
+        document.body.dataset.mobileDetails !== '1' &&
+        window.matchMedia('(max-width:880px) and (orientation:portrait), (max-width:1024px) and (max-height:500px) and (orientation:landscape)').matches;
+      const rect = host.getBoundingClientRect();
+      const ratio = rect.width / Math.max(1, rect.height);
+      if (rect.width < 1 || rect.height < 1) return;
+      const nextW = immersive ? (portrait ? PORTRAIT_WIDTH : Math.round(600 * ratio)) : (portrait ? PORTRAIT_WIDTH : 1000);
+      const nextH = immersive ? (portrait ? Math.round(PORTRAIT_WIDTH / ratio) : 600) : (portrait ? PORTRAIT_HEIGHT : 600);
+      const key = [nextW,nextH,portrait,immersive].join(':');
+      if (host.dataset.projectionKey === key) return;
+      host.dataset.projectionKey = key;
+      host.dataset.camera = portrait ? 'portrait' : 'wide';
+      W = nextW; H = nextH;
+      project = immersive ? immersiveProjection(W,H,portrait) : (portrait ? projectPortrait : projectFrontal);
+      for (const layer of [this.element,this.staticScene,this.counterArt]) { layer.width=W;layer.height=H; }
       const bg=this.staticScene.getContext('2d',{alpha:false});if(bg)drawFloor(bg);
       const desks=this.counterArt.getContext('2d');if(desks){drawCounter(desks,0);drawCounter(desks,1);}
       if(this.snapshot){this.ensureTargets();this.paint(performance.now());}
-    });
+    };
+    this.portraitMedia.addEventListener('change', resizeCamera);
+    new ResizeObserver(resizeCamera).observe(host);
+    resizeCamera();
     this.element.addEventListener('click',ev=>{
       const box=this.element.getBoundingClientRect();
       const point:XY=[(ev.clientX-box.left)/box.width*W,(ev.clientY-box.top)/box.height*H];

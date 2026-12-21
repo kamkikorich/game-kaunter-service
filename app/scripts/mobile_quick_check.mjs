@@ -14,8 +14,8 @@ try {
  await page.waitForFunction(()=>!document.querySelector('#mp-rotate-0').disabled);
  const initial=await page.evaluate(()=>window.__OFFICE__.getShiftState());
  assert.equal(initial.targetServed,8,'portrait default is Practice');
- const bounds=await page.evaluate(()=>{const d=document.querySelector('#mobile-play').getBoundingClientRect(),c=document.querySelector('.cloud-world-frame').getBoundingClientRect();return {canvasBottom:c.bottom,dockTop:d.top,canvasWidth:c.width,rotate:document.querySelector('#mp-rotate-0').getBoundingClientRect().height,priority:document.querySelector('#mp-priority').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth}});
- assert.ok(bounds.canvasBottom<=bounds.dockTop+1 && bounds.canvasWidth>300 && !bounds.overflow,JSON.stringify(bounds));
+ const bounds=await page.evaluate(()=>{const c=document.querySelector('.cloud-world-frame').getBoundingClientRect(),g=document.querySelector('#mobile-guide').getBoundingClientRect(),d=document.querySelector('#mobile-play').getBoundingClientRect();return {canvasWidth:c.width,canvasHeight:c.height,guideBottom:g.bottom,dockBottom:d.bottom,screenWidth:innerWidth,screenHeight:innerHeight,rotate:document.querySelector('#mp-rotate-0').getBoundingClientRect().height,priority:document.querySelector('#mp-priority').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth}});
+ assert.ok(Math.abs(bounds.canvasWidth-bounds.screenWidth)<2 && Math.abs(bounds.canvasHeight-bounds.screenHeight)<2 && bounds.guideBottom<bounds.dockBottom && bounds.dockBottom<=bounds.screenHeight && !bounds.overflow,JSON.stringify(bounds));
  assert.ok(bounds.rotate>=44&&bounds.priority>=44);
  mkdirSync('../renders/qa',{recursive:true});
  await page.screenshot({path:'../renders/qa/mobile-quick-portrait.png'});
@@ -34,8 +34,8 @@ try {
  await page.locator('#mobile-play').waitFor({state:'visible'});
  await page.setViewportSize({width:320,height:640});
  await page.waitForTimeout(350);
- const small=await page.evaluate(()=>{const c=document.querySelector('.cloud-world-frame').getBoundingClientRect(),d=document.querySelector('#mobile-play').getBoundingClientRect();return {c:c.bottom,d:d.top,width:c.width,overflow:document.documentElement.scrollWidth>innerWidth}});
- assert.ok(small.c<=small.d+1&&!small.overflow&&small.width>=160,JSON.stringify(small));
+ const small=await page.evaluate(()=>{const c=document.querySelector('.cloud-world-frame').getBoundingClientRect(),d=document.querySelector('#mobile-play').getBoundingClientRect();return {canvasHeight:c.height,canvasWidth:c.width,dockBottom:d.bottom,screenHeight:innerHeight,screenWidth:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth}});
+ assert.ok(Math.abs(small.canvasWidth-small.screenWidth)<2 && Math.abs(small.canvasHeight-small.screenHeight)<2 && small.dockBottom<=small.screenHeight && !small.overflow,JSON.stringify(small));
  await page.screenshot({path:'../renders/qa/mobile-quick-small.png'});
  assert.deepEqual(errors,[]);
  console.log('MOBILE_QUICK_PASS',JSON.stringify({bounds,small,rotations:initial.rotationsLeft-1,priorities:initial.priorityLeft-1}));
