@@ -98,6 +98,7 @@ export class QueueSimulation {
   private events: SimEvent[] = [];
   private eventSeq = 0;
   private ticketSeq = 0;
+  private heldService: { id: string; until: number } | null = null;
   private incident: QmsIncident | null = null;
   private qms = { helped: 0, missed: 0, mistakes: 0 };
   private officerRequested = false;
@@ -146,6 +147,7 @@ export class QueueSimulation {
     this.accumulator = 0;
     this.tickets.clear();
     this.incident = null;
+    this.heldService = null;
     this.officerRequested = false;
     this.qms = { helped: 0, missed: 0, mistakes: 0 };
     this.events = [];
@@ -501,6 +503,17 @@ export class QueueSimulation {
     }
   }
 
+  // A safety scene can hold completion at one occupied desk only. Never stop QMS dispatch.
+  holdService(id: string, until: number): void {
+    if (this.scenario.gameOnly && this.tickets.get(id)?.state === 'serving') {
+      this.heldService = { id, until };
+    }
+  }
+
+  releaseService(): void {
+    this.heldService = null;
+  }
+
   private processCounterPhases(): void {
     for (const counter of this.counters) {
       if (!counter.ticketId) continue;
@@ -515,6 +528,7 @@ export class QueueSimulation {
         counter.phase = 'service';
         this.recordEvent('service_start', `${ticket.number} service started · ${counter.label}`, ticket.id, ticket.number, counter.id);
       } else if (counter.phase === 'service' && this.time + EPSILON >= (ticket.serviceEndsAt ?? Infinity)) {
+        if (this.heldService?.id === ticket.id && this.time < this.heldService.until) continue;
         ticket.state = 'leaving';
         ticket.leavingEndsAt = round2(this.time + ticket.timings.leave);
         ticket.location = { kind: 'exit' };

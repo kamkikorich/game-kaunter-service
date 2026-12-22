@@ -22,6 +22,7 @@ import {
   type ShiftAssistTask,
 } from './shiftAssists';
 import { openFile, reviewSheet, temperament, type FileReview, type ReviewTap } from './fileReview';
+import { counterIncident } from './counterIncident';
 import { QuickEvents, type QuickTask, type TapResult } from './quickEvents';
 import type { StaffTraitDef } from './staffTraits';
 
@@ -74,6 +75,8 @@ export interface ShiftGameConfig {
   /** Optional campaign override for Tap-to-Assist trigger timestamps. */
   assistTriggerTimes?: readonly number[];
   eventSeed?: number;
+  /** Alternate safety scenes across campaign runs, even if the player also changes day. */
+  incidentSeed?: number;
   rank?: number;
 }
 
@@ -214,6 +217,7 @@ export interface ShiftResult {
   filesDelivered?: number;
   filesPerfect?: number;
   qms?: QueueSnapshot["qms"];
+  safetyReport?: string;
   served: number;
   targetServed: number;
   passed: boolean;
@@ -276,6 +280,7 @@ export interface ShiftState {
   quickCompleted: number;
   quickPerfect: number;
   xp: number;
+  safetyReport: string;
   activeMoment: ShiftMoment | null;
   activeAssist: ShiftAssistTask | null;
   triageMatches: number;
@@ -344,6 +349,7 @@ export class ShiftGame {
   private priorityUsed = 0;
   private minCounterEnergy = 0;
   private triggeredMoments = new Set<string>();
+  private safetyReport = '';
   private activeMomentValue: ShiftMoment | null = null;
   private momentOutcomes: ShiftMomentOutcome[] = [];
   private momentBonusScore = 0;
@@ -458,6 +464,7 @@ export class ShiftGame {
     this.priorityUsed = 0;
     this.minCounterEnergy = this.config.staminaMax;
     this.triggeredMoments.clear();
+    this.safetyReport = '';
     this.activeMomentValue = null;
     this.momentOutcomes = [];
     this.momentBonusScore = 0;
@@ -602,12 +609,40 @@ export class ShiftGame {
       + 20 * this.assistsCompleted + decisions + 30 * (this.quick?.completed ?? 0) + 20 * (this.quick?.perfect ?? 0);
   }
 
+  private get incidentSeed(): number {
+    return this.config.incidentSeed ?? this.config.eventSeed ?? this.sim.scenario.seed;
+  }
+
+  private escalate(moment: ShiftMoment, start: number): void {
+    const guest = this.sim.getSnapshot().tickets.find(t => t.id === moment.ticketId);
+    if (!guest || guest.state !== 'serving' || this.elapsed >= Math.min(70, start + 8) - 1e-6) {
+      this.closeIncident('Masa tamat. Staf mengaktifkan amaran keselamatan.');
+      return;
+    }
+    this.activeMomentValue = counterIncident('fist', guest, start, this.elapsed, this.incidentSeed);
+    this.sim.holdService(guest.id, Math.min(70, start + 8));
+  }
+
+  private closeIncident(report: string): void {
+    this.sim.releaseService();
+    this.safetyReport = report;
+    this.activeMomentValue = null;
+  }
+
   private updateMoments(snap: QueueSnapshot): void {
     const current = this.activeMomentValue;
     if (current) {
       current.remainingSeconds = current.triggerAt + current.durationSeconds - this.elapsed;
       if (current.remainingSeconds > 1e-6) return;
-      this.activeMomentValue = null;
+      if (current.incident === 'fist') {
+        this.closeIncident('Masa tamat. Staf mengaktifkan amaran keselamatan.');
+      } else if (current.incident) {
+        this.momentBonusScore -= 40;
+        this.escalate(current, current.triggerAt + current.durationSeconds);
+        if (this.activeMomentValue) return;
+      } else {
+        this.activeMomentValue = null;
+      }
     }
     const waiting = snap.tickets
       .filter((t) => t.state === 'waiting')
@@ -619,6 +654,19 @@ export class ShiftGame {
       if (left <= 1e-6) {
         this.triggeredMoments.add(def.id);
         continue;
+      }
+      if (def.kind === 'curveball') {
+        // Use the customer actually at a desk. Wait for service if both desks are between calls.
+        const guest = snap.tickets.filter(t => t.state === 'serving')
+          .sort((a, b) => (b.serviceEndsAt ?? 0) - (a.serviceEndsAt ?? 0))[0];
+        if (snap.incident || (!guest && left > 9)) continue;
+        if (guest && left > 8) {
+          const seed = this.incidentSeed;
+          this.triggeredMoments.add(def.id);
+          this.activeMomentValue = counterIncident(seed % 2 ? 'papers' : 'threat', guest, this.elapsed, this.elapsed, seed);
+          this.sim.holdService(guest.id, def.triggerAt + def.durationSeconds);
+          return;
+        }
       }
       if (def.scope === 'target' && waiting.length === 0) continue;
       this.triggeredMoments.add(def.id);
@@ -779,6 +827,11 @@ export class ShiftGame {
       if (!updated) this.sim.adjustAllWaitingPatience(Math.round(option.patienceDelta * 0.5));
     }
     this.momentBonusScore += option.scoreDelta;
+    if (moment.incident && moment.incident !== 'fist' && option.quality === 'poor') {
+      this.escalate(moment, this.elapsed);
+      return { ok: true, quality: 'poor', scoreDelta: option.scoreDelta, message: option.feedback };
+    }
+    if (moment.incident) this.closeIncident(option.feedback);
     this.momentOutcomes.push({
       momentId: moment.id,
       title: moment.title,
@@ -833,6 +886,7 @@ export class ShiftGame {
 
   private finish(snap: QueueSnapshot): void {
     this.phaseValue = 'ended';
+    this.sim.releaseService();
     this.file = null;
     this.activeMomentValue = null;
     this.activeAssistValue = null;
@@ -867,6 +921,7 @@ export class ShiftGame {
       filesDelivered: this.delivered.size,
       filesPerfect: this.filesPerfect,
       qms: snap.qms,
+      safetyReport: this.safetyReport,
       xp: this.xpFor(snap),
       quickCompleted: this.quick?.completed ?? 0,
       quickPerfect: this.quick?.perfect ?? 0,
@@ -1003,6 +1058,7 @@ export class ShiftGame {
       quickTask: this.phaseValue === 'running' ? this.quick?.snapshot() ?? null : null,
       quickCompleted: this.quick?.completed ?? 0,
       quickPerfect: this.quick?.perfect ?? 0,
+      safetyReport: this.safetyReport,
       activeMoment: this.activeMomentValue ? { ...this.activeMomentValue, options: this.activeMomentValue.options.map((o) => ({ ...o })) } : null,
       activeAssist: this.activeAssistValue ? { ...this.activeAssistValue } : null,
       triageMatches: this.triageMatches,

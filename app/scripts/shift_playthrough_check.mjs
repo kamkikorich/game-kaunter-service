@@ -38,6 +38,7 @@ const outcome = await page.evaluate(() => {
     if (!st) break;
     const t = Math.round(st.elapsedSeconds);
 
+    if (st.activeMoment?.incident) api.resolveShiftMoment('cb_best');
     const issue = api.getSnapshot().incident;
     if (issue) {
       const action = issue.kind === 'lost' ? 'guide' : 'refer';

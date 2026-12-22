@@ -4,6 +4,7 @@ import './strada.css';
 import './arcade.css';
 import './floor.css';
 import './qms.css';
+import './incident.css';
 import { QmsUi } from './qmsUi';
 import { FloorControls } from './floorControls';
 import { renderTask, showCareer, showCareerReward, taskFeedback } from './arcadeUi';
@@ -1480,6 +1481,7 @@ function buildShiftConfig(): ShiftGameConfig {
     ...applyCampaignToShiftConfig(currentShiftDifficulty().config, activeCampaignDayId, campaignProgress.upgrades),
     rank: careerRank(campaignProgress.xp),
     eventSeed: campaignDayById(activeCampaignDayId).seed + campaignProgress.totalShiftsPlayed,
+    incidentSeed: 1 + campaignProgress.totalShiftsPlayed,
   };
 }
 
@@ -2081,7 +2083,7 @@ function bindShiftControls(): void {
   document.getElementById('moment-options')?.addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null;
     const button = target?.closest<HTMLButtonElement>('[data-moment-option]');
-    if (!button || !shiftGame || button.disabled) return;
+    if (!button || !shiftGame || button.disabled || paused || visibleOverlay()) return;
     handleShiftMomentChoice(button.dataset.momentOption ?? '');
   });
 }
@@ -2105,6 +2107,12 @@ function handleShiftMomentChoice(optionId: string): void {
   if (!shiftGame || !sim) return;
   const res = shiftGame.resolveMoment(optionId);
   if (!res.ok) return;
+  if (res.quality === 'poor' && shiftGame.getState().activeMoment?.incident === 'fist') {
+    shiftCombo = 0;
+    snapshot = sim.getSnapshot();
+    renderShiftUI();
+    return;
+  }
   if (res.quality === 'best') {
     shiftCombo++;
     if (shiftCombo >= 2) sounds.playCombo(shiftCombo);
@@ -2154,7 +2162,12 @@ function renderShiftMoment(state: ShiftState): void {
   const m = state.activeMoment;
   const show = activeTab === 'shift' && state.phase === 'running' && Boolean(m);
   card.hidden = !show;
+  scene?.customerSystem?.setIncident(show && m?.incident ? m.ticketId : undefined, show ? m?.incident : undefined);
   if (!show || !m) {
+    if (card.dataset.incident === 'fist' && state.phase === 'running' && activeTab === 'shift' && !m && state.safetyReport && $('shift-moment-toast').hidden) {
+      showMomentToast(state.safetyReport, 'poor');
+    }
+    delete card.dataset.incident;
     card.dataset.momentId = '';
     return;
   }
@@ -2163,15 +2176,27 @@ function renderShiftMoment(state: ShiftState): void {
     const frac = Math.max(0, Math.min(1, m.remainingSeconds / Math.max(1, m.durationSeconds)));
     setMeter(timerFill, frac);
   }
+  const secs = Math.ceil(m.remainingSeconds);
+  if (m.incident) $('moment-emotion').textContent = m.emotionTag + ' · ' + secs + 's';
   if (card.dataset.momentId === m.id) return;
   card.dataset.momentId = m.id;
+  card.scrollTop = 0;
+  if (m.incident) {
+    card.dataset.incident = m.incident;
+    card.dataset.desk = m.counterId ?? '';
+    sounds.play('angry');
+    haptic(m.incident === 'fist' ? [55, 45, 55] : [30, 35, 20]);
+    $('shift-moment-toast').hidden = true;
+  } else {
+    delete card.dataset.incident;
+  }
   const badge = document.getElementById('moment-badge');
   const emotion = document.getElementById('moment-emotion');
   const title = document.getElementById('moment-title');
   const prompt = document.getElementById('moment-prompt');
   const options = document.getElementById('moment-options');
   if (badge) badge.textContent = m.badge;
-  if (emotion) emotion.textContent = m.emotionTag;
+  if (emotion && !m.incident) emotion.textContent = m.emotionTag;
   if (title) title.textContent = m.title;
   if (prompt) prompt.textContent = m.prompt;
   if (options) {
@@ -2364,6 +2389,7 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficulty
   const debrief = result.debrief?.length
     ? `<div class="shift-debrief">
         <div class="shift-debrief-title">Debrief Latihan</div>
+        ${result.safetyReport ? `<p class="safety-report">Insiden kaunter · ${esc(result.safetyReport)}</p>` : ''}
         ${result.debrief
           .map(
             (item) => `

@@ -1,3 +1,5 @@
+import { CounterGesture } from './CounterGesture';
+import type { CounterIncident } from '../game/counterIncident';
 import * as THREE from 'three';
 import type { CharacterLibrary, CharacterAnimator } from './CharacterLibrary';
 import { instantiateCharacter } from './CharacterLibrary';
@@ -83,6 +85,7 @@ export class CustomerSystem {
   private readonly library: CharacterLibrary;
   private readonly nav: PublicNavPlan;
   private readonly blobShadows: BlobShadowSystem | null;
+  private gesture: CounterGesture | null = null;
   private assistTicketId: string | null = null;
 
   constructor(library: CharacterLibrary, scene: THREE.Scene, nav: PublicNavPlan, blobShadows: BlobShadowSystem | null = null) {
@@ -108,7 +111,15 @@ export class CustomerSystem {
     return new THREE.Vector3(p.x, actor.seated || actor.seating ? 1.68 : 2.15, p.z);
   }
 
+  setIncident(id?: string, kind?: CounterIncident): void {
+    const actor = id && this.actors.get(id);
+    if (actor && this.gesture?.actor === actor.container && this.gesture.kind === kind) return;
+    this.gesture?.dispose();
+    this.gesture = actor && kind ? new CounterGesture(actor.container, kind) : null;
+  }
+
   reset(): void {
+    this.setIncident();
     for (const actor of this.actors.values()) this.removeActor(actor);
     this.assistTicketId = null;
   }
@@ -801,9 +812,14 @@ export class CustomerSystem {
     if (dt <= 0) return;
     const moveScale = THREE.MathUtils.clamp(speedScale, 0, 4);
     const moveDt = dt * moveScale;
+    this.gesture?.restore();
     for (const actor of this.actors.values()) {
       const isWalking = !actor.seated && !actor.seating && actor.waypoints.length > 0 && actor.wpIndex < actor.waypoints.length;
       actor.animator.update(isWalking ? moveDt * actor.strideScale : dt, animationStride);
+    }
+    if (this.gesture) {
+      const guest = this.actors.get(this.gesture.actor.userData.ticketId);
+      if (guest?.arrived) this.gesture.update(moveDt);
     }
     // Mood chip presentation: bob gently, sit lower over seated guests, pulse when angry.
     const now = performance.now() / 1000;

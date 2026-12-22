@@ -219,3 +219,13 @@ The first mistake changes the portrait and prompt and forfeits the first-try bon
 The guest's temperament is independent of the puzzle. A careful guest gains up to 20 patience while waiting. A hurried guest can have their upcoming service time multiplied by 0.85, retaining a stronger boost if already earned. A helpful guest restores up to three patience to each other waiting guest. These effects never change the QMS order. The counter energy floor still records the lowest energy reached.
 
 The replay seed changes the opening puzzle. Four successive successful deliveries cover all four types. The results panel counts first-try successes and total deliveries. For human testing, check whether new players can find the correct copy using the QMS number, recover after an interruption and describe what the guest wanted.
+
+## 12. Complaint and counter safety scenes
+
+These are fictional game rules and dialogue. No report leaves the game. A complaint is a separate customer service decision at 22 seconds. The player can listen and refer it to the supervisor without changing the customer's place in QMS. No complaint response triggers violence.
+
+Around 54 seconds the game selects a numbered guest already being served, favouring the desk with more service remaining. If both desks are between customers it waits briefly, retaining the existing manager request as a fallback. Campaign runs alternate thrown paperwork and a verbal threat. Daily runs use the daily seed. Only the affected desk holds completion during a decision. The other desk continues calling the next number.
+
+The first decision allows up to eight simulated seconds. Prompt help earns 90 points, partial help earns 25. A poor choice or inaction costs 40 points and opens a second decision about a raised fist. The intervention window ends after another eight seconds at most, always by 70 seconds. The strongest recovery returns 25 points, so prevention is worth more. A timeout prompts a simulated staff alert. The end report shows the outcome. No actual calls, complaints or reports are sent.
+
+Run `USE_GPU=1 node scripts/incident_check.mjs` in app with the preview running or set APP_URL to a public release. The touch test checks a complaint, thrown sheets, an escalation, recovery, result and prevention on the next run. Local screenshots and the fail-first report are under renders/qa/incident*.

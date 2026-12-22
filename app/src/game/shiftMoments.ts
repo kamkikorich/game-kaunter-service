@@ -33,6 +33,8 @@ export interface ShiftMomentDefinition {
 }
 
 export interface ShiftMoment {
+  incident?: import('./counterIncident').CounterIncident;
+  counterId?: string | null;
   id: string;
   kind: ShiftMomentKind;
   badge: string;
@@ -68,28 +70,28 @@ export const SHIFT_MOMENT_DEFINITIONS: readonly ShiftMomentDefinition[] = [
   {
     id: 'm_heard',
     kind: 'heard',
-    badge: 'HEARD HOT SEAT',
-    title: 'Pelanggan mula hilang sabar',
+    badge: 'SIMULASI · ADUAN',
+    title: 'Pelanggan mahu melapor kepada penyelia',
     emotionTag: '😤 Resah',
-    prompt: 'Seorang pelanggan menunggu mengadu barisan lambat dan mempersoalkan mengapa kaunter mengambil masa lama.',
+    prompt: '“Saya tunggu dari pagi bah! Saya mau buat aduan sama ketua kamu.”',
     triggerAt: 22,
     durationSeconds: 16,
     scope: 'target',
     options: [
       {
         id: 'heard_best',
-        label: 'Dengar tanpa mencelah, akui kesukarannya, mohon maaf ikhlas & beri anggaran giliran.',
-        toneTag: 'HEARD · Empati',
+        label: 'Dengar aduan dan rujuk kepada penyelia tanpa mengubah giliran.',
+        toneTag: 'Dengar aduan',
         quality: 'best',
         patienceDelta: 22,
         scoreDelta: 80,
-        feedback: 'HEARD tepat! Pelanggan rasa didengari dan kembali tenang.',
-        coachTip: 'Kekalkan langkah HEARD (Hear → Empathize → Apologize → Resolve → Diagnose) bila berhadapan aduan.',
+        feedback: 'Penyelia menerima aduan. Nombor pelanggan kekal dalam giliran.',
+        coachTip: 'Dengar aduan dan berikan ruang untuk bertemu penyelia.',
       },
       {
         id: 'heard_ok',
         label: 'Jelaskan secara ringkas bahawa nombor dipanggil ikut turutan sistem.',
-        toneTag: 'Ikut Polisi',
+        toneTag: 'Terangkan QMS',
         quality: 'ok',
         patienceDelta: 6,
         scoreDelta: 20,
@@ -98,12 +100,12 @@ export const SHIFT_MOMENT_DEFINITIONS: readonly ShiftMomentDefinition[] = [
       },
       {
         id: 'heard_poor',
-        label: 'Balas bahawa semua pelanggan juga sedang menunggu dan staf memang sibuk.',
+        label: 'Katakan semua orang menunggu dan penyelia sibuk.',
         toneTag: 'Defensif',
         quality: 'poor',
         patienceDelta: -16,
         scoreDelta: -40,
-        feedback: 'Nada defensif memburukkan suasana — kesabaran pelanggan menjunam.',
+        feedback: '“Kalau begitu saya lapor terus!” Aduan sampai kepada ketua.',
         coachTip: 'Elakkan frasa defensif ("semua orang pun tunggu"); ia menaikkan ketegangan.',
       },
     ],
@@ -218,7 +220,7 @@ export function buildShiftDebrief(input: ShiftDebriefInput): ShiftDebriefItem[] 
       items.push({
         kind: 'good',
         title: `Respons empati cemerlang (${bestCount}/${input.outcomes.length})`,
-        detail: 'Semua situasi HEARD, Curveball dan Branch Point ditangani dengan tenang serta berhemah.',
+        detail: 'Semua situasi ditangani dengan tenang dan berhemah.',
       });
     } else {
       const weakest = input.outcomes.find((o) => o.quality === 'poor') ?? input.outcomes.find((o) => o.quality === 'ok');
@@ -241,7 +243,7 @@ export function buildShiftDebrief(input: ShiftDebriefInput): ShiftDebriefItem[] 
     items.push({
       kind: 'tip',
       title: 'Kad keputusan tidak sempat dijawab',
-      detail: 'Cuba jawab kad HEARD, Curveball & Branch Point semasa syif untuk tenangkan pelanggan dan raih bonus skor.',
+      detail: 'Pilih tindakan sebelum masa tamat untuk membantu pelanggan dan petugas.',
     });
   }
 

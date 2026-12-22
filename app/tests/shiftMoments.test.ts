@@ -307,3 +307,63 @@ describe('QMS scoring and replay', () => {
     expect(game.respondQms(first.visitorId, 'guide')).toBe(false);
   });
 });
+
+describe('counter safety incidents', () => {
+  function arrive(seed: number) {
+    const game = makeGame(seed);
+    game.start();
+    advanceTo(game, 54);
+    return game;
+  }
+
+  it.each([[1, 'papers'], [2, 'threat']] as const)('keeps the real customer at their desk, seed %i', (seed, kind) => {
+    const game = arrive(seed);
+    const m = game.getState().activeMoment!;
+    expect(m.incident).toBe(kind);
+    const before = game.sim.getSnapshot();
+    expect(before.tickets.find(t => t.id === m.ticketId)).toMatchObject({ state: 'serving', number: m.ticketNumber });
+    expect(game.resolveMoment('alert_best').ok).toBe(false);
+    expect(game.resolveMoment('cb_best')).toMatchObject({ ok: true, scoreDelta: 90 });
+    expect(game.resolveMoment('cb_best').ok).toBe(false);
+    expect(game.sim.getSnapshot().counters).toEqual(before.counters);
+    advanceTo(game, 65);
+    expect(game.getState().activeMoment).toBeNull();
+    expect(game.getState().momentsBest).toBe(1);
+    advanceTo(game, 120);
+    expect(game.getState().result?.safetyReport).toBeTruthy();
+  });
+
+  it('escalates once, rejects stale taps, and awards less for recovery than prevention', () => {
+    const game = arrive(2);
+    const before = game.getState();
+    expect(game.resolveMoment('cb_poor').scoreDelta).toBe(-40);
+    expect(game.getState().activeMoment).toMatchObject({ incident: 'fist', ticketId: before.activeMoment!.ticketId });
+    expect(game.resolveMoment('cb_poor').ok).toBe(false);
+    expect(game.resolveMoment('cb_best').ok).toBe(false);
+    expect(game.resolveMoment('alert_best').scoreDelta).toBe(25);
+    expect(game.getState().liveScore - before.liveScore).toBe(-15);
+    expect(game.getState().momentsAnswered).toBe(1);
+    expect(game.getState().momentsBest).toBe(0);
+    expect(game.resolveMoment('alert_best').ok).toBe(false);
+  });
+
+  it('keeps the other desk running, clears the alert on timeout and resets on replay', () => {
+    const game = arrive(1);
+    const id = game.getState().activeMoment!.ticketId!;
+    const desk = game.sim.getSnapshot().counters.find(c => c.ticketId === id)!;
+    const other = () => game.sim.getSnapshot().counters.find(c => c.id !== desk.id)!;
+    const initial = other();
+    advanceTo(game, 69.5);
+    expect(game.getState().activeMoment?.incident).toBe('fist');
+    expect(game.sim.getSnapshot().tickets.find(t => t.id === id)?.state).toBe('serving');
+    expect(other()).not.toEqual(initial);
+    advanceTo(game, 72);
+    expect(game.getState().quickTask?.slot).toBe(1);
+    expect(game.resolveMoment('alert_best').ok).toBe(false);
+    advanceTo(game, 120);
+    expect(game.getState().result?.safetyReport).toContain('amaran');
+    game.start();
+    expect(game.getState().activeMoment).toBeNull();
+    expect(game.getState().result).toBeNull();
+  });
+});

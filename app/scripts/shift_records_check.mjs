@@ -44,6 +44,7 @@ const win = await page.evaluate(() => {
   while (a.getShiftState().phase === 'running' && guard < 90) {
     guard += 1;
     const st = a.getShiftState();
+    if (st.activeMoment?.incident) a.resolveShiftMoment('cb_best');
     if (st.priorityLeft > 0) {
       const urgent = st.waitingGuests.filter((g) => !g.prioritized && g.patience <= 36).sort((x, y) => x.patience - y.patience)[0];
       if (urgent) a.prioritizeShift(urgent.ticketId);

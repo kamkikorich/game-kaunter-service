@@ -77,6 +77,7 @@ function playAdaptive(game: ShiftGame): void {
         if (best && game.rotate(c.id, best).ok) pool.add(c.id);
       }
     }
+    if (st.activeMoment?.incident) game.resolveMoment('cb_best');
     const issue = game.sim.getSnapshot().incident;
     if (issue) game.respondQms(issue.visitorId, issue.kind === 'lost' ? 'guide' : 'refer');
     if (game.priorityLeft > 0) {

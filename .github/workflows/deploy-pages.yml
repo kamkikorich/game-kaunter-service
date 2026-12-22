@@ -35,8 +35,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test game rules and assets
+        run: npm test
+
       - name: Build web app
         run: npm run build
+
+      - name: Stamp the release
+        run: sed -i "s|</head>|<meta name='game-revision' content='$GITHUB_SHA' /></head>|" dist/index.html
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -56,3 +62,26 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check both public game releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          for game in https://kamkikorich.github.io/game-kaunter-service/ https://kaunter-3d-keningau.loftyraspberry128.chatgpt.site/; do
+            for attempt in {1..24}; do
+              if curl -fsS --max-time 12 "${game}?verify=$GITHUB_SHA" -o game.html && grep -Fq "name='game-revision' content='$GITHUB_SHA'" game.html; then
+                echo "Verified $GITHUB_SHA at $game"
+                break
+              fi
+              if [[ $attempt == 24 ]]; then
+                echo "::error::Release $GITHUB_SHA unavailable at $game"
+                exit 1
+              fi
+              sleep 6
+            done
+          done

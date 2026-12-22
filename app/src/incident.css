@@ -1,0 +1,63 @@
+/* Keep the view of the two desks clear while the player decides. */
+#shift-moment[data-incident] {
+  --signal: #ffbd79;
+  border-color: var(--signal);
+  background: linear-gradient(155deg, #392a2a, #102035 62%);
+}
+#shift-moment[data-incident="fist"] {
+  --signal: #ff9688;
+  background: linear-gradient(155deg, #51202e, #191f34 64%);
+}
+#shift-moment[data-incident] .moment-badge {
+  color: var(--signal);
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+#shift-moment[data-incident] .moment-emotion {
+  color: #fff;
+  background: #80352d;
+  border-color: var(--signal);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#shift-moment[data-incident] #moment-timer-fill { background: var(--signal); }
+#shift-moment[data-incident] .moment-prompt { color: #ffebd7; }
+#shift-moment:is([data-incident],[data-moment-id="m_heard"]) .moment-option {
+  min-height: 46px;
+  justify-content: center;
+  touch-action: manipulation;
+}
+#shift-moment[data-incident] .moment-option-tag { display:none; }
+#shift-moment[data-incident] .moment-option-label { color: white; font-weight: 700; }
+.app:has(#shift-moment[data-incident]:not([hidden])) :is(#shift-hud, #hud-combo, .fx-layer, .speech-layer, #call-banner, #shift-moment-toast, #file-dispatch, #qms-reply) { display:none !important; }
+.safety-report { color:#ffe3a0; font-size:13px; margin:5px 0 10px; }
+@media (min-height: 500px) {
+  #shift-moment[data-incident] .moment-title { font-size: 17px; }
+  #shift-moment[data-incident] :is(.moment-prompt,.moment-option-label) { font-size: 14px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #shift-moment[data-incident] .moment-option { text-align:center; align-items:center; }
+
+  #shift-moment[data-incident] {
+    width: min(58vw, 455px);
+    left: max(8px,env(safe-area-inset-left));
+    transform: none;
+    padding: 6px 9px;
+  }
+  #shift-moment[data-incident][data-desk="counter_1"] {
+    right: max(8px,env(safe-area-inset-right));
+    left: auto;
+  }
+  #shift-moment[data-incident] .moment-option { padding:4px; }
+  #shift-moment[data-incident] :is(.moment-emotion,.moment-badge) { font-size:10px; }
+  #shift-moment[data-incident] .moment-option-label { font-size:11px; line-height:1.18; }
+}
+@media (orientation:portrait) and (max-height:700px) {
+  #shift-moment[data-incident] { padding:8px 10px; bottom:68px; }
+  #shift-moment[data-incident] :is(.moment-head,.moment-timer,.moment-title,.moment-prompt) { margin-bottom:4px; }
+  #shift-moment[data-incident] .moment-title {font-size:15px;}
+  #shift-moment[data-incident] :is(.moment-option-label,.moment-prompt) { font-size:12px; line-height:1.2; }
+  #shift-moment[data-incident] .moment-option {padding:3px 7px; min-height:44px;}
+  #shift-moment[data-incident] .moment-options { gap:4px; }
+  #shift-moment[data-incident] :is(.moment-emotion,.moment-badge) { font-size:10px; }
+}

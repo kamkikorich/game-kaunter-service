@@ -33,6 +33,7 @@ try {
     const api = window.__OFFICE__;
     let st = api.getShiftState();
     while (st.phase === 'running' && st.elapsedSeconds < seconds - 0.05) {
+      if (st.activeMoment?.incident) api.resolveShiftMoment('cb_best');
       // The Daily run must pass before a link can be tested. Use the same limited
       // reassurance action as the player while fast-forwarding between touch checks.
       const urgent = st.waitingGuests.filter(g => !g.prioritized && g.patience < 30)
