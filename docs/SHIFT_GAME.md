@@ -229,3 +229,9 @@ Around 54 seconds the game selects a numbered guest already being served, favour
 The first decision allows up to eight simulated seconds. Prompt help earns 90 points, partial help earns 25. A poor choice or inaction costs 40 points and opens a second decision about a raised fist. The intervention window ends after another eight seconds at most, always by 70 seconds. The strongest recovery returns 25 points, so prevention is worth more. A timeout prompts a simulated staff alert. The end report shows the outcome. No actual calls, complaints or reports are sent.
 
 Run `USE_GPU=1 node scripts/incident_check.mjs` in app with the preview running or set APP_URL to a public release. The touch test checks a complaint, thrown sheets, an escalation, recovery, result and prevention on the next run. Local screenshots and the fail-first report are under renders/qa/incident*.
+
+## 13. Lobby response and witness privacy
+
+In this fictional shift, a referred complaint brings a supervisor to the line. The supervisor also responds to thrown papers if the situation is resolved early. Threats, a raised fist and an automatic alert call a guard. The responder walks in for 2.4 simulated seconds, speaks for four seconds and returns along the aisle. Service completion at the affected station waits until at least 0.6 seconds after the responder reaches it. The other station continues handling QMS calls. Neither responder replaces a counter worker.
+
+During a counter incident a waiting customer in the numbered lane may lift a simulated phone. Once help is requested, tap **Minta henti rakaman** before the witness is called or the responder leaves to earn 25 points once. Skipping the action has no penalty. The simulated phone never accesses the player's camera, microphone or media. The end report includes any privacy bonus.

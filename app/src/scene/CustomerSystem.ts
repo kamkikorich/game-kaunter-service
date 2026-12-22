@@ -1,3 +1,5 @@
+import { WitnessPhone } from './WitnessPhone';
+import type { Witness } from '../game/incidentResponse';
 import { CounterGesture } from './CounterGesture';
 import type { CounterIncident } from '../game/counterIncident';
 import * as THREE from 'three';
@@ -85,6 +87,7 @@ export class CustomerSystem {
   private readonly library: CharacterLibrary;
   private readonly nav: PublicNavPlan;
   private readonly blobShadows: BlobShadowSystem | null;
+  readonly phone = new WitnessPhone();
   private gesture: CounterGesture | null = null;
   private assistTicketId: string | null = null;
 
@@ -111,6 +114,15 @@ export class CustomerSystem {
     return new THREE.Vector3(p.x, actor.seated || actor.seating ? 1.68 : 2.15, p.z);
   }
 
+  setWitness(witness: Witness | null): void {
+    const guest = witness && this.actors.get(witness.id);
+    if (guest && guest.state === 'waiting' && guest.arrived && !guest.seated && !guest.seating) {
+      this.phone.attach(guest.container, this.nav.counterStands[witness.counterId]);
+    } else {
+      this.phone.attach(null, null);
+    }
+  }
+
   setIncident(id?: string, kind?: CounterIncident): void {
     const actor = id && this.actors.get(id);
     if (actor && this.gesture?.actor === actor.container && this.gesture.kind === kind) return;
@@ -120,6 +132,7 @@ export class CustomerSystem {
 
   reset(): void {
     this.setIncident();
+    this.setWitness(null);
     for (const actor of this.actors.values()) this.removeActor(actor);
     this.assistTicketId = null;
   }
@@ -172,6 +185,7 @@ export class CustomerSystem {
   }
 
   private removeActor(actor: CustomerActor): void {
+    if (this.phone.prop.parent === actor.container) this.setWitness(null);
     if (actor.moodChip) {
       actor.moodChip.texture.dispose();
       actor.moodChip.sprite.material.dispose();
@@ -813,6 +827,7 @@ export class CustomerSystem {
     const moveScale = THREE.MathUtils.clamp(speedScale, 0, 4);
     const moveDt = dt * moveScale;
     this.gesture?.restore();
+    this.phone.restore();
     for (const actor of this.actors.values()) {
       const isWalking = !actor.seated && !actor.seating && actor.waypoints.length > 0 && actor.wpIndex < actor.waypoints.length;
       actor.animator.update(isWalking ? moveDt * actor.strideScale : dt, animationStride);
@@ -895,6 +910,7 @@ export class CustomerSystem {
       }
     }
     this.separateWalkers();
+    if (this.phone.prop.parent) this.phone.update(moveDt);
   }
 
   /** Light local avoidance so guests do not occupy the exact same point while walking. */

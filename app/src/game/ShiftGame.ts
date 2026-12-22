@@ -22,6 +22,7 @@ import {
   type ShiftAssistTask,
 } from './shiftAssists';
 import { openFile, reviewSheet, temperament, type FileReview, type ReviewTap } from './fileReview';
+import { IncidentResponse, CLEAR_DESK_AFTER } from './incidentResponse';
 import { counterIncident } from './counterIncident';
 import { QuickEvents, type QuickTask, type TapResult } from './quickEvents';
 import type { StaffTraitDef } from './staffTraits';
@@ -218,6 +219,7 @@ export interface ShiftResult {
   filesPerfect?: number;
   qms?: QueueSnapshot["qms"];
   safetyReport?: string;
+  privacyBonus?: number;
   served: number;
   targetServed: number;
   passed: boolean;
@@ -349,6 +351,8 @@ export class ShiftGame {
   private priorityUsed = 0;
   private minCounterEnergy = 0;
   private triggeredMoments = new Set<string>();
+  private response = new IncidentResponse();
+  get intervention(): Readonly<Pick<IncidentResponse, 'dispatch' | 'witness' | 'privacyBonus'>> { return this.response; }
   private safetyReport = '';
   private activeMomentValue: ShiftMoment | null = null;
   private momentOutcomes: ShiftMomentOutcome[] = [];
@@ -465,6 +469,7 @@ export class ShiftGame {
     this.minCounterEnergy = this.config.staminaMax;
     this.triggeredMoments.clear();
     this.safetyReport = '';
+    this.response = new IncidentResponse();
     this.activeMomentValue = null;
     this.momentOutcomes = [];
     this.momentBonusScore = 0;
@@ -526,6 +531,7 @@ export class ShiftGame {
     if (this.carryingFile && !snap.tickets.some(t => t.id === this.carryingFile &&
         (t.state === 'waiting' || t.state === 'called' || t.state === 'serving'))) this.file = null;
     this.updateMoments(snap);
+    this.response.advance(snap, this.elapsed);
     this.quick?.update(this.elapsed, Boolean(this.activeMomentValue));
     this.updateAssists(snap, used);
     const everyoneGone = snap.stats.arrivalsComplete && snap.stats.active === 0;
@@ -616,15 +622,26 @@ export class ShiftGame {
   private escalate(moment: ShiftMoment, start: number): void {
     const guest = this.sim.getSnapshot().tickets.find(t => t.id === moment.ticketId);
     if (!guest || guest.state !== 'serving' || this.elapsed >= Math.min(70, start + 8) - 1e-6) {
-      this.closeIncident('Masa tamat. Staf mengaktifkan amaran keselamatan.');
+      this.closeIncident('Masa tamat. Staf mengaktifkan amaran keselamatan.', Math.min(70, start + 8));
       return;
     }
     this.activeMomentValue = counterIncident('fist', guest, start, this.elapsed, this.incidentSeed);
-    this.sim.holdService(guest.id, Math.min(70, start + 8));
+    this.sim.holdService(guest.id, Math.min(70, start + 8) + CLEAR_DESK_AFTER);
   }
 
-  private closeIncident(report: string): void {
+  requestPrivacy(id: string): boolean {
+    return this.phaseValue === 'running' && this.response.requestPrivacy(id);
+  }
+
+  private closeIncident(report: string, timeoutAt?: number): void {
+    const incident = this.activeMomentValue;
     this.sim.releaseService();
+    if (incident?.ticketId && incident.incident) {
+      const started = timeoutAt ?? this.elapsed;
+      this.response.call(incident, started, timeoutAt !== undefined);
+      // Keep just this station occupied while help walks up. The other desk keeps working.
+      this.sim.holdService(incident.ticketId, started + CLEAR_DESK_AFTER);
+    }
     this.safetyReport = report;
     this.activeMomentValue = null;
   }
@@ -635,7 +652,7 @@ export class ShiftGame {
       current.remainingSeconds = current.triggerAt + current.durationSeconds - this.elapsed;
       if (current.remainingSeconds > 1e-6) return;
       if (current.incident === 'fist') {
-        this.closeIncident('Masa tamat. Staf mengaktifkan amaran keselamatan.');
+        this.closeIncident('Masa tamat. Staf mengaktifkan amaran keselamatan.', current.triggerAt + current.durationSeconds);
       } else if (current.incident) {
         this.momentBonusScore -= 40;
         this.escalate(current, current.triggerAt + current.durationSeconds);
@@ -664,7 +681,8 @@ export class ShiftGame {
           const seed = this.incidentSeed;
           this.triggeredMoments.add(def.id);
           this.activeMomentValue = counterIncident(seed % 2 ? 'papers' : 'threat', guest, this.elapsed, this.elapsed, seed);
-          this.sim.holdService(guest.id, def.triggerAt + def.durationSeconds);
+          if (guest.counterId) this.response.observe(snap, guest.counterId);
+          this.sim.holdService(guest.id, def.triggerAt + def.durationSeconds + CLEAR_DESK_AFTER);
           return;
         }
       }
@@ -832,6 +850,7 @@ export class ShiftGame {
       return { ok: true, quality: 'poor', scoreDelta: option.scoreDelta, message: option.feedback };
     }
     if (moment.incident) this.closeIncident(option.feedback);
+    if (moment.kind === 'heard' && optionId !== 'heard_ok') this.response.call(moment, this.elapsed);
     this.momentOutcomes.push({
       momentId: moment.id,
       title: moment.title,
@@ -861,7 +880,7 @@ export class ShiftGame {
       snap.stats.priorityNeedServedWell * this.config.priorityNeedBonus -
       snap.stats.priorityNeedWalkouts * this.config.priorityNeedWalkoutPenalty;
     const qmsBonus = 80 * snap.qms.helped - 40 * snap.qms.mistakes - 50 * snap.qms.missed;
-    const serviceSkillBonus = qmsBonus + this.momentBonusScore + this.triageBonusScore + this.assistBonusScore + this.traitServeBonus + 30 * this.filesPerfect + 60 * this.delivered.size + (this.quick?.points ?? 0);
+    const serviceSkillBonus = this.response.privacyBonus + qmsBonus + this.momentBonusScore + this.triageBonusScore + this.assistBonusScore + this.traitServeBonus + 30 * this.filesPerfect + 60 * this.delivered.size + (this.quick?.points ?? 0);
     return {
       servePoints,
       moodBonus,
@@ -922,6 +941,7 @@ export class ShiftGame {
       filesPerfect: this.filesPerfect,
       qms: snap.qms,
       safetyReport: this.safetyReport,
+      privacyBonus: this.response.privacyBonus,
       xp: this.xpFor(snap),
       quickCompleted: this.quick?.completed ?? 0,
       quickPerfect: this.quick?.perfect ?? 0,

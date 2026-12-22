@@ -5,6 +5,7 @@ import './arcade.css';
 import './floor.css';
 import './qms.css';
 import './incident.css';
+import { ResponseUi, privacyFeedback } from './responseUi';
 import { QmsUi } from './qmsUi';
 import { FloorControls } from './floorControls';
 import { renderTask, showCareer, showCareerReward, taskFeedback } from './arcadeUi';
@@ -173,6 +174,7 @@ let campaignProgress: CampaignProgress = defaultCampaignProgress();
 let lastShiftReward: { coinsEarned: number; unlockedNewDay: CampaignDayId | null; dailyBonus: number } | null = null;
 let scene: OfficeScene | null = null;
 let qms: QmsUi | null = null;
+let responseUi: ResponseUi | null = null;
 let floor: FloorControls | null = null;
 let sim: QueueSimulation | null = null;
 let snapshot: QueueSnapshot | null = null;
@@ -2144,7 +2146,10 @@ function handleShiftMomentChoice(optionId: string): void {
   const scorePart = typeof res.scoreDelta === 'number'
     ? ` (${res.scoreDelta >= 0 ? '+' : ''}${res.scoreDelta} skor)`
     : '';
-  showMomentToast(`${res.message}${scorePart}`, res.quality ?? 'ok');
+  const team = shiftGame.intervention.dispatch;
+  const sent = team && team.started === shiftGame.elapsedSeconds;
+  const pending = team?.role === 'guard' ? 'Pengawal dipanggil.' : 'Penyelia dipanggil.';
+  showMomentToast(`${sent ? pending : res.message}${scorePart}`, res.quality ?? 'ok');
   shiftMessageText = `${res.message}${scorePart}`;
   snapshot = sim.getSnapshot();
   scene?.syncCustomers(snapshot);
@@ -2389,6 +2394,7 @@ function renderShiftResult(result: ShiftResult, cfg: ShiftGameConfig, difficulty
   const debrief = result.debrief?.length
     ? `<div class="shift-debrief">
         <div class="shift-debrief-title">Debrief Latihan</div>
+        ${result.privacyBonus ? `<p class="safety-report">${esc(privacyFeedback(activeLang))}</p>` : ''}
         ${result.safetyReport ? `<p class="safety-report">Insiden kaunter · ${esc(result.safetyReport)}</p>` : ''}
         ${result.debrief
           .map(
@@ -3602,6 +3608,12 @@ async function boot(): Promise<void> {
   });
   scene.initActors(library);
   qms = new QmsUi(scene, respondQms);
+  responseUi = new ResponseUi(scene, () => {
+    sounds.play('assist');
+    haptic([15]);
+    showMomentToast(privacyFeedback(activeLang), 'best');
+    renderShiftUI(panelCollapsed);
+  });
   floor = new FloorControls(scene, (kind, message) => {
     if (kind === 'miss') {
       showMomentToast(message, 'ok');
@@ -3734,6 +3746,8 @@ async function boot(): Promise<void> {
     qms?.update(snapshot, activeLang, activeTab === 'shift' && shiftGame?.phase === 'running'
       && !paused && !visibleOverlay() && (panelCollapsed || !isMobileLayout()));
     floor?.update(activeTab === 'shift' ? shiftGame : null, snapshot, paused ? 0 : simDt * speed,
+      activeLang, !paused && !visibleOverlay() && (panelCollapsed || !isMobileLayout()));
+    responseUi?.update(activeTab === 'shift' && shiftGame?.phase === 'running' ? shiftGame : null,
       activeLang, !paused && !visibleOverlay() && (panelCollapsed || !isMobileLayout()));
     scene?.update(dt, paused ? (shiftGame?.phase === 'running' ? 0 : 1) : speed);
     scene?.render();

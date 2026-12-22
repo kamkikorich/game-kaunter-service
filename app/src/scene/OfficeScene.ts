@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { CAMERA_VIEWS, VIEW_BY_ID, type CameraViewDef } from './cameraViews';
 import type { CharacterLibrary, ResourceSharingStats } from './CharacterLibrary';
+import { ResponseTeam } from './ResponseTeam';
 import { FloorPlayer } from './FloorPlayer';
 import { StaffSystem } from './StaffSystem';
 import { CustomerSystem } from './CustomerSystem';
@@ -83,6 +84,7 @@ export class OfficeScene {
   library: CharacterLibrary | null = null;
   staffSystem: StaffSystem | null = null;
   player: FloorPlayer | null = null;
+  responseTeam: ResponseTeam | null = null;
   customerSystem: CustomerSystem | null = null;
   currentViewId = 'entrance';
   cutaway = false;
@@ -611,6 +613,7 @@ export class OfficeScene {
       const radius = typeof actor.container.userData.blobShadowRadius === 'number' ? actor.container.userData.blobShadowRadius : 0.46;
       this.blobShadows.register(actor.container, radius);
     }
+    this.responseTeam = new ResponseTeam(library, this.navPlan, this.scene, this.blobShadows);
     this.player = new FloorPlayer(library, this.navPlan, this.scene);
     this.blobShadows.register(this.player.rig.container, 0.44);
     this.customerSystem = new CustomerSystem(library, this.scene, this.navPlan, this.blobShadows);
@@ -623,6 +626,7 @@ export class OfficeScene {
 
   resetCustomers(): void {
     this.customerSystem?.reset();
+    this.responseTeam?.reset();
   }
 
   /** The exporter batches sign backs, rods, lane and totem into one palette mesh.

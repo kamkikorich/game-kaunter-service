@@ -61,3 +61,72 @@
   #shift-moment[data-incident] .moment-options { gap:4px; }
   #shift-moment[data-incident] :is(.moment-emotion,.moment-badge) { font-size:10px; }
 }
+
+.response-tag {
+  position: absolute;
+  z-index: 13;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  pointer-events: none;
+  max-width: 148px;
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: #073840f7;
+  border: 1px solid #7afbe7;
+  color: #dcfffa;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 800;
+  box-shadow: 0 3px 8px #07122d44;
+}
+#response-role[data-role="guard"] { background:#102445; color:#ffeaac; border-color:#ffcd65; }
+#response-witness { background:#581828; color:#fff5ed; border-color:#ff9184; font-size:11px; }
+#response-witness::before {
+  content:'';
+  display:inline-block;
+  width:7px;
+  height:7px;
+  margin-right:5px;
+  border-radius:50%;
+  background:#ff675b;
+}
+#response-privacy {
+  position:absolute;
+  z-index:14;
+  left:50%;
+  translate:-50% 0;
+  bottom:calc(max(10px,env(safe-area-inset-bottom)) + 71px);
+  min-height:46px;
+  padding:8px 15px;
+  border-radius:15px;
+  background:#0e3341;
+  border:2px solid #7bf5df;
+  color:#dcfff8;
+  font-size:14px;
+  font-weight:800;
+  white-space:nowrap;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#response-privacy:active { background:#05665d; }
+.app:has(#response-witness:not([hidden])) #take-file,
+.app:has(#response-role:not([hidden])) :is(.speech-layer,.fx-layer,#coordinator-label),
+.app:has(:is(#shift-moment,#quick-task,#papers,#file-dispatch,#qms-case):not([hidden])) #response-privacy {display:none !important;}
+@media (orientation:landscape) and (max-height:500px) {
+  #response-privacy { left:max(10px,env(safe-area-inset-left)); translate:none; bottom:calc(max(8px,env(safe-area-inset-bottom)) + 62px); }
+  .response-tag {font-size:11px; padding:3px 7px;}
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .app:has(#shift-moment[data-incident]:not([hidden])) #response-witness { display:none !important; }
+  .app:has(#response-role:not([hidden])) #shift-moment-toast {
+    top:auto !important;
+    bottom:calc(max(8px,env(safe-area-inset-bottom)) + 62px) !important;
+    left:auto !important;
+    right:max(9px,env(safe-area-inset-right)) !important;
+    transform:none !important;
+    width:min(46vw,250px);
+  }
+  .app:has(#response-role:not([hidden])) :is(#shift-hud,#hud-combo,#call-banner) { display:none !important; }
+}

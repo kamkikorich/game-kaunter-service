@@ -367,3 +367,78 @@ describe('counter safety incidents', () => {
     expect(game.getState().result).toBeNull();
   });
 });
+
+describe('lobby response and bystanders', () => {
+  it('sends the supervisor only when a complaint is referred and clears the arrival after the visit', () => {
+    for (const option of ['heard_best', 'heard_ok', 'heard_poor']) {
+      const game = makeGame();
+      game.start();
+      advanceTo(game, 22.5);
+      const incident = game.getState().activeMoment!;
+      const before = game.sim.getSnapshot().counters;
+      expect(game.resolveMoment(option).ok).toBe(true);
+      if (option === 'heard_ok') expect(game.intervention.dispatch).toBeNull();
+      else expect(game.intervention.dispatch).toMatchObject({ role:'supervisor', ticketId:incident.ticketId, counterId:null });
+      expect(game.sim.getSnapshot().counters).toEqual(before);
+      expect(game.intervention.witness).toBeNull();
+      advanceTo(game, 32);
+      expect(game.intervention.dispatch).toBeNull();
+    }
+  });
+
+  it.each([[1,'supervisor'],[2,'guard']] as const)('handles seed %i with a %s and one optional privacy bonus', (seed, role) => {
+    const game = makeGame(seed);
+    game.start();
+    advanceTo(game, 54);
+    const incident = game.getState().activeMoment!;
+    const witness = game.intervention.witness!;
+    const before = game.sim.getSnapshot();
+    expect(before.tickets.find(t=>t.id === witness.id)?.state).toBe('waiting');
+    expect(game.requestPrivacy(witness.id)).toBe(false);
+    expect(game.resolveMoment('cb_best').ok).toBe(true);
+    expect(game.intervention.dispatch).toMatchObject({ role, ticketId:incident.ticketId, counterId:incident.counterId });
+    const points = game.getState().liveScore;
+    expect(game.requestPrivacy('wrong')).toBe(false);
+    expect(game.requestPrivacy(witness.id)).toBe(true);
+    expect(game.requestPrivacy(witness.id)).toBe(false);
+    expect(game.getState().liveScore - points).toBe(25);
+    expect(game.sim.getSnapshot().counters).toEqual(before.counters);
+    expect(game.intervention.witness).toBeNull();
+    advanceTo(game, 120);
+    expect(game.getState().result?.privacyBonus).toBe(25);
+    game.start();
+    expect(game.intervention.privacyBonus).toBe(0);
+    expect(game.intervention.dispatch).toBeNull();
+  });
+
+  it('dispatches a guard after escalation and ends filming on a QMS call or the response deadline', () => {
+    const game = makeGame(1);
+    game.start();
+    advanceTo(game, 54);
+    const witness = game.intervention.witness!.id;
+    game.resolveMoment('cb_poor');
+    expect(game.intervention.dispatch).toBeNull();
+    game.resolveMoment('alert_best');
+    expect(game.intervention.dispatch?.role).toBe('guard');
+    for (let i = 0; i < 18; i++) {
+      game.tick(.5);
+      const t = game.sim.getSnapshot().tickets.find(t=>t.id===witness);
+      if (t?.state !== 'waiting' || game.elapsedSeconds >= 60.4) expect(game.intervention.witness).toBeNull();
+    }
+    expect(game.requestPrivacy(witness)).toBe(false);
+    expect(game.intervention.dispatch).toBeNull();
+  });
+});
+
+it('uses the original alert deadline even if fast-forwarding past both decisions', () => {
+  const game = makeGame(1);
+  game.start();
+  advanceTo(game, 54);
+  const id = game.getState().activeMoment!.ticketId;
+  game.tick(17);
+  expect(game.intervention.dispatch).toMatchObject({ started:70, role:'guard', ticketId:id });
+  expect(game.sim.getSnapshot().tickets.find(t => t.id === id)?.state).toBe('serving');
+  game.tick(9);
+  expect(game.intervention.dispatch).toBeNull();
+  expect(game.sim.getSnapshot().counters.every(c => c.ticketId !== id)).toBe(true);
+});

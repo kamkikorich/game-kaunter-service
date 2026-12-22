@@ -299,3 +299,8 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - A first pass obscured the actor on compact phones. The short landscape card now sits opposite the affected desk and compact portrait buttons remain at least 44 CSS pixels high.
   - Updated the automated shift player to respond to safety incidents without changing score targets. All 104 tests passed. Browser checks covered a full three-star shift, QMS, arcade tasks, local records, and prevention and recovery on touch layouts. These are desktop browser simulations.
   - Added a release check for both public game URLs. See HANDOVER.md §16 and docs/SHIFT_GAME.md §12.
+
+- [x] **Step 21 — Supervisor, security response and simulated phones (2026-12-23).**
+  - Added visible responders, an animated witness phone and an optional 25-point privacy action. The new roles use already loaded assets. Existing QMS order and counter staffing remain intact.
+  - Fixed an early arrival message, overlapping compact labels and an obscured file button after screenshot review. Corrected automatic alerts after fast-forwarding past the decision window.
+  - All 110 tests and the production build passed. Touch tests covered 390 × 844, 320 × 568 and 568 × 320. Shift playthrough, phone, QMS, floor and arcade checks passed on desktop Chromium. The automated shift earned 2,128 points, three stars and zero walkouts. Physical phone performance is unverified.

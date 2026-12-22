@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import type { CounterIncident } from '../game/counterIncident';
 
+export function aimJoint(bones: THREE.Object3D[], index: number, direction: THREE.Vector3, weight: number) {
+  const joint = bones[index];
+  const parent = joint.parent!.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const current = bones[index + 1].position.clone().normalize().applyQuaternion(joint.quaternion);
+  const target = direction.normalize().applyQuaternion(parent);
+  const turn = new THREE.Quaternion().setFromUnitVectors(current, target);
+  joint.quaternion.slerp(turn.multiply(joint.quaternion), weight);
+}
+
+
 // Add a brief pose over Talk, restoring the mixer pose before every animation tick.
 // The guest faces the counter (-Z). The raised hand never travels across the desk.
 export class CounterGesture {
@@ -62,15 +72,6 @@ export class CounterGesture {
     }
   }
 
-  private aim(index: number, direction: THREE.Vector3, weight: number) {
-    const joint = this.bones[index];
-    const parent = joint.parent!.getWorldQuaternion(new THREE.Quaternion()).invert();
-    const current = this.bones[index + 1].position.clone().normalize().applyQuaternion(joint.quaternion);
-    const target = direction.normalize().applyQuaternion(parent);
-    const turn = new THREE.Quaternion().setFromUnitVectors(current, target);
-    joint.quaternion.slerp(turn.multiply(joint.quaternion), weight);
-  }
-
   update(dt: number) {
     this.elapsed += dt;
     const t = this.elapsed;
@@ -84,8 +85,8 @@ export class CounterGesture {
       for (let i = 3; i < this.bones.length; i++) {
         this.bones[i].rotateX(weight * [1.05, 1.25, .85][i % 3]);
       }
-      this.aim(0, new THREE.Vector3(.62, raised ? .16 : -.5, -.55 - reach), weight);
-      this.aim(1, new THREE.Vector3(-.25, raised ? 1 : .4 + .15 * Math.sin(t * 6), raised ? -.22 : -.8), weight);
+      aimJoint(this.bones, 0, new THREE.Vector3(.62, raised ? .16 : -.5, -.55 - reach), weight);
+      aimJoint(this.bones, 1, new THREE.Vector3(-.25, raised ? 1 : .4 + .15 * Math.sin(t * 6), raised ? -.22 : -.8), weight);
     }
     this.sheets.forEach((sheet, i) => {
       const age = t - .26 - .055 * i;
