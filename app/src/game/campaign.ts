@@ -3,7 +3,7 @@
  * All days, names, coin rewards, and upgrades are synthetic gameplay tuning only.
  */
 import type { ScenarioDefinition, TicketCategory } from '../sim/queue/types';
-import type { ShiftGameConfig, ShiftResult } from './ShiftGame';
+import type { ShiftDifficultyId, ShiftGameConfig, ShiftResult } from './ShiftGame';
 import type { StorageLike } from './shiftRecords';
 
 export const CAMPAIGN_STORAGE_KEY = 'perkeso-keningau.campaign.v1';
@@ -126,8 +126,8 @@ export const OFFICE_UPGRADES: readonly OfficeUpgradeDef[] = [
   {
     id: 'priority_pro',
     icon: '🌟',
-    title: 'Keutamaan Pro',
-    effectLabel: 'Tambah had Utamakan syif',
+    title: 'Penenang Pro',
+    effectLabel: 'Tambah had Tenangkan syif',
     maxLevel: 2,
     costs: [220, 450],
     valuesLabel: ['+0', '+1', '+2'],
@@ -146,7 +146,21 @@ export interface DailyBestRecord {
   stars: number;
 }
 
+export interface PersonalScore {
+  day: CampaignDayId;
+  difficulty: ShiftDifficultyId;
+  points: number;
+  stars: number;
+}
+
+function topFive(entries: PersonalScore[]): PersonalScore[] {
+  return entries.sort((a, b) => b.points - a.points || b.stars - a.stars).slice(0, 5);
+}
+
 export interface CampaignProgress {
+  xp: number;
+  perfectEvents: number;
+  scores: PersonalScore[];
   coins: number;
   unlockedDay: number; // 1..5
   dayStars: Partial<Record<CampaignDayId, number>>;
@@ -159,6 +173,9 @@ export interface CampaignProgress {
 
 export function defaultCampaignProgress(): CampaignProgress {
   return {
+    xp: 0,
+    perfectEvents: 0,
+    scores: [],
     coins: 0,
     unlockedDay: 1,
     dayStars: {},
@@ -225,6 +242,18 @@ export function parseCampaignProgress(raw: string | null): CampaignProgress {
     }
     base.totalShiftsPlayed = clampInt(parsed.totalShiftsPlayed, 0, 9_999_999);
     base.totalGuestsServed = clampInt(parsed.totalGuestsServed, 0, 99_999_999);
+    // Credit pre-career saves for the guests they already served.
+    base.xp = clampInt(parsed.xp ?? base.totalGuestsServed * 25, 0, 99_999_999);
+    base.perfectEvents = clampInt(parsed.perfectEvents, 0, 9_999_999);
+    if (Array.isArray(parsed.scores)) {
+      base.scores = topFive(parsed.scores.slice(0, 5).flatMap(row => {
+        if (!row || !CAMPAIGN_DAYS.some(day => day.id === row.day)
+          || !['practice', 'standard', 'peak'].includes(row.difficulty)
+          || !Number.isInteger(row.stars) || row.stars < 1 || row.stars > 3
+          || !Number.isInteger(row.points) || row.points < 0 || row.points > 9_999_999) return [];
+        return [{ day: row.day, difficulty: row.difficulty, points: row.points, stars: row.stars }];
+      }));
+    }
     base.bestScore = clampInt(parsed.bestScore, 0, 9_999_999);
     if (
       parsed.dailyBest &&
@@ -399,13 +428,10 @@ export function buyUpgrade(
     return { ok: false, progress, message: `Syiling tidak cukup (perlu ${cost}).` };
   }
   const next: CampaignProgress = {
+    ...progress,
     coins: progress.coins - cost,
-    unlockedDay: progress.unlockedDay,
     dayStars: { ...progress.dayStars },
     upgrades: { ...progress.upgrades, [upgradeId]: currentLvl + 1 },
-    totalShiftsPlayed: progress.totalShiftsPlayed,
-    totalGuestsServed: progress.totalGuestsServed,
-    bestScore: progress.bestScore,
     dailyBest: progress.dailyBest ? { ...progress.dailyBest } : null,
   };
   return { ok: true, progress: next, message: `${def.title} naik ke Tahap ${currentLvl + 1}!` };
@@ -416,6 +442,7 @@ export function recordCampaignShift(
   dayId: CampaignDayId,
   result: ShiftResult,
   dailyKey?: string | null,
+  difficulty: ShiftDifficultyId = 'standard',
 ): { progress: CampaignProgress; coinsEarned: number; unlockedNewDay: CampaignDayId | null; dailyBonus: number } {
   const day = campaignDayById(dayId);
   const clampedScore = Math.max(0, Math.round(result.score.total));
@@ -452,6 +479,11 @@ export function recordCampaignShift(
 
   return {
     progress: {
+      xp: progress.xp + (result.xp ?? 0),
+      perfectEvents: progress.perfectEvents + (result.quickPerfect ?? 0),
+      scores: !dailyKey && result.passed
+        ? topFive([{ day: dayId, difficulty, points: clampedScore, stars: result.stars }, ...progress.scores])
+        : [...progress.scores],
       coins: progress.coins + coinsEarned,
       unlockedDay,
       dayStars: nextStars,

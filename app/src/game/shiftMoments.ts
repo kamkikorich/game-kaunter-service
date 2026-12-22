@@ -121,7 +121,7 @@ export const SHIFT_MOMENT_DEFINITIONS: readonly ShiftMomentDefinition[] = [
     options: [
       {
         id: 'cb_best',
-        label: 'Elak kata "tidak" — tawarkan semakan awal borang di tepi & laluan keutamaan bagi kes layak.',
+        label: 'Dengar sebabnya, bantu ambil nombor dan terangkan giliran QMS kepada semua.',
         toneTag: 'Yes We Can',
         quality: 'best',
         patienceDelta: 18,
@@ -131,13 +131,13 @@ export const SHIFT_MOMENT_DEFINITIONS: readonly ShiftMomentDefinition[] = [
       },
       {
         id: 'cb_ok',
-        label: 'Jemput tetamu duduk di ruang konsultasi sementara anda memanggil pengurus.',
+        label: 'Tunjukkan kios dan minta dia tunggu panggilan tanpa menjawab bantahan orang lain.',
         toneTag: 'Rujuk Pengurus',
         quality: 'ok',
         patienceDelta: 8,
         scoreDelta: 25,
-        feedback: 'Situasi terkawal, cuma pengurus mungkin terbeban jika isu boleh diselesai awal.',
-        coachTip: 'Cuba saring isu di ruang konsultasi dahulu sebelum terus eskalasi kepada pengurus.',
+        feedback: 'Giliran terjaga tetapi pelanggan lain masih kurang yakin.',
+        coachTip: 'Beritahu pelanggan yang menunggu bahawa nombor mereka tetap mengikut turutan.',
       },
       {
         id: 'cb_poor',
@@ -263,13 +263,13 @@ export function buildShiftDebrief(input: ShiftDebriefInput): ShiftDebriefItem[] 
     items.push({
       kind: 'good',
       title: 'Sifar pelanggan beredar marah',
-      detail: 'Gabungan giliran pantas dan keutamaan mesra mengekalkan suasana lobi yang tenang.',
+      detail: 'Gabungan giliran pantas dan bantuan menenangkan mengekalkan suasana lobi yang tenang.',
     });
   } else if (input.walkouts > input.walkoutsAllowed) {
     items.push({
       kind: 'tip',
       title: `${input.walkouts} pelanggan beredar marah (had ${input.walkoutsAllowed})`,
-      detail: 'Gunakan butang Utamakan sebelum bar kesabaran bertukar merah dan padankan kepakaran F/M/P staf.',
+      detail: 'Gunakan butang Tenangkan sebelum bar kesabaran bertukar merah dan padankan kepakaran F/M/P staf.',
     });
   } else if (input.avgWaitSeconds !== null && input.avgWaitSeconds <= input.calmWaitTarget && items.length < 4) {
     items.push({

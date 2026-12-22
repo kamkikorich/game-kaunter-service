@@ -23,7 +23,7 @@ const outcome = await page.evaluate(() => {
   const log = [];
   const ROTATE_OUT = 52;   // swap out below this stamina (mirrors the HUD warning)
   const RETURN_AT = 85;    // bring staff back once recovered
-  const PRIO_AT = 36;      // prioritize at/below this patience
+  const PRIO_AT = 36;      // reassure at/below this patience
   const catKey = (label) => {
     const l = String(label).toLowerCase();
     if (l.includes('faedah')) return 'faedah';
@@ -38,6 +38,11 @@ const outcome = await page.evaluate(() => {
     if (!st) break;
     const t = Math.round(st.elapsedSeconds);
 
+    const issue = api.getSnapshot().incident;
+    if (issue) {
+      const action = issue.kind === 'lost' ? 'guide' : 'refer';
+      api.respondQms(issue.visitorId, action);
+    }
     // 1) urgent triage: save whoever is closest to walking out
     if (st.priorityLeft > 0) {
       const urgent = st.waitingGuests

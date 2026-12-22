@@ -49,7 +49,7 @@ function catOf(label: string): string {
 /**
  * The validated winning strategy: rotate each counter when its staff nears the fatigue zone
  * (picking the relief whose expertise best covers the waiting mix), rotate back once recovered,
- * and spend priority pulls on the most desperate waiting guests.
+ * guide walk-ins to QMS and reassure the most desperate waiting guests.
  */
 function playAdaptive(game: ShiftGame): void {
   game.start();
@@ -77,6 +77,8 @@ function playAdaptive(game: ShiftGame): void {
         if (best && game.rotate(c.id, best).ok) pool.add(c.id);
       }
     }
+    const issue = game.sim.getSnapshot().incident;
+    if (issue) game.respondQms(issue.visitorId, issue.kind === 'lost' ? 'guide' : 'refer');
     if (game.priorityLeft > 0) {
       const urgent = st.waitingGuests
         .filter((g) => !g.prioritized && g.patience < 55)
@@ -120,7 +122,8 @@ describe('shift challenge game', () => {
     expect(game.phase).toBe('running');
     expect(sim.getSnapshot().time).toBe(0);
     expect(game.getState().counters[0].stamina).toBe(100);
-    game.tick(5);
+    const frame = game.tick(5);
+    expect(frame).toEqual(sim.getSnapshot());
     expect(sim.getSnapshot().time).toBeCloseTo(5, 1);
     expect(game.elapsedSeconds).toBeCloseTo(5, 1);
     expect(game.getState().counters[0].stamina).toBeLessThan(100);
@@ -280,7 +283,7 @@ describe('shift challenge game', () => {
       const game = new ShiftGame(sim, eligibility, def.config);
       playAdaptive(game);
       const result = game.getState().result!;
-      expect(result.passed).toBe(true);
+      expect(result.passed, JSON.stringify([def.id,result.served,result.walkouts,result.minCounterEnergy])).toBe(true);
       expect(result.served).toBeGreaterThanOrEqual(def.config.targetServed);
       expect(result.minCounterEnergy).toBeGreaterThanOrEqual(def.config.minEnergyToPass);
       expect(result.walkouts).toBeLessThanOrEqual(def.config.maxWalkouts);

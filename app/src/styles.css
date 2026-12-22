@@ -66,6 +66,8 @@ button {
   inset: 0;
   height: 100dvh;
   overflow: hidden;
+  /* Focus changes on touch can scroll a hidden-overflow root toward the offscreen drawer. */
+  overflow: clip;
   touch-action: manipulation;
   background: #0b1a2c;
   color: var(--cream);
@@ -513,7 +515,8 @@ body[data-tab='shift'] .shift-cam-bar {
   width: 100%;
   height: 100%;
   background: linear-gradient(90deg, #e26d5a, #e2b665);
-  transition: width 0.25s linear;
+  transform-origin: left;
+  transition: transform 0.25s linear;
 }
 
 .moment-title {
@@ -3330,7 +3333,7 @@ body[data-tab='shift'] .caption {
     radial-gradient(1100px 680px at 72% 16%, #183c64 0%, rgba(11, 30, 52, 0.1) 60%),
     radial-gradient(900px 600px at 12% 88%, #143453 0%, rgba(7, 21, 38, 0) 62%),
     linear-gradient(155deg, #0b1e35 0%, #071525 100%);
-  transition: opacity 0.65s ease, visibility 0.65s ease;
+  transition: opacity 0.24s ease, visibility 0.24s ease;
 }
 
 .loading::before {

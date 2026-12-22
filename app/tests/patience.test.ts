@@ -108,7 +108,7 @@ describe('guest patience, moods and walkouts', () => {
 });
 
 describe('queue prioritisation', () => {
-  it('calls a prioritised guest before earlier-arrived normal guests', () => {
+  it('reassures a guest without letting them overtake the oldest QMS number', () => {
     const sim = makeShiftSim();
     while (sim.getSnapshot().stats.waiting < 5) sim.advance(1);
     const snap = sim.getSnapshot();
@@ -117,13 +117,15 @@ describe('queue prioritisation', () => {
       .sort((a, b) => (a.waitingSince ?? 0) - (b.waitingSince ?? 0));
     const last = waiting[waiting.length - 1];
     sim.prioritizeTicket(last.id);
+    expect(sim.getSnapshot().tickets.find(t => t.id === last.id)!.patience).toBeGreaterThan(last.patience);
+    const before = Math.max(...sim.getEvents(120).map(e => e.id));
     let calledFirst: string | null = null;
     for (let i = 0; i < 800 && !calledFirst; i++) {
       sim.advance(1);
-      const events = sim.getEvents(5).filter((e) => e.type === 'called');
+      const events = sim.getEvents(5).filter((e) => e.type === 'called' && e.id > before);
       if (events.length) calledFirst = events[events.length - 1].ticketNumber ?? null;
     }
-    expect(calledFirst).toBe(last.number);
+    expect(calledFirst).toBe(waiting[0].number);
   });
 
   it('rejects prioritising unknown, non-waiting tickets', () => {

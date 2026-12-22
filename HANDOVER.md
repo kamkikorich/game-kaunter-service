@@ -83,10 +83,10 @@
 
 ### 3.5 Shift game layer (triage-game rework, 2026-12-20)
 
-- `app/src/game/ShiftGame.ts` is pure logic over a `QueueSimulation`. Its `tick(dt)` applies fatigue pace, advances the sim, drains/recovers energy, tracks the whole-shift minimum counter energy, and ends at 120 s. It validates relief swaps, owns the **Utamakan** priority budget (`prioritize(ticketId)`), computes the score breakdown (serves + patience bonus − walkout penalties ± ♥ adjustment), medals, stars and pass/fail from **three** conditions: served target, whole-shift min energy, walkouts within allowance. `getState()` exposes `waitingGuests` (call order with mood/patience/flags), `liveScore`, `walkouts`, `angryWaiting`, `priorityLeft`.
-- `QueueSimulation` owns the patience model: per-guest drain drawn at check-in, mood thresholds (restless 60 / angry 30), once-per-guest mood events, walkout at zero (straight to exit, never served), dispatch order `priorityRank` desc → `waitingSince` → sequence, `prioritizeTicket`, expertise-mismatch service slowdown and `consultKind` escalation. Empty expertise array means *no expertise* — never "no penalty".
+- `app/src/game/ShiftGame.ts` is pure logic over a `QueueSimulation`. Its `tick(dt)` applies fatigue pace, advances the sim, drains/recovers energy, tracks the whole-shift minimum counter energy, and ends at 120 s. It validates relief swaps, owns the **Tenangkan** reassurance budget (`prioritize(ticketId)`), computes the score breakdown (serves + patience bonus − walkout penalties ± ♥ adjustment), medals, stars and pass/fail from **three** conditions: served target, whole-shift min energy, walkouts within allowance. `getState()` exposes `waitingGuests` (call order with mood/patience/flags), `liveScore`, `walkouts`, `angryWaiting`, `priorityLeft`.
+- `QueueSimulation` owns the patience model: per-guest drain drawn at check-in, mood thresholds (restless 60 / angry 30), once-per-guest mood events, walkout at zero (straight to exit, never served), dispatch by ticket issue time and then sequence, `prioritizeTicket`, expertise-mismatch service slowdown and `consultKind` escalation. Empty expertise array means *no expertise* — never "no penalty".
 - Roster: `shiftExpertiseFor(member)` derives F/M/P expertise from roles/units; eligibility pools as before. Eligibility objects passed to `ShiftGame` must include `expertise`.
-- UI: the Shift pane in `index.html` — objective strip (3 pass goals + live score), triage queue panel (`renderShiftQueue`) with patience bars and Utamakan buttons, expertise tags/consult indicators on counter cards, urgent-first nudge (`shiftNudge`), score-breakdown + medal result card (`renderShiftResult`). Coach-mark tutorial `TUTORIAL_STEPS` auto-pauses the first shift; persisted in `perkeso-sim-tutorial-v1`. `applyShiftConfigTexts` writes per-preset rules copy.
+- UI: the Shift pane in `index.html` — objective strip (3 pass goals + live score), triage queue panel (`renderShiftQueue`) with patience bars and Tenangkan buttons, expertise tags/consult indicators on counter cards, urgent-first nudge (`shiftNudge`), score-breakdown + medal result card (`renderShiftResult`). Coach-mark tutorial `TUTORIAL_STEPS` auto-pauses the first shift; persisted in `perkeso-sim-tutorial-v1`. `applyShiftConfigTexts` writes per-preset rules copy.
 - Audio: `app/src/audio.ts` `SoundSystem` — WebAudio synth cues, mute persisted in `perkeso-sim-muted-v1`, gesture-unlocked. `hearShiftEvents()` in the main loop maps new sim events to cues by event id.
 - 3D mood chips: `CustomerSystem` attaches a canvas sprite per guest (`ensureMoodChip`/`drawMoodChip`/`syncMoodChip`); redrawn only when the signature changes; angry chips pulse in `update`; visible while waiting and during angry walkouts; disposed with the actor.
 - Debug API additions: `prioritizeShift(ticketId)` (same path as the UI button), used by `scripts/shift_playthrough_check.mjs`.
@@ -183,7 +183,7 @@ The workstation has an RTX 4080 16 GB (PCI `01:00.0`, AD103), but the sandbox ha
 
 1. **Codex Cloud artistic refinement** — start from `docs/ART_DIRECTION.md` and the exact file map in `docs/GRAPHICS_ARCHITECTURE.md` §9. Priority: richer stylized lighting/value depth, texture atlases/KTX2, baked/painted AO, character hair/face/garment polish, close-up simplification repair, then measured post-processing only if needed.
 2. **Requirements workshop** from `PRD.md` §6; record answers before implementing any real-sounding procedure or category.
-3. **Extend the shipped triage game** — patience/mood/walkouts, expertise matching, Utamakan priority, scoring/medals, clarity UI, 3D mood chips, synth audio and a coach-mark tutorial all shipped (Step 5). Next: human playtesting (especially Mesra Pelanggan attainability and the difficulty curve), more scenarios/seeded variety, record clear/export, full session save/load, ambience/dialogue audio, then a fuller relief/break scheduler with carried fatigue and Queue-demo support, still preserving 1 officer + 1 clerk.
+3. **Extend the shipped triage game** — patience/mood/walkouts, expertise matching, Tenangkan reassurance, scoring/medals, clarity UI, 3D mood chips, synth audio and a coach-mark tutorial all shipped (Step 5). Next: human playtesting (especially Mesra Pelanggan attainability and the difficulty curve), more scenarios/seeded variety, record clear/export, full session save/load, ambience/dialogue audio, then a fuller relief/break scheduler with carried fatigue and Queue-demo support, still preserving 1 officer + 1 clerk.
 4. **Save/load and scenario tooling** — localStorage for synthetic sessions, scenario editor/JSON import, and (once requirements are signed off) assessment/reporting.
 5. **Navigation upgrade** — Recast Navigation JS for staff/back-of-house and dynamic doors; keep grid until parity. Add free-roam player controller when requirements land.
 6. **Character realism and inclusion** — visual variety, faces/expressions/blinking/lip-sync, more garment/hair options incl. hijab, glasses, accessibility aids; fix residual shirt emblem.
@@ -224,3 +224,39 @@ The workstation has an RTX 4080 16 GB (PCI `01:00.0`, AD103), but the sandbox ha
 - **Third-party software/fonts:** see `THIRD_PARTY_NOTICES.md`.
 - **Do not distribute** with the assumption that the fictional PERKESO Keningau name/marks are cleared; obtain permission and legal review first.
 - **No human sign-off contact** was supplied to this agent; handover is via this repository and its docs. The next agent should treat unresolved items in `PRD.md` §6 and `PROGRESS.md` §6 as its starting backlog.
+
+## 11. Phone runtime update (2026-12-22)
+
+The Shift loop consumes the snapshot returned by ShiftGame.tick. Start, relief swaps and the end of each tick apply the pace for the next interval. The collapsed live view updates the HUD, action dock and decision timer. Opening the drawer refreshes its full contents. Meter animations use scaleX, and the menu frame limit is excluded from adaptive timing.
+
+OfficeScene resizes its drawing buffer once per size or resolution change. A tap preserves automatic framing. A manual camera gesture opts out. The portrait Shift cutaway uses a runtime draw range on the joined signage palette mesh, plus visibility on the sign faces. If changing the overhead fixtures or exporter, recheck the bounding region against tools/blender/office_public.py. The original GLB stays intact. Three.js shadow autoUpdate is off so shadowUpdateStride controls actual refreshes.
+
+Fullscreen requires an explicit tap. The standalone manifest and iOS home-screen guidance cover devices without browser fullscreen. No orientation lock or offline asset cache was added. The 180, 192 and 512 px PNGs are rasterizations of the existing manifest icon.
+
+With the app served locally, run `cd app && node scripts/phone_check.mjs`. Set USE_GPU=1 for hardware ANGLE and MEASURE=1 for an eight-second sample. Confirm the renderer string before interpreting the sample. Verify address-bar transitions, notches, touch response and sustained frame pacing on real phones before a public release.
+
+## 12. Quick challenges and local progression (2026-12-22)
+
+`app/src/game/quickEvents.ts` owns seeded puzzle construction, taps, timeouts, streaks and rank thresholds. `ShiftGame` applies rewards and computes XP. The campaign seed advances with completed shifts. Daily mode uses the date-based scenario seed. Decision answer order uses a separate seeded generator and is stable for the lifetime of a card. Advancing the clock in large steps skips expired cards.
+
+`app/src/arcadeUi.ts` and `app/src/arcade.css` render the bilingual quick actions and career sheet. Keep live buttons stable during HUD refreshes. The root uses overflow clipping so focusing a control cannot scroll the scene sideways toward the collapsed drawer. Nested sheets retain their own scroll areas.
+
+`campaign.ts` extends the existing v1 local save. A save without XP receives 25 per previously served guest. Score rows are checked and capped at five. `shareCard.ts` handles a user-initiated Daily invitation and validates the date, difficulty and numeric target. The result retains the difficulty and local day of the completed run even if the player chooses a different difficulty for the replay. See `docs/SHIFT_GAME.md` §8 for the complete rules and touch test.
+
+## 13. Playable lobby coordinator (2026-12-22)
+
+`OfficeScene` owns one reusable `FloorPlayer` with a separate instance of the existing staff_adrian rig. This saves a model download, though the seated staff member can look similar. The coordinator has no slot on the staff roster. The public navigation grid is filtered to the central lobby, with additional clearance around furniture, standing guests and the two occupied counter spots. A tap creates a route, a drag still controls the camera, and pause suspends walking.
+
+`floorControls.ts` projects the offer onto a settled standing guest. It checks the guest again at arrival. `ShiftGame` owns the carried ticket and credited deliveries. `QueueSimulation.expediteCounter` adjusts only the currently scheduled service and preserves approach time. Rendering never assigns counter staff. Keep the game rules independent of DOM and Three.js. See `docs/SHIFT_GAME.md` §9 for rewards and touch coverage.
+
+## 14. QMS ownership (2026-12-22)
+
+`QueueSimulation` now distinguishes a visitor ID from a public number. New arrivals have an empty number until check-in completes. The initial population has already checked in. `qmsOrder` is shared by the dispatcher, the Shift panel and the live board. The legacy priority method and budget remain compatible with existing saves and console callers. Their sole gameplay effect is reassurance. Desk preference affects expertise bonuses only.
+
+Walk-ins are scheduled visitors in the existing check-in state. An active interruption stores witness IDs and a deadline on the simulation clock. `respondQms` validates the visitor and action, and both success and timeout send the visitor back to the kiosk. The officer note cannot modify the call order. `CustomerSystem` handles the approach, talk clip and kiosk path. `qmsUi.ts` presents the bilingual options, live board and replies. `docs/SHIFT_GAME.md` §10 contains the synthetic rules and verification steps.
+
+## 15. File review and reactions (2026-12-22)
+
+The pure module `app/src/game/fileReview.ts` creates seeded paper sets and validates selections. `ShiftGame` owns the carried review and prevents delivery through either a counter tap or the domain API until it is complete. Only handoff awards points and XP. The existing QMS ticket, staffing and energy invariants continue to apply.
+
+`app/src/fileUi.ts` renders three stable touch targets, bilingual dialogue and small SVG portraits. `floorControls.ts` owns the transition from collection to review to delivery. Hide the review during QMS interruptions without erasing the domain state. `tests/fileReview.test.ts` covers shuffle and answer logic. `tests/shiftMoments.test.ts` covers the handoff, traits, scoring and expiry. `scripts/floor_check.mjs` exercises browser touches and records a fail-first report in `renders/qa/floor_check.json`.

@@ -148,17 +148,11 @@ const assistAfter = await page.evaluate(() => ({
   cleared: !window.__OFFICE__.getShiftState()?.activeAssist,
 }));
 
-// Test Triage guest popover routing
-await page.evaluate(() => {
-  window.__OFFICE__.setPaused(true);
-  let guard = 0;
-  while ((window.__OFFICE__.getShiftState()?.waitingGuests?.filter((g) => !g.preferredCounterId)?.length ?? 0) === 0 && guard < 10) {
-    window.__OFFICE__.step(2);
-    guard += 1;
-  }
-  window.__OFFICE__.setPaused(false);
-  document.getElementById('dock-priority')?.click();
-});
+// A QMS protest changes the smart button to reassurance. Exercise the file action
+// with a calm queue and a real touch, after verifying the assist above.
+await page.evaluate(() => window.__OFFICE__.startShift());
+await page.waitForSelector('#dock-priority[data-state="triage"]');
+await page.tap('#dock-priority');
 await page.waitForTimeout(250);
 const triageOpen = await page.evaluate(() => ({
   visible: !document.getElementById('dock-guest-popover').hidden,

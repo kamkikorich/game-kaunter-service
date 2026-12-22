@@ -12,20 +12,21 @@ import {
   SHIFT_ELIGIBLE_OFFICERS,
   shiftExpertiseFor,
 } from '../src/data/roster';
-import { ShiftGame } from '../src/game/ShiftGame';
+import { ShiftGame, SHIFT_GAME_CONFIG } from '../src/game/ShiftGame';
 import { buildShiftDebrief } from '../src/game/shiftMoments';
 
-function makeGame(): ShiftGame {
-  const sim = new QueueSimulation(scenarioById('shift'), {
+function makeGame(eventSeed?: number, longLine = false): ShiftGame {
+  const shift = scenarioById('shift');
+  const sim = new QueueSimulation(longLine ? { ...shift, initialWaiting: 5 } : shift, {
     counters: COUNTER_STAFF_CONFIG.map((c) => ({ ...c })),
     seatIds: [...ORDERED_SEAT_IDS],
-    queueCapacity: DEFAULT_QUEUE_CAPACITY,
+    queueCapacity: longLine ? 5 : DEFAULT_QUEUE_CAPACITY,
     overflowCapacity: DEFAULT_OVERFLOW_CAPACITY,
   });
   return new ShiftGame(sim, {
     officer: SHIFT_ELIGIBLE_OFFICERS.map((m) => ({ ...m, expertise: shiftExpertiseFor(m) })),
     clerk: SHIFT_ELIGIBLE_CLERKS.map((m) => ({ ...m, expertise: shiftExpertiseFor(m) })),
-  });
+  }, { ...SHIFT_GAME_CONFIG, eventSeed });
 }
 
 function advanceTo(game: ShiftGame, targetSeconds: number): void {
@@ -124,5 +125,185 @@ describe('shift Hiver training moments & debrief', () => {
     });
     expect(weak.some((i) => i.kind === 'tip')).toBe(true);
     expect(weak.some((i) => i.detail.includes('Elak defensif'))).toBe(true);
+  });
+});
+
+describe('live shift clock and challenge rewards', () => {
+  it('varies the best answer position without changing the outcome or daily repeatability', () => {
+    const play = (seed: number) => {
+      const game = makeGame(seed);
+      game.start();
+      advanceTo(game, 22.5);
+      const ids = game.getState().activeMoment!.options.map(o => o.id);
+      expect(game.resolveMoment('heard_best').scoreDelta).toBe(80);
+      return ids;
+    };
+    expect(play(6)).toEqual(play(6));
+    expect(new Set([1, 2, 3, 4, 5, 6].map(seed => play(seed).indexOf('heard_best'))).size).toBeGreaterThan(1);
+  });
+
+  it('decrements assist and decision timers at 60 fps and clears expired decisions', () => {
+    const game = makeGame();
+    game.start();
+    const frames = (n: number) => { for (let i = 0; i < n; i++) game.tick(1 / 60); };
+    frames(600);
+    const assist = game.getState().activeAssist!;
+    frames(6);
+    expect(game.getState().activeAssist?.remainingSeconds).toBeCloseTo(assist.durationSeconds - 0.1, 4);
+    frames(714);
+    expect(game.getState().activeMoment?.id).toBe('m_heard');
+    frames(60);
+    expect(game.getState().activeMoment?.remainingSeconds).toBeCloseTo(15);
+    frames(960);
+    expect(game.getState().quickTask).toBeNull();
+    frames(1980);
+    expect(game.getState().activeMoment).toBeNull();
+    expect(game.getState().quickTask?.slot).toBe(1);
+  });
+
+  it('preserves the historic minimum energy when a pair restores both staff', () => {
+    const game = makeGame(2);
+    game.start();
+    game.tick(13);
+    const before = game.getState();
+    const t = before.quickTask!;
+    const pair = t.keys.map((_, i) => i).filter(i => t.keys.indexOf(t.keys[i]) !== t.keys.lastIndexOf(t.keys[i]));
+    expect(game.tapQuickTask(0, pair[0])).toBe('correct');
+    expect(game.tapQuickTask(0, pair[1])).toMatchObject({ energy: 8 });
+    const after = game.getState();
+    expect(after.minCounterEnergy).toBe(before.minCounterEnergy);
+    expect(after.staff.filter(s => s.atCounter && s.stamina > before.minCounterEnergy)).toHaveLength(2);
+    expect(after.xp - before.xp).toBe(50);
+    expect(after.liveScore - before.liveScore).toBe(100);
+    game.tick(59);
+    expect(game.getState().activeMoment).toBeNull();
+    expect(game.getState().quickTask?.slot).toBe(1);
+    game.tick(120);
+    expect(game.getState().result?.quickPerfect).toBe(1);
+    expect(game.tapQuickTask(0, pair[1])).toBe('inactive');
+  });
+});
+
+describe('floor coordinator', () => {
+  it('shortens only the chosen service, rewards a single handoff and preserves the energy floor', () => {
+    const game = makeGame();
+    game.start();
+    game.tick(5);
+    const before = game.getState();
+    const tickets = game.sim.getSnapshot().tickets;
+    const guest = tickets.find(t => t.state === 'waiting' && t.location.kind === 'queue')!;
+    expect(game.collectFile('missing')).toBe(false);
+    expect(game.collectFile(guest.id)).toBe(true);
+    expect(game.collectFile(guest.id)).toBe(false);
+    expect(game.deliverFile('missing')).toBeNull();
+    expect(game.carryingFile).toBe(guest.id);
+    expect(game.deliverFile('counter_1')).toBeNull();
+    const pages = game.fileReview!.sheets;
+    expect(game.inspectSheet('stale', 0)).toBe('inactive');
+    expect(game.inspectSheet(guest.id, pages.findIndex(s => s.kind === 'original'))).toBe('wrong');
+    expect(game.inspectSheet(guest.id, pages.findIndex(s => s.kind === 'copy' && s.value === guest.number))).toBe('ready');
+    expect(game.inspectSheet(guest.id, 0)).toBe('inactive');
+    expect(game.deliverFile('counter_1')).toMatchObject({points: 60, seconds: 4});
+    expect(game.deliverFile('counter_1')).toBeNull();
+    expect(game.collectFile(guest.id)).toBe(false);
+    const after = game.getState();
+    const updated = game.sim.getSnapshot().tickets;
+    for (const old of tickets.filter(t => t.serviceEndsAt !== null)) {
+      expect(updated.find(t => t.id === old.id)?.serviceEndsAt).toBeCloseTo(old.serviceEndsAt! - (old.counterId === 'counter_1' ? 4 : 0));
+    }
+    expect(updated.find(t => t.id === guest.id)?.preferredCounterId).toBe('counter_1');
+    expect(after.liveScore - before.liveScore).toBe(60);
+    expect(after.xp - before.xp).toBe(20);
+    expect(after.minCounterEnergy).toBe(before.minCounterEnergy);
+    expect(after.counters[0].stamina).toBeGreaterThan(before.counters[0].stamina);
+    expect(after.counters[1].stamina).toBe(before.counters[1].stamina);
+    game.tick(120);
+    expect(game.getState().result?.filesDelivered).toBe(1);
+    game.start();
+    expect(game.collectFile(guest.id)).toBe(true);
+  });
+
+  it('grants the first-try bonus only at handoff and never changes the QMS order', () => {
+    const game = makeGame();
+    game.start();
+    const before = game.getState();
+    const file = before.waitingGuests[0];
+    expect(game.collectFile(file.ticketId)).toBe(true);
+    const review = game.fileReview!;
+    const correct = review.sheets.findIndex(s => s.kind === 'copy' && s.value === file.number);
+    expect(game.inspectSheet(file.ticketId, correct)).toBe('ready');
+    expect(game.getState().xp).toBe(before.xp);
+    expect(game.deliverFile('counter_2')).toMatchObject({points:90, perfect:true});
+    expect(game.getState().xp).toBe(before.xp + 30);
+    expect(game.getState().liveScore).toBe(before.liveScore + 90);
+    expect(game.getState().waitingGuests[0].ticketId).toBe(file.ticketId);
+    game.tick(120);
+    expect(game.getState().result?.filesPerfect).toBe(1);
+    game.start();
+    expect(game.getState().xp).toBe(0);
+    expect(game.fileReview).toBeNull();
+  });
+
+  it('applies three distinct guest reactions without reordering the waiting line', () => {
+    for (const seq of [3, 4, 5]) {
+      const game = makeGame(1, true);
+      game.start();
+      game.tick(10);
+      const snapshot = game.sim.getSnapshot();
+      const ticket = snapshot.tickets.find(t => t.sequence === seq)!;
+      const byId = (id: string) => game.sim.getSnapshot().tickets.find(t => t.id === id)!;
+      const before = game.getState().waitingGuests.map(t => t.ticketId);
+      expect(game.collectFile(ticket.id)).toBe(true);
+      const slot = game.fileReview!.sheets.findIndex(s => s.kind === 'copy' && s.value === ticket.number);
+      expect(game.inspectSheet(ticket.id, slot)).toBe('ready');
+      expect(game.deliverFile('counter_1')).toBeTruthy();
+      const after = byId(ticket.id);
+      expect(after.patience).toBeCloseTo(Math.min(100, ticket.patience + (seq === 3 ? 20 : 12)), 1);
+      expect(after.serviceBoost).toBe(seq === 4 ? 0.85 : 1);
+      for (const other of snapshot.tickets.filter(t => t.id !== ticket.id && t.state === 'waiting')) {
+        expect(byId(other.id).patience).toBeCloseTo(other.patience + (seq === 5 ? 3 : 0), 1);
+      }
+      expect(game.getState().waitingGuests.map(t => t.ticketId)).toEqual(before);
+    }
+  });
+
+  it('requires the assigned counter after a call and discards abandoned files', () => {
+    const game = makeGame();
+    game.start();
+    const getGuest = () => game.sim.getSnapshot().tickets.find(t => t.id === id);
+    const id = game.sim.getSnapshot().tickets.find(t => t.location.kind === 'queue')!.id;
+    expect(game.collectFile(id)).toBe(true);
+    const index = game.fileReview!.sheets.findIndex(s => s.kind === 'copy' && s.value === getGuest()!.number);
+    expect(game.inspectSheet(id, index)).toBe('ready');
+    for (let t = 0; t < 60 && !getGuest()?.counterId; t++) game.tick(1);
+    const counter = getGuest()!.counterId;
+    expect(counter).toBeTruthy();
+    expect(game.deliverFile(counter === 'counter_1' ? 'counter_2' : 'counter_1')).toBeNull();
+    game.tick(70);
+    expect(game.carryingFile).toBeNull();
+    expect(game.deliverFile(counter!)).toBeNull();
+  });
+});
+
+describe('QMS scoring and replay', () => {
+  it('charges one mistake, credits one recovery and clears the incident on replay', () => {
+    const game = makeGame();
+    game.start();
+    game.tick(6);
+    const first = game.sim.getSnapshot().incident!;
+    const base = game.getState();
+    expect(game.respondQms(first.visitorId, 'wait')).toBe(true);
+    expect(game.respondQms(first.visitorId, 'wait')).toBe(false);
+    expect(game.getState().liveScore).toBe(base.liveScore - 40);
+    expect(game.respondQms(first.visitorId, 'guide')).toBe(true);
+    expect(game.respondQms(first.visitorId, 'guide')).toBe(false);
+    expect(game.getState().liveScore).toBe(base.liveScore + 40);
+    expect(game.getState().xp).toBe(base.xp + 25);
+    game.tick(120);
+    expect(game.getState().result?.qms).toEqual({ helped: 1, missed: 1, mistakes: 1 });
+    game.start();
+    expect(game.getState().xp).toBe(0);
+    expect(game.sim.getSnapshot().incident).toBeNull();
+    expect(game.respondQms(first.visitorId, 'guide')).toBe(false);
   });
 });

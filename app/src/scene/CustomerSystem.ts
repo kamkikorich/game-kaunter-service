@@ -50,6 +50,7 @@ interface CustomerActor {
   archetype: string;
   waypoints: Vec2[];
   wpIndex: number;
+  strideScale: number;
   goal: DesiredGoal | null;
   arrived: boolean;
   atExit: boolean;
@@ -108,11 +109,8 @@ export class CustomerSystem {
   }
 
   reset(): void {
-    for (const actor of this.actors.values()) {
-      this.blobShadows?.unregister(actor.container);
-      this.scene.remove(actor.container);
-    }
-    this.actors.clear();
+    for (const actor of this.actors.values()) this.removeActor(actor);
+    this.assistTicketId = null;
   }
 
   private createActor(ticket: TicketSnapshot): CustomerActor | null {
@@ -142,6 +140,7 @@ export class CustomerSystem {
       archetype,
       waypoints: [],
       wpIndex: 0,
+      strideScale: 1,
       goal: null,
       arrived: true,
       atExit: false,
@@ -166,6 +165,10 @@ export class CustomerSystem {
       actor.moodChip.texture.dispose();
       actor.moodChip.sprite.material.dispose();
     }
+    // SkeletonUtils clones own their bone textures. Materials and geometry are shared.
+    actor.container.traverse((object) => {
+      if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose();
+    });
     this.blobShadows?.unregister(actor.container);
     this.scene.remove(actor.container);
     this.actors.delete(actor.id);
@@ -197,6 +200,13 @@ export class CustomerSystem {
 
   private desiredFor(actor: CustomerActor, ticket: TicketSnapshot): DesiredGoal {
     if (ticket.state === 'checkin') {
+      if (ticket.walkIn) {
+        // Stop short of the occupied desk. Only a QMS call grants a counter stand.
+        actor.kioskSpot = null;
+        const side = ticket.walkIn === 'lost' ? 1 : -1;
+        return { key: 'walk-in', target: { x: 1.32 * side, z: 3.48 },
+          yaw: Math.PI - side * 0.7, arriveAction: 'Talk' };
+      }
       const spot = this.reserveKioskSpot(actor);
       if (spot !== null) {
         return {
@@ -213,7 +223,8 @@ export class CustomerSystem {
       const loc = ticket.location;
       if (loc.kind === 'queue') {
         const target = this.nav.queueSpots[loc.index] ?? this.nav.queueSpots[this.nav.queueSpots.length - 1];
-        return { key: `wait:queue:${loc.index}`, target, yaw: Math.PI, arriveAction: 'Idle' };
+        return { key: `wait:queue:${loc.index}`, target, yaw: Math.PI,
+          arriveAction: ticket.mood === 'angry' ? 'Talk' : 'Idle' };
       }
       if (loc.kind === 'seat') {
         const seat = this.nav.seats.get(loc.seatId);
@@ -336,6 +347,7 @@ export class CustomerSystem {
     actor.waypoints = waypoints;
     actor.wpIndex = 0;
     actor.goal = desired;
+    actor.strideScale = 1;
     actor.arrived = false;
     actor.atExit = false;
     actor.animator.play('Walk', { fade: 0.22, offset: 0, timeScale: WALK_CLIP_SPEED });
@@ -600,15 +612,14 @@ export class CustomerSystem {
     const chip = this.ensureMoodChip(actor);
     if (ticket.state === 'checkin') {
       const needsAssist = ticket.id === this.assistTicketId;
-      const catLetter = ticket.category === 'faedah' ? 'F' : ticket.category === 'majikan' ? 'M' : 'P';
-      const sig = `status|checkin|${ticket.number}|${catLetter}|${needsAssist ? 1 : 0}`;
+      const sig = 'checkin|' + ticket.walkIn + '|' + needsAssist;
       if (sig !== chip.sig) {
         chip.sig = sig;
         this.drawStatusChip(chip, {
-          number: needsAssist ? `${ticket.number} !` : `${ticket.number} · ${catLetter}`,
-          label: needsAssist ? 'BANTU !' : '↗',
-          color: needsAssist ? '#f7d98e' : '#7cc4fa',
-          bg: needsAssist ? 'rgba(46, 32, 8, 0.94)' : 'rgba(10, 24, 42, 0.84)',
+          number: ticket.walkIn ? 'TIADA NO.' : 'KIOS',
+          label: ticket.walkIn ? '!' : needsAssist ? 'BANTU !' : 'QMS',
+          color: ticket.walkIn ? '#ff9278' : needsAssist ? '#f7d98e' : '#7cc4fa',
+          bg: ticket.walkIn ? '#541e26' : 'rgba(10, 24, 42, 0.84)',
         });
       }
       chip.sprite.visible = true;
@@ -705,7 +716,23 @@ export class CustomerSystem {
         }
       }
       const desired = this.desiredFor(actor, ticket);
+      const changed = actor.goal?.key !== desired.key;
       this.applyGoal(actor, desired, ticket.state);
+      if (changed) {
+        actor.strideScale = 1;
+        // An upgraded kiosk can issue a ticket in three seconds. Scale the approach
+        // and walk clip together so the guest reaches the machine before issuance.
+        if (ticket.state === 'checkin' && !ticket.walkIn) {
+          let start = this.position(actor);
+          let distance = 0;
+          for (const point of actor.waypoints) {
+            distance += Math.hypot(point.x - start.x, point.z - start.z);
+            start = point;
+          }
+          const seconds = Math.max(0.5, ticket.checkinEndsAt - snapshot.time - 0.4);
+          actor.strideScale = THREE.MathUtils.clamp(distance / (WALK_SPEED * seconds), 1, 2);
+        }
+      }
       this.syncMoodChip(actor, ticket);
     }
     // Orphaned actors (ticket already finished/removed): walk out if necessary, then remove.
@@ -772,11 +799,11 @@ export class CustomerSystem {
   update(dtRaw: number, animationStride = 1, speedScale = 1): void {
     const dt = Math.min(Math.max(dtRaw, 0), MAX_DT);
     if (dt <= 0) return;
-    const moveScale = Math.max(0.5, Math.min(2.5, speedScale));
+    const moveScale = THREE.MathUtils.clamp(speedScale, 0, 4);
     const moveDt = dt * moveScale;
     for (const actor of this.actors.values()) {
       const isWalking = !actor.seated && !actor.seating && actor.waypoints.length > 0 && actor.wpIndex < actor.waypoints.length;
-      actor.animator.update(isWalking ? moveDt : dt, animationStride);
+      actor.animator.update(isWalking ? moveDt * actor.strideScale : dt, animationStride);
     }
     // Mood chip presentation: bob gently, sit lower over seated guests, pulse when angry.
     const now = performance.now() / 1000;
@@ -794,7 +821,7 @@ export class CustomerSystem {
     for (const actor of this.actors.values()) {
       // Seated transition: slide the last half metre from the row approach onto the chair.
       if (actor.seating) {
-        actor.seating.t = Math.min(1, actor.seating.t + dt / SEAT_SLIDE_SECONDS);
+        actor.seating.t = Math.min(1, actor.seating.t + moveDt / SEAT_SLIDE_SECONDS);
         const t = actor.seating.t;
         const ease = 1 - (1 - t) ** 3;
         const to = actor.seating.to;
@@ -813,7 +840,7 @@ export class CustomerSystem {
       }
       // Path following.
       if (actor.waypoints.length > 0 && actor.wpIndex < actor.waypoints.length) {
-        let remaining = WALK_SPEED * moveDt;
+        let remaining = WALK_SPEED * moveDt * actor.strideScale;
         let guard = 0;
         let lastDir: Vec2 | null = null;
         while (remaining > 0 && actor.wpIndex < actor.waypoints.length && guard < 6) {

@@ -1,6 +1,6 @@
 {
   "file": "perkeso_keningau_office.glb",
-  "bytes": 19906976,
+  "bytes": 19906996,
   "triangles": 395872,
   "meshes": 18,
   "nodes": 18,
@@ -26,5 +26,5 @@
     "OFC_Staff_Signage",
     "OFC_Staff_Support"
   ],
-  "seconds": 27.6
+  "seconds": 25.9
 }

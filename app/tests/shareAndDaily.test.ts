@@ -10,7 +10,7 @@ import {
   parseCampaignProgress,
   recordCampaignShift,
 } from '../src/game/campaign';
-import { buildShareSummary } from '../src/game/shareCard';
+import { buildShareSummary, dailyInviteUrl, dailyTarget } from '../src/game/shareCard';
 
 function sampleResult(overrides: Partial<ShiftResult> = {}): ShiftResult {
   return {
@@ -121,5 +121,21 @@ describe('daily challenge, career stats & share card', () => {
     expect(enCard).toContain('★★★ · 1,580 PTS · Passed!');
     expect(enCard).toContain('0 walkouts');
     expect(enCard).toContain(url);
+  });
+});
+
+describe('friendly Daily links', () => {
+  it('keeps the path, date, difficulty and integer score for one local day', () => {
+    const date = '2026-12-22';
+    const link = new URL(dailyInviteUrl('https://example.com/play/', date, 'peak', 2054.7));
+    expect(link.pathname).toBe('/play/');
+    expect(link.searchParams.get('intro')).toBe('1');
+    expect(dailyTarget(link.searchParams, date, 'peak')).toBe(2055);
+    expect(dailyTarget(link.searchParams, date, 'practice')).toBeNull();
+    expect(dailyTarget(link.searchParams, '2026-12-23', 'peak')).toBeNull();
+    for (const bad of ['0', '-5', '1e4', 'anything', '10000000', '3.2']) {
+      link.searchParams.set('beat', bad);
+      expect(dailyTarget(link.searchParams, date, 'peak')).toBeNull();
+    }
   });
 });

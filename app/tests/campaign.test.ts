@@ -127,3 +127,25 @@ describe('Campaign days & office upgrades', () => {
     expect(clamped.upgrades.comfy_seats).toBe(0);
   });
 });
+
+describe('local career', () => {
+  it('credits legacy saves and rejects malformed scores', () => {
+    const saved = parseCampaignProgress(JSON.stringify({
+      totalGuestsServed: 14, scores: [null, { day: 'day_1', difficulty: 'standard', stars: 9, points: 100 }],
+    }));
+    expect(saved.xp).toBe(350);
+    expect(saved.scores).toEqual([]);
+    expect(parseCampaignProgress(JSON.stringify(saved))).toEqual(saved);
+  });
+  it('keeps the five best campaign passes, while all completed shifts can earn XP', () => {
+    let progress = defaultCampaignProgress();
+    for (const points of [140, 101, 110, 150, 130, 120, 160, 170]) {
+      const result = { ...fakeResult(points !== 160, 2, points), xp: 145, quickPerfect: 2 };
+      progress = recordCampaignShift(progress, 'day_1', result, points === 170 ? '2026-12-22' : null, 'peak').progress;
+    }
+    expect(progress.scores.map(s => s.points)).toEqual([150, 140, 130, 120, 110]);
+    expect(progress.xp).toBe(1160);
+    expect(progress.perfectEvents).toBe(16);
+    expect(parseCampaignProgress(JSON.stringify(progress))).toEqual(progress);
+  });
+});

@@ -5,7 +5,8 @@
  * of guests, and rotate tired counter staff before fatigue slows service. All rules, names and
  * numbers are invented for the fictional training prototype and must not be read as PERKESO policy.
  */
-import type { CounterRole, CounterSnapshot, QueueSimulation, QueueSnapshot } from '../sim/queue';
+import { mulberry32, qmsOrder } from '../sim/queue/QueueSimulation';
+import type { QmsResponse, CounterRole, CounterSnapshot, QueueSimulation, QueueSnapshot } from '../sim/queue';
 import {
   SHIFT_MOMENT_DEFINITIONS,
   buildShiftDebrief,
@@ -20,6 +21,8 @@ import {
   SHIFT_ASSIST_TRIGGER_TIMES,
   type ShiftAssistTask,
 } from './shiftAssists';
+import { openFile, reviewSheet, temperament, type FileReview, type ReviewTap } from './fileReview';
+import { QuickEvents, type QuickTask, type TapResult } from './quickEvents';
 import type { StaffTraitDef } from './staffTraits';
 
 export type { ShiftDebriefItem, ShiftMoment, ShiftMomentOutcome, ShiftMomentQuality, ShiftAssistTask, StaffTraitDef };
@@ -53,7 +56,7 @@ export interface ShiftGameConfig {
   minEnergyToPass: number;
   /** Pass requires no more than this many angry walkouts during the shift. */
   maxWalkouts: number;
-  /** Number of "keutamaan mesra" queue-pulls the player may use in one shift. */
+  /** Number of reassurance actions the player may use in one shift. */
   priorityBudget: number;
   /** "Calm" star thresholds shown on the result screen. */
   calmWaitTarget: number;
@@ -70,6 +73,8 @@ export interface ShiftGameConfig {
   assistScoreMultiplier?: number;
   /** Optional campaign override for Tap-to-Assist trigger timestamps. */
   assistTriggerTimes?: readonly number[];
+  eventSeed?: number;
+  rank?: number;
 }
 
 export const SHIFT_GAME_CONFIG: ShiftGameConfig = {
@@ -203,6 +208,12 @@ export interface ShiftScoreBreakdown {
 }
 
 export interface ShiftResult {
+  xp?: number;
+  quickCompleted?: number;
+  quickPerfect?: number;
+  filesDelivered?: number;
+  filesPerfect?: number;
+  qms?: QueueSnapshot["qms"];
   served: number;
   targetServed: number;
   passed: boolean;
@@ -257,10 +268,14 @@ export interface ShiftState {
   priorityLeft: number;
   /** Live projected score (before end-of-shift finalisation). */
   liveScore: number;
-  /** Waiting guests in call order (prioritised first), capped for display. */
+  /** Waiting guests in call order (QMS), capped for display. */
   waitingGuests: ShiftWaitingView[];
   counters: ShiftCounterView[];
   staff: ShiftStaffStatus[];
+  quickTask: QuickTask | null;
+  quickCompleted: number;
+  quickPerfect: number;
+  xp: number;
   activeMoment: ShiftMoment | null;
   activeAssist: ShiftAssistTask | null;
   triageMatches: number;
@@ -316,6 +331,15 @@ export class ShiftGame {
   private readonly stamina = new Map<string, number>();
   private phaseValue: ShiftPhase = 'briefing';
   private elapsed = 0;
+  private quick: QuickEvents | null = null;
+  private readonly delivered = new Set<string>();
+  private file: FileReview | null = null;
+  private filesPerfect = 0;
+
+  get fileReview(): Readonly<FileReview> | null { return this.file; }
+
+  get carryingFile(): string | null { return this.file?.ticketId ?? null; }
+  hasDelivered(ticketId: string): boolean { return this.delivered.has(ticketId); }
   private rotationsUsed = 0;
   private priorityUsed = 0;
   private minCounterEnergy = 0;
@@ -410,8 +434,7 @@ export class ShiftGame {
     }
   }
 
-  private applyPaces(): void {
-    const snap = this.sim.getSnapshot();
+  private applyPaces(snap = this.sim.getSnapshot()): void {
     let totalCalmAura = 0;
     for (const c of snap.counters) {
       const staff = this.findEligible(c.role, c.staffId);
@@ -427,6 +450,10 @@ export class ShiftGame {
     this.sim.reset();
     for (const s of this.allEligible()) this.stamina.set(s.id, this.config.staminaMax);
     this.elapsed = 0;
+    this.delivered.clear();
+    this.filesPerfect = 0;
+    this.file = null;
+    this.quick = new QuickEvents(this.config.eventSeed ?? this.sim.scenario.seed, this.config.rank ?? 0);
     this.rotationsUsed = 0;
     this.priorityUsed = 0;
     this.minCounterEnergy = this.config.staminaMax;
@@ -462,10 +489,9 @@ export class ShiftGame {
    * Advance the shift and its simulation. Only does anything while running. The simulation never
    * advances past the shift duration, so the result snapshot is taken at the final shift moment.
    */
-  tick(deltaSeconds: number): void {
+  tick(deltaSeconds: number): QueueSnapshot | undefined {
     if (this.phaseValue !== 'running' || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
-    // Apply current fatigue to tickets called during this interval.
-    this.applyPaces();
+    // Start, swaps and the previous tick already applied the current fatigue.
     const remaining = Math.max(0, this.config.durationSeconds - this.elapsed);
     const used = Math.min(deltaSeconds, remaining);
     if (used > 0) this.sim.tick(used);
@@ -489,22 +515,99 @@ export class ShiftGame {
       this.stamina.set(s.id, clamp(this.currentStamina(s.id) + rate * used, 0, this.config.staminaMax));
     }
     this.observeCounterEnergy(snap);
-    this.applyPaces();
-    this.updateMoments(snap, used);
+    this.applyPaces(snap);
+    if (this.carryingFile && !snap.tickets.some(t => t.id === this.carryingFile &&
+        (t.state === 'waiting' || t.state === 'called' || t.state === 'serving'))) this.file = null;
+    this.updateMoments(snap);
+    this.quick?.update(this.elapsed, Boolean(this.activeMomentValue));
     this.updateAssists(snap, used);
     const everyoneGone = snap.stats.arrivalsComplete && snap.stats.active === 0;
     if (this.elapsed >= this.config.durationSeconds - 1e-6 || everyoneGone) this.finish(snap);
+    return snap;
   }
 
-  private updateMoments(snap: QueueSnapshot, usedSeconds: number): void {
-    if (this.activeMomentValue) {
-      this.activeMomentValue = {
-        ...this.activeMomentValue,
-        remainingSeconds: Math.max(0, Math.round((this.activeMomentValue.remainingSeconds - usedSeconds) * 10) / 10),
-      };
-      // Expired unanswered moments close neutrally (no penalty) so passive balance stays intact.
-      if (this.activeMomentValue.remainingSeconds <= 0) this.activeMomentValue = null;
-      return;
+  /** Contact with a waiting guest starts one delivery. The walk is controlled by the scene. */
+  collectFile(ticketId: string): boolean {
+    if (this.phaseValue !== 'running' || this.carryingFile || this.delivered.has(ticketId)) return false;
+    const guest = this.sim.getSnapshot().tickets.find(t => t.id === ticketId);
+    if (!guest || guest.state !== 'waiting' || guest.location.kind !== 'queue') return false;
+    this.file = openFile(guest, this.config.eventSeed ?? this.sim.scenario.seed, this.delivered.size);
+    return true;
+  }
+
+  inspectSheet(ticketId: string, index: number): ReviewTap {
+    if (this.phaseValue !== 'running' || !this.file || this.file.ticketId !== ticketId) return 'inactive';
+    return reviewSheet(this.file, index);
+  }
+
+  deliverFile(counterId: string) {
+    if (this.phaseValue !== 'running' || !this.file?.ready) return null;
+    const snap = this.sim.getSnapshot();
+    const guest = snap.tickets.find(t => t.id === this.carryingFile);
+    const counter = snap.counters.find(c => c.id === counterId);
+    if (!guest || !counter) return null;
+    const personality = temperament(guest.sequence);
+    if (guest.state === 'waiting') {
+      if (!this.sim.routeTicket(guest.id, counterId)) return null;
+      this.sim.adjustTicketPatience(guest.id, personality === 'careful' ? 20 : 12);
+      if (personality === 'hurried') this.sim.boostTicketService(guest.id, 0.85);
+    } else if (guest.counterId !== counterId || (guest.state !== 'called' && guest.state !== 'serving')) {
+      return null;
+    }
+    if (personality === 'helpful') {
+      for (const t of snap.tickets) {
+        if (t.id !== guest.id && t.state === 'waiting') this.sim.adjustTicketPatience(t.id, 3);
+      }
+    }
+    const seconds = this.sim.expediteCounter(counterId, 4);
+    const before = this.currentStamina(counter.staffId);
+    const energy = Math.min(6, this.config.staminaMax - before);
+    this.stamina.set(counter.staffId, before + energy);
+    this.applyPaces(snap);
+    const perfect = this.file.errors === 0;
+    if (perfect) this.filesPerfect++;
+    this.delivered.add(guest.id);
+    this.file = null;
+    return { number: guest.number, seconds, energy, points: perfect ? 90 : 60, perfect };
+  }
+
+  respondQms(visitorId: string, action: QmsResponse): boolean {
+    return this.phaseValue === 'running' && this.sim.respondQms(visitorId, action);
+  }
+
+  tapQuickTask(slot: number, index: number): TapResult {
+    if (this.phaseValue !== 'running' || !this.quick) return 'inactive';
+    const reward = this.quick.tap(slot, index);
+    if (typeof reward !== 'object') return reward;
+    if (reward.energy) {
+      const snap = this.sim.getSnapshot();
+      for (const c of snap.counters) {
+        this.stamina.set(c.staffId, Math.min(this.config.staminaMax, this.currentStamina(c.staffId) + reward.energy));
+      }
+      // A recovery never changes the lowest energy already recorded.
+      this.applyPaces(snap);
+    }
+    if (reward.patience) this.sim.adjustAllWaitingPatience(reward.patience);
+    if (reward.kind === 'signal') {
+      for (const ticket of this.sim.getSnapshot().tickets) {
+        if (ticket.state === 'waiting' || ticket.state === 'checkin') this.sim.boostTicketService(ticket.id, 0.8);
+      }
+    }
+    return reward;
+  }
+
+  private xpFor(snap: QueueSnapshot): number {
+    const decisions = this.momentOutcomes.reduce((n, o) => n + (o.quality === 'best' ? 50 : o.quality === 'ok' ? 20 : 0), 0);
+    return 25 * snap.qms.helped + 10 * this.filesPerfect + 20 * this.delivered.size + 25 * snap.stats.completed + 15 * (this.rotationsUsed + this.triageMatches)
+      + 20 * this.assistsCompleted + decisions + 30 * (this.quick?.completed ?? 0) + 20 * (this.quick?.perfect ?? 0);
+  }
+
+  private updateMoments(snap: QueueSnapshot): void {
+    const current = this.activeMomentValue;
+    if (current) {
+      current.remainingSeconds = current.triggerAt + current.durationSeconds - this.elapsed;
+      if (current.remainingSeconds > 1e-6) return;
+      this.activeMomentValue = null;
     }
     const waiting = snap.tickets
       .filter((t) => t.state === 'waiting')
@@ -512,9 +615,21 @@ export class ShiftGame {
     for (const def of SHIFT_MOMENT_DEFINITIONS) {
       if (this.triggeredMoments.has(def.id)) continue;
       if (this.elapsed + 1e-6 < def.triggerAt) continue;
+      const left = def.triggerAt + def.durationSeconds - this.elapsed;
+      if (left <= 1e-6) {
+        this.triggeredMoments.add(def.id);
+        continue;
+      }
       if (def.scope === 'target' && waiting.length === 0) continue;
       this.triggeredMoments.add(def.id);
       const target = def.scope === 'target' ? waiting[0] : undefined;
+      // Vary answer positions without consuming randomness from the queue.
+      const rand = mulberry32((this.config.eventSeed ?? this.sim.scenario.seed) + def.triggerAt);
+      const options = def.options.map(o => ({ ...o }));
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [options[i], options[j]] = [options[j], options[i]];
+      }
       this.activeMomentValue = {
         id: def.id,
         kind: def.kind,
@@ -527,8 +642,8 @@ export class ShiftGame {
         scope: def.scope,
         ticketId: target?.id,
         ticketNumber: target?.number,
-        remainingSeconds: def.durationSeconds,
-        options: def.options.map((o) => ({ ...o })),
+        remainingSeconds: Math.min(def.durationSeconds, left),
+        options,
       };
       break;
     }
@@ -543,9 +658,9 @@ export class ShiftGame {
       }
       this.activeAssistValue = {
         ...this.activeAssistValue,
-        remainingSeconds: Math.max(0, Math.round((this.activeAssistValue.remainingSeconds - usedSeconds) * 10) / 10),
+        remainingSeconds: Math.max(0, this.activeAssistValue.remainingSeconds - usedSeconds),
       };
-      if (this.activeAssistValue.remainingSeconds <= 0) this.activeAssistValue = null;
+      if (this.activeAssistValue.remainingSeconds <= 1e-6) this.activeAssistValue = null;
       return;
     }
     if (this.activeMomentValue) return;
@@ -553,7 +668,7 @@ export class ShiftGame {
     for (let i = 0; i < triggerTimes.length; i += 1) {
       if (this.triggeredAssistSlots.has(i)) continue;
       if (this.elapsed + 1e-6 < triggerTimes[i]) continue;
-      const checkinGuest = snap.tickets.find((t) => t.state === 'checkin');
+      const checkinGuest = snap.tickets.find((t) => t.state === 'checkin' && !t.walkIn);
       const restlessGuest = snap.tickets
         .filter((t) => t.state === 'waiting' && t.mood !== 'calm')
         .sort((a, b) => a.patience - b.patience)[0];
@@ -611,7 +726,7 @@ export class ShiftGame {
     };
   }
 
-  /** Route a checkin/waiting guest to a preferred counter; awards +40 once on specialist match. */
+  /** Route a waiting guest to a preferred counter; awards +40 once on specialist match. */
   routeGuest(ticketId: string, counterId: string): ShiftRouteResult {
     if (this.phaseValue !== 'running') {
       return { ok: false, matched: false, scoreDelta: 0, message: 'Syif tidak sedang berjalan.' };
@@ -622,8 +737,8 @@ export class ShiftGame {
     if (!ticket || !counter) {
       return { ok: false, matched: false, scoreDelta: 0, message: 'Pelanggan atau kaunter tidak dijumpai.' };
     }
-    if (ticket.state !== 'checkin' && ticket.state !== 'waiting') {
-      return { ok: false, matched: false, scoreDelta: 0, message: 'Pelanggan sudah dipanggil.' };
+    if (ticket.state !== 'waiting') {
+      return { ok: false, matched: false, scoreDelta: 0, message: ticket.state === 'checkin' ? 'Ambil nombor QMS dahulu.' : 'Pelanggan sudah dipanggil.' };
     }
     const ok = this.sim.routeTicket(ticketId, counterId);
     if (!ok) {
@@ -645,7 +760,7 @@ export class ShiftGame {
       scoreDelta,
       message: matched
         ? `Padanan pakar! ${ticket.number} → ${counter.label}${scoreDelta ? ' (+40)' : ''}`
-        : `${ticket.number} diarahkan ke ${counter.label}.`,
+        : `Fail ${ticket.number} dirujuk ke ${counter.label}. Giliran QMS kekal.`,
     };
   }
 
@@ -692,7 +807,8 @@ export class ShiftGame {
     const priorityNeedAdjustment =
       snap.stats.priorityNeedServedWell * this.config.priorityNeedBonus -
       snap.stats.priorityNeedWalkouts * this.config.priorityNeedWalkoutPenalty;
-    const serviceSkillBonus = this.momentBonusScore + this.triageBonusScore + this.assistBonusScore + this.traitServeBonus;
+    const qmsBonus = 80 * snap.qms.helped - 40 * snap.qms.mistakes - 50 * snap.qms.missed;
+    const serviceSkillBonus = qmsBonus + this.momentBonusScore + this.triageBonusScore + this.assistBonusScore + this.traitServeBonus + 30 * this.filesPerfect + 60 * this.delivered.size + (this.quick?.points ?? 0);
     return {
       servePoints,
       moodBonus,
@@ -717,6 +833,7 @@ export class ShiftGame {
 
   private finish(snap: QueueSnapshot): void {
     this.phaseValue = 'ended';
+    this.file = null;
     this.activeMomentValue = null;
     this.activeAssistValue = null;
     this.observeCounterEnergy(snap);
@@ -747,6 +864,12 @@ export class ShiftGame {
       outcomes: this.momentOutcomes,
     });
     this.resultValue = {
+      filesDelivered: this.delivered.size,
+      filesPerfect: this.filesPerfect,
+      qms: snap.qms,
+      xp: this.xpFor(snap),
+      quickCompleted: this.quick?.completed ?? 0,
+      quickPerfect: this.quick?.perfect ?? 0,
       served: snap.stats.completed,
       targetServed: this.config.targetServed,
       passed,
@@ -796,21 +919,18 @@ export class ShiftGame {
     return { ok: true, message: `${candidate.name} mengambil alih ${counter.label}.` };
   }
 
-  /**
-   * Synthetic "keutamaan mesra": move a waiting guest to the front of the queue.
-   * Each pull consumes one of the shift's limited priority budget.
-   */
+  /** Legacy action name retained for the console API. Reassurance never changes QMS order. */
   prioritize(ticketId: string): ShiftRotationResult {
     if (this.phaseValue !== 'running') return { ok: false, message: 'Syif tidak sedang berjalan.' };
-    if (this.priorityLeft <= 0) return { ok: false, message: 'Keutamaan mesra untuk syif ini sudah habis.' };
+    if (this.priorityLeft <= 0) return { ok: false, message: 'Bantuan menenangkan untuk syif ini sudah habis.' };
     const snap = this.sim.getSnapshot();
     const ticket = snap.tickets.find((t) => t.id === ticketId);
     if (!ticket) return { ok: false, message: 'Pelanggan tidak dijumpai.' };
     if (ticket.state !== 'waiting') return { ok: false, message: 'Pelanggan ini tidak sedang menunggu.' };
-    if (ticket.priorityRank > 0) return { ok: false, message: 'Pelanggan ini sudah diberi keutamaan.' };
+    if (ticket.priorityRank > 0) return { ok: false, message: 'Pelanggan ini sudah ditenangkan.' };
     this.sim.prioritizeTicket(ticketId);
     this.priorityUsed += 1;
-    return { ok: true, message: `${ticket.number} diutamakan — dipanggil dahulu.` };
+    return { ok: true, message: `${ticket.number} lebih tenang. Giliran QMS kekal.` };
   }
 
   getState(): ShiftState {
@@ -840,11 +960,7 @@ export class ShiftGame {
     const atCounter = new Map(snap.counters.map((c) => [c.staffId, c.id]));
     const waitingGuests: ShiftWaitingView[] = snap.tickets
       .filter((t) => t.state === 'waiting')
-      .sort((a, b) =>
-        b.priorityRank - a.priorityRank ||
-        (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) ||
-        a.sequence - b.sequence,
-      )
+      .sort(qmsOrder)
       .slice(0, 10)
       .map((t) => ({
         ticketId: t.id,
@@ -883,6 +999,10 @@ export class ShiftGame {
         atCounter: atCounter.has(s.id),
         counterId: atCounter.get(s.id) ?? null,
       })),
+      xp: this.xpFor(snap),
+      quickTask: this.phaseValue === 'running' ? this.quick?.snapshot() ?? null : null,
+      quickCompleted: this.quick?.completed ?? 0,
+      quickPerfect: this.quick?.perfect ?? 0,
       activeMoment: this.activeMomentValue ? { ...this.activeMomentValue, options: this.activeMomentValue.options.map((o) => ({ ...o })) } : null,
       activeAssist: this.activeAssistValue ? { ...this.activeAssistValue } : null,
       triageMatches: this.triageMatches,

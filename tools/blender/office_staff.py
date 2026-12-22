@@ -11,8 +11,8 @@ C_SIGN = 'COL_Staff_Signage'
 
 def _desk(d, idx):
     cl = L.coll(C_PODS)
-    rot = 0.0 if d['face_plus_y'] else math.pi
-    # local +Y = chair/user side, local -Y = monitor/divider side
+    # A chair faces the desk, but the desk's local +Y faces back toward the chair.
+    rot = math.atan2(d['x'] - d['chair_x'], d['chair_y'] - d['y'])
     lb = L.LB((d['x'], d['y'], 0.74), rot, cl, f"desk_{d['id']}_")
     lb.box('top', (0, 0, -0.0175), (1.28, 0.62, 0.035), 'wood_oak', bevel=0.012, seg=2, uv_scale=0.7)
     # white powder-coated frame

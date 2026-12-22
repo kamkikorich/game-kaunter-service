@@ -94,7 +94,8 @@ describe('staffTraits', () => {
       Math.round(mesra.sim.getSnapshot().stats.patienceAtCallTotal) -
       mesra.sim.getSnapshot().stats.walkouts * mesra.config.walkoutPenalty +
       mesra.sim.getSnapshot().stats.priorityNeedServedWell * mesra.config.priorityNeedBonus -
-      mesra.sim.getSnapshot().stats.priorityNeedWalkouts * mesra.config.priorityNeedWalkoutPenalty;
+      mesra.sim.getSnapshot().stats.priorityNeedWalkouts * mesra.config.priorityNeedWalkoutPenalty -
+      mesra.sim.getSnapshot().qms.missed * 50;
     expect(mesra.getState().liveScore).toBeGreaterThanOrEqual(expectedMesraBase + mesraServed * 15);
   });
 

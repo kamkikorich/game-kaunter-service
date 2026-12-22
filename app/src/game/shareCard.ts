@@ -2,7 +2,20 @@
  * Zero-PII shareable scorecard formatter & safe browser Web Share / clipboard helper.
  */
 import type { Lang } from '../i18n';
-import type { ShiftResult } from './ShiftGame';
+import type { ShiftDifficultyId, ShiftResult } from './ShiftGame';
+
+/** A friendly target, never trusted for rewards, progression or records. */
+export function dailyInviteUrl(base: string, day: string, difficulty: ShiftDifficultyId, points: number): string {
+  const query = new URLSearchParams({ intro: '1', mode: 'daily', date: day, difficulty, beat: String(Math.round(points)) });
+  return base + '?' + query;
+}
+
+export function dailyTarget(params: URLSearchParams, day: string, difficulty: ShiftDifficultyId): number | null {
+  const score = params.get('beat') ?? '';
+  if (params.get('mode') !== 'daily' || params.get('date') !== day || params.get('difficulty') !== difficulty
+    || !/^[1-9]\d{0,6}$/.test(score)) return null;
+  return Number(score);
+}
 
 export interface ShareSummaryOptions {
   lang: Lang;
@@ -38,14 +51,15 @@ export async function shareScoreText(opts: {
   title: string;
   text: string;
   url: string;
-}): Promise<'shared' | 'copied' | 'failed'> {
+}): Promise<'shared' | 'copied' | 'failed' | 'cancelled'> {
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
-      await navigator.share({ title: opts.title, text: opts.text, url: opts.url });
+      const text = opts.text.endsWith(opts.url) ? opts.text.slice(0, -opts.url.length).trimEnd() : opts.text;
+      await navigator.share({ title: opts.title, text, url: opts.url });
       return 'shared';
     } catch (err) {
       if (err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError') {
-        return 'failed';
+        return 'cancelled';
       }
       // Fall through to clipboard copy if Web Share is rejected or unavailable.
     }

@@ -16,7 +16,7 @@ Generated from `docs/data/optimized_asset_stats.json` on the remaster branch. Si
 | --- | ---: | ---: | ---: |
 | Files | 22 | 22 | same |
 | Payload | 57.31 MB | 15.15 MB | **−73.6%** |
-| Static triangles | 866,666 | 483,269 | **−44.2%** |
+| Static triangles | 866,666 | 483,279 | **−44.2%** |
 | Validator errors | 0 | 0 | none |
 | Validator warnings | — | 141 | benign skinned-node transform warnings |
 
@@ -24,7 +24,7 @@ Generated from `docs/data/optimized_asset_stats.json` on the remaster branch. Si
 
 | File | Kind | Size before → after | Triangles before → after | Primitives before → after | Materials after | Images after | Clips after |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `assets/gltf/environment/perkeso_keningau_office.glb` | Environment | 18.98 → 2.96 MB | 395,872 → 231,587 | 315 → 105 | 55 | 45 | — |
+| `assets/gltf/environment/perkeso_keningau_office.glb` | Environment | 18.98 → 2.97 MB | 395,872 → 231,597 | 315 → 105 | 55 | 45 | — |
 | `assets/gltf/characters/customer_man_a.glb` | Character | 1.63 → 0.49 MB | 21,764 → 11,637 | 7 → 7 | 7 | 6 | 6 |
 | `assets/gltf/characters/customer_man_b.glb` | Character | 1.56 → 0.48 MB | 20,342 → 10,536 | 7 → 7 | 7 | 6 | 6 |
 | `assets/gltf/characters/customer_woman_a.glb` | Character | 1.82 → 0.57 MB | 23,156 → 12,202 | 7 → 7 | 7 | 6 | 6 |

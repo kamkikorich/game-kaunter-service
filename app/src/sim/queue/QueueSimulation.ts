@@ -5,6 +5,8 @@ import {
   type CounterDefinition,
   type CounterRuntime,
   type CounterSnapshot,
+  type QmsIncident,
+  type QmsResponse,
   type QueueSimConfig,
   type QueueSnapshot,
   type QueueStats,
@@ -39,6 +41,11 @@ export function mulberry32(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+type QueueEntry = Pick<Ticket, 'waitingSince' | 'sequence'>;
+export function qmsOrder(a: QueueEntry, b: QueueEntry): number {
+  return (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || a.sequence - b.sequence;
 }
 
 function round1(v: number): number {
@@ -91,6 +98,9 @@ export class QueueSimulation {
   private events: SimEvent[] = [];
   private eventSeq = 0;
   private ticketSeq = 0;
+  private incident: QmsIncident | null = null;
+  private qms = { helped: 0, missed: 0, mistakes: 0 };
+  private officerRequested = false;
   private categorySeq: Record<TicketCategory, number> = { faedah: 0, majikan: 0, penguatkuasaan: 0 };
   private queueUsed = new Set<number>();
   private seatUsed = new Set<string>();
@@ -135,6 +145,9 @@ export class QueueSimulation {
     this.time = 0;
     this.accumulator = 0;
     this.tickets.clear();
+    this.incident = null;
+    this.officerRequested = false;
+    this.qms = { helped: 0, missed: 0, mistakes: 0 };
     this.events = [];
     this.eventSeq = 0;
     this.ticketSeq = 0;
@@ -158,13 +171,16 @@ export class QueueSimulation {
     this.dispatchIdleCounters();
   }
 
+  private issueNumber(category: TicketCategory): string {
+    return TICKET_CATEGORY_META[category].prefix + '-' + String(++this.categorySeq[category]).padStart(3, '0');
+  }
+
   private makeTicket(arrivalTime: number, seeded: boolean): Ticket {
     const category = this.pickCategory();
     const meta = TICKET_CATEGORY_META[category];
     this.ticketSeq += 1;
-    this.categorySeq[category] += 1;
     const seq = this.ticketSeq;
-    const number = `${meta.prefix}-${String(this.categorySeq[category]).padStart(3, '0')}`;
+    const number = seeded ? this.issueNumber(category) : '';
     const range = this.scenario.serviceRanges[category];
     const baseService = round1(this.uniform(range));
     const assisted = this.rng() < this.scenario.assistedChance;
@@ -176,6 +192,8 @@ export class QueueSimulation {
       number,
       category,
       categoryLabel: meta.label,
+      walkIn: null,
+      officerNote: false,
       syntheticName: `Synthetic guest ${String(seq).padStart(2, '0')}`,
       state: 'checkin',
       location: { kind: 'entry' },
@@ -334,10 +352,20 @@ export class QueueSimulation {
       }
       const ticket = this.makeTicket(arrivalTime, false);
       ticket.checkinEndsAt = round2(arrivalTime + ticket.timings.checkin);
+      // The first newcomer misses the kiosk. A later visitor requests an officer.
+      // Both are normal scheduled arrivals. Neither has a place in the queue yet.
+      if (this.scenario.gameOnly && !this.incident &&
+          (!this.scheduledArrivals || (!this.officerRequested && arrivalTime >= 30))) {
+        ticket.walkIn = this.scheduledArrivals ? 'officer' : 'lost';
+        this.officerRequested = ticket.walkIn === 'officer';
+        const opensAt = round2(Math.max(this.officerRequested ? 38.2 : 0, arrivalTime + 3.8));
+        this.incident = { visitorId: ticket.id, kind: ticket.walkIn, opensAt,
+          endsAt: round2(opensAt + (this.officerRequested ? 9 : 6.7)), witnessIds: [], corrected: false };
+      }
       this.tickets.set(ticket.id, ticket);
       this.stats.arrivedTotal += 1;
       this.scheduledArrivals += 1;
-      this.recordEvent('arrival', `${ticket.number} arrived · ${ticket.categoryLabel}`, ticket.id, ticket.number, undefined, arrivalTime);
+      this.recordEvent('arrival', 'Visitor arrived without a number', ticket.id, undefined, undefined, arrivalTime);
       const nextTime = round2(arrivalTime + this.nextInterval(arrivalTime));
       if (
         this.scheduledArrivals >= this.scenario.maxTickets ||
@@ -351,10 +379,63 @@ export class QueueSimulation {
     }
   }
 
+  private processIncident(): void {
+    const q = this.incident;
+    if (!q || this.time < q.opensAt) return;
+    if (this.time >= q.endsAt) {
+      this.resolveIncident(q, false);
+      return;
+    }
+    // Only witnesses already waiting when the interruption began can protest.
+    if (this.time - q.opensAt < SIM_STEP_SECONDS - EPSILON) {
+      const waiting = this.orderedTickets().filter(t => t.state === 'waiting').sort(qmsOrder);
+      q.witnessIds = waiting.map(t => t.id);
+      this.recordEvent('qms_protest', 'Visitor bypassed kiosk', q.visitorId);
+      for (const t of waiting) this.changePatience(t, -10);
+    }
+  }
+
+  private changePatience(t: Ticket, amount: number): void {
+    if (t.state !== 'waiting') return;
+    // processPatience owns departures and mood transitions on the next fixed step.
+    t.patience = round2(Math.max(0, Math.min(100, t.patience + amount)));
+  }
+
+  respondQms(visitorId: string, action: QmsResponse): boolean {
+    const q = this.incident;
+    if (!q || q.visitorId !== visitorId || this.time < q.opensAt || this.time >= q.endsAt) return false;
+    if (action === (q.kind === 'officer' ? 'refer' : 'guide')) {
+      this.tickets.get(visitorId)!.officerNote = action === 'refer';
+      this.resolveIncident(q, true);
+      return true;
+    }
+    if (q.corrected || action !== (q.kind === 'lost' ? 'wait' : 'bypass')) return false;
+    q.corrected = true;
+    this.qms.mistakes++;
+    this.recordEvent('qms_mistake', 'Visitor still needs a QMS number', visitorId);
+    for (const t of this.tickets.values()) if (q.witnessIds.includes(t.id)) this.changePatience(t, -12);
+    return true;
+  }
+
+  private resolveIncident(q: QmsIncident, helped: boolean): void {
+    const visitor = this.tickets.get(q.visitorId)!;
+    visitor.walkIn = null;
+    // Walk back to the west kiosks. Arrivals that check in earlier keep their turn.
+    visitor.checkinEndsAt = round2(this.time + Math.max(7.8, visitor.timings.checkin));
+    if (helped) this.qms.helped++;
+    else this.qms.missed++;
+    for (const t of this.tickets.values()) {
+      if (q.witnessIds.includes(t.id)) this.changePatience(t, helped ? 12 : -9);
+    }
+    this.recordEvent(helped ? 'qms_helped' : 'qms_timeout', 'Visitor redirected to kiosk', visitor.id);
+    this.incident = null;
+  }
+
   private processCheckinCompletions(): void {
     for (const ticket of this.orderedTickets()) {
-      if (ticket.state !== 'checkin' || this.time + EPSILON < ticket.checkinEndsAt) continue;
+      if (ticket.state !== 'checkin' || ticket.walkIn || this.time + EPSILON < ticket.checkinEndsAt) continue;
       if (this.assignWaitingLocation(ticket)) {
+        ticket.number = this.issueNumber(ticket.category);
         ticket.state = 'waiting';
         ticket.waitingSince = this.time;
         ticket.heldForCapacity = false;
@@ -369,6 +450,7 @@ export class QueueSimulation {
   /** Derived display mood for a ticket; always calm when the scenario has no patience rules. */
   private moodFor(ticket: Ticket): 'calm' | 'restless' | 'angry' {
     const cfg = this.scenario.patience;
+    if (ticket.state === 'waiting' && this.incident?.witnessIds.includes(ticket.id)) return 'angry';
     if (!cfg) return 'calm';
     if (ticket.patience < cfg.angryAt) return 'angry';
     if (ticket.patience < cfg.restlessAt) return 'restless';
@@ -452,19 +534,9 @@ export class QueueSimulation {
 
   private callNextForCounter(counter: CounterRuntime): boolean {
     if (counter.phase !== 'idle') return false;
-    const routeRank = (t: Ticket): number => {
-      if (t.preferredCounterId === counter.id) return 2;
-      if (t.preferredCounterId === null) return 1;
-      return 0;
-    };
     const next = [...this.tickets.values()]
-      .filter((t) => t.state === 'waiting')
-      .sort((a, b) =>
-        b.priorityRank - a.priorityRank ||
-        routeRank(b) - routeRank(a) ||
-        (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) ||
-        a.sequence - b.sequence,
-      )[0];
+      .filter(t => t.state === 'waiting' && t.number && t.waitingSince !== null)
+      .sort(qmsOrder)[0];
     if (!next) return false;
     this.releaseWaitingLocation(next.location);
     next.state = 'called';
@@ -509,20 +581,27 @@ export class QueueSimulation {
     return true;
   }
 
-  /**
-   * Move a waiting guest to the front of the line (synthetic Shift-game "keutamaan mesra").
-   * Prioritised guests are called before everyone in normal FIFO order; among themselves the
-   * most recently prioritised goes first. Only tickets still in the waiting state qualify.
-   */
-  /** Assign a preferred counter for a checkin/waiting guest (triage mechanic). */
+  /** Suggest a specialist for preparation only. The oldest issued ticket is always called first. */
   routeTicket(ticketId: string, counterId: string): boolean {
     const ticket = this.tickets.get(ticketId);
     const counter = this.counters.find((c) => c.id === counterId);
     if (!ticket || !counter) return false;
-    if (ticket.state !== 'checkin' && ticket.state !== 'waiting') return false;
+    if (ticket.state !== 'waiting' || !ticket.number) return false;
     ticket.preferredCounterId = counterId;
-    this.recordEvent('routed', `${ticket.number} diarahkan ke ${counter.label}`, ticket.id, ticket.number, counter.id);
+    this.recordEvent('routed', `Fail ${ticket.number} dirujuk ke ${counter.label}`, ticket.id, ticket.number, counter.id);
     return true;
+  }
+
+  /** Synthetic paperwork help. Shorten the current service, preserving approach and exit. */
+  expediteCounter(counterId: string, seconds: number): number {
+    const counter = this.counters.find(c => c.id === counterId);
+    const ticket = counter?.ticketId ? this.tickets.get(counter.ticketId) : undefined;
+    if (!ticket || (ticket.state !== 'called' && ticket.state !== 'serving') ||
+        ticket.serviceStartsAt === null || ticket.serviceEndsAt === null || !Number.isFinite(seconds) || seconds <= 0) return 0;
+    const before = ticket.serviceEndsAt;
+    const earliest = Math.max(ticket.serviceStartsAt, this.time) + 0.5;
+    ticket.serviceEndsAt = Math.min(before, round2(Math.max(earliest, before - seconds)));
+    return round2(before - ticket.serviceEndsAt);
   }
 
   /** Apply a fast-service multiplier (<= 1) to a checkin/waiting guest from Tap-to-Assist. */
@@ -539,9 +618,11 @@ export class QueueSimulation {
     const ticket = this.tickets.get(ticketId);
     if (!ticket) throw new Error(`Unknown ticket: ${ticketId}`);
     if (ticket.state !== 'waiting') throw new Error(`Ticket ${ticket.number} is not waiting and cannot be prioritised`);
+    if (ticket.priorityRank) return;
+    this.adjustTicketPatience(ticketId, 32);
     this.prioritySeq += 1;
     ticket.priorityRank = this.prioritySeq;
-    this.recordEvent('prioritized', `${ticket.number} moved to the front of the queue`, ticket.id, ticket.number);
+    this.recordEvent('prioritized', `${ticket.number} reassured without changing QMS order`, ticket.id, ticket.number);
   }
 
   private dispatchIdleCounters(): void {
@@ -566,6 +647,7 @@ export class QueueSimulation {
   private stepOnce(): void {
     this.time = round2(this.time + SIM_STEP_SECONDS);
     this.processArrivals();
+    this.processIncident();
     this.processCheckinCompletions();
     this.processCounterPhases();
     this.processWalkoutDepartures();
@@ -723,6 +805,9 @@ export class QueueSimulation {
     const officer = this.counters.find((c) => c.role === 'officer')!;
     const clerk = this.counters.find((c) => c.role === 'clerk')!;
     return {
+      incident: this.incident && this.time >= this.incident.opensAt
+        ? { ...this.incident, witnessIds: [...this.incident.witnessIds] } : null,
+      qms: { ...this.qms },
       time: round2(this.time),
       scenarioId: this.scenario.id,
       scenarioName: this.scenario.name,

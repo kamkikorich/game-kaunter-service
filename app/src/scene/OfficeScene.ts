@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { CAMERA_VIEWS, VIEW_BY_ID, type CameraViewDef } from './cameraViews';
 import type { CharacterLibrary, ResourceSharingStats } from './CharacterLibrary';
+import { FloorPlayer } from './FloorPlayer';
 import { StaffSystem } from './StaffSystem';
 import { CustomerSystem } from './CustomerSystem';
 import { BlobShadowSystem } from './BlobShadowSystem';
@@ -18,6 +19,7 @@ import type { UpgradeId } from '../game/campaign';
 import type { QueueSnapshot } from '../sim/queue/types';
 
 export interface OfficeSceneOptions {
+  gpu?: GpuDetection;
   antialias?: boolean;
   allowAutoDowngrade?: boolean;
   reducedMotion?: boolean;
@@ -80,6 +82,7 @@ export class OfficeScene {
   environmentRoot: THREE.Group | null = null;
   library: CharacterLibrary | null = null;
   staffSystem: StaffSystem | null = null;
+  player: FloorPlayer | null = null;
   customerSystem: CustomerSystem | null = null;
   currentViewId = 'entrance';
   cutaway = false;
@@ -93,7 +96,11 @@ export class OfficeScene {
   private rectLights: THREE.RectAreaLight[] = [];
   private cameraTween: CameraTween | null = null;
   private topMode = false;
-  private baseFov = 60;
+  private viewportWidth = 0;
+  private viewportHeight = 0;
+  private readonly projected = new THREE.Vector3();
+  private readonly hangingSigns: THREE.Object3D[] = [];
+  private readonly signRanges = new Map<THREE.BufferGeometry, number>();
   private lastCompact = false;
   private lastPortrait = false;
   private manualOrbit = false;
@@ -130,7 +137,7 @@ export class OfficeScene {
     const quality = normalizeQuality(inputQuality) ?? 'high';
     const preset = qualityPreset(quality);
     this.quality = quality;
-    this.gpu = detectGpu();
+    this.gpu = opts?.gpu ?? detectGpu();
     this.allowAutoDowngrade = opts?.allowAutoDowngrade ?? false;
     this.reducedMotion = opts?.reducedMotion ?? false;
     this.onQualityAutoChanged = opts?.onQualityAutoChanged;
@@ -183,10 +190,14 @@ export class OfficeScene {
       ONE: THREE.TOUCH.ROTATE,
       TWO: THREE.TOUCH.DOLLY_PAN,
     };
-    this.controls.addEventListener('start', () => {
-      this.cameraTween = null;
+    // OrbitControls fires 'start' for a simple tap too. Only actual movement
+    // should opt out of automatic framing when the phone rotates.
+    let interacting = false;
+    this.controls.addEventListener('start', () => { interacting = true; });
+    this.controls.addEventListener('end', () => { interacting = false; });
+    this.controls.addEventListener('change', () => {
+      if (!interacting || this.manualOrbit) return;
       this.manualOrbit = true;
-      this.controls.enabled = !this.topMode;
       this.onOrbitStart?.();
     });
     this.setupSky();
@@ -298,24 +309,26 @@ export class OfficeScene {
     if (def.id === 'shift') {
       if (portrait) {
         return {
-          pos: new THREE.Vector3(0, 6.8, 8.75),
-          target: new THREE.Vector3(0, 0.4, 2.2),
+          // Keep both service positions inside the horizontal field on tall phones.
+          pos: new THREE.Vector3(0, Math.max(8.6, 4.58 / this.camera.aspect), 8.7),
+          target: new THREE.Vector3(0, 0, 3.15),
           fov: 64,
           cutaway: true,
         };
       }
       return {
-        pos: new THREE.Vector3(0, 2.05, 8.65),
-        target: new THREE.Vector3(0, 1.22, 1.7),
-        fov: this.responsiveFov(def.fov),
+        // Include the third queue position above the action dock in landscape.
+        pos: new THREE.Vector3(0, 2.87, 8.8),
+        target: new THREE.Vector3(0, 0.15, 4.1),
+        fov: this.responsiveFov(66),
         cutaway: false,
       };
     }
     if (def.id === 'entrance') {
       if (portrait) {
         return {
-          pos: new THREE.Vector3(0, 5.8, 8.75),
-          target: new THREE.Vector3(0, 0.5, 2.4),
+          pos: new THREE.Vector3(0, Math.max(8, 4.45 / this.camera.aspect), 8.75),
+          target: new THREE.Vector3(0, 0.3, 3.4),
           fov: 64,
           cutaway: true,
         };
@@ -363,15 +376,28 @@ export class OfficeScene {
     const layoutChanged = compact !== this.lastCompact || portrait !== this.lastPortrait;
     this.lastCompact = compact;
     this.lastPortrait = portrait;
-    this.renderer.setPixelRatio(this.effectivePixelRatio());
-    this.renderer.setSize(w, h, false);
+    const ratio = this.effectivePixelRatio();
+    const resized = w !== this.viewportWidth || h !== this.viewportHeight;
+    if (!resized && this.renderer.getPixelRatio() === ratio) return;
+    // A resolution adjustment must never reset zoom, framing or an active tween.
+    this.renderer.setDrawingBufferSize(w, h, ratio);
+    if (!resized) return;
+    this.viewportWidth = w;
+    this.viewportHeight = h;
     this.camera.aspect = w / h;
-    if (!this.cameraTween) {
-      this.camera.fov = this.responsiveFov(this.baseFov, this.topMode);
-    }
     this.camera.updateProjectionMatrix();
-    if (layoutChanged && !this.manualOrbit && !this.cameraTween && (this.currentViewId === 'entrance' || this.currentViewId === 'shift' || this.currentViewId === 'top' || this.currentViewId === 'lobby_flow')) {
-      this.setView(this.currentViewId, { instant: true, silent: true });
+    if (!this.manualOrbit) {
+      const pose = this.resolveViewPose(VIEW_BY_ID.get(this.currentViewId)!);
+      if (layoutChanged || (!this.cameraTween && portrait && ['shift', 'entrance'].includes(this.currentViewId))) {
+        this.setView(this.currentViewId, { instant: true, silent: !layoutChanged });
+      } else if (this.cameraTween) {
+        this.cameraTween.toPos.copy(pose.pos);
+        this.cameraTween.toTarget.copy(pose.target);
+        this.cameraTween.toFov = pose.fov;
+      } else {
+        this.camera.fov = pose.fov;
+        this.camera.updateProjectionMatrix();
+      }
     }
   }
 
@@ -429,8 +455,9 @@ export class OfficeScene {
     this.resolutionScale = 1;
     this.adaptiveFrameMs = preset.targetFrameMs;
     this.lastAdaptiveChange = performance.now();
-    this.renderer.setPixelRatio(this.effectivePixelRatio());
     const shadows = preset.shadowMode !== 'off';
+    // Three defaults to autoUpdate, which would bypass our preset shadow stride.
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.enabled = shadows;
     this.renderer.shadowMap.type = preset.shadowMode === 'soft' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.sun.castShadow = shadows;
@@ -561,6 +588,7 @@ export class OfficeScene {
       const isExterior = /Ext_Surround/.test(n);
       const isFloor = /Arch_Floor/.test(n);
       if (isCeiling) this.ceilingNodes.push(mesh);
+      if (n.includes('Public_Signage')) this.prepareSignCutaway(mesh);
       if (isExterior) this.exteriorNodes.push(mesh);
       mesh.receiveShadow = !isExterior;
       mesh.userData.baseCastShadow = !(isCeiling || isGlassNode || isExterior || isFloor);
@@ -583,6 +611,8 @@ export class OfficeScene {
       const radius = typeof actor.container.userData.blobShadowRadius === 'number' ? actor.container.userData.blobShadowRadius : 0.46;
       this.blobShadows.register(actor.container, radius);
     }
+    this.player = new FloorPlayer(library, this.navPlan, this.scene);
+    this.blobShadows.register(this.player.rig.container, 0.44);
     this.customerSystem = new CustomerSystem(library, this.scene, this.navPlan, this.blobShadows);
     this.applyStylizedLook(qualityPreset(this.quality));
   }
@@ -595,8 +625,39 @@ export class OfficeScene {
     this.customerSystem?.reset();
   }
 
+  /** The exporter batches sign backs, rods, lane and totem into one palette mesh.
+   * Put just the overhead faces last so cutaway keeps the numbered queue lane. */
+  private prepareSignCutaway(mesh: THREE.Mesh): void {
+    if (Array.isArray(mesh.material)) return;
+    if (/^sig_sign_(main|counter)/.test(mesh.material.name)) {
+      this.hangingSigns.push(mesh);
+      return;
+    }
+    const geometry = mesh.geometry;
+    const index = geometry.index;
+    if (!index || !mesh.material.name.startsWith('PaletteMaterial')) return;
+    mesh.updateWorldMatrix(true, false);
+    const v = new THREE.Vector3();
+    const keep: number[] = [];
+    const overhead: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const first = index.getX(i);
+      v.fromBufferAttribute(geometry.attributes.position, first).applyMatrix4(mesh.matrixWorld);
+      const hanging = Math.abs(v.x) < 3.3 && v.y > 1.7 && v.z > 2.2 && v.z < 2.6;
+      (hanging ? overhead : keep).push(first, index.getX(i + 1), index.getX(i + 2));
+    }
+    if (!overhead.length) return;
+    geometry.setIndex(keep.concat(overhead));
+    this.signRanges.set(geometry, keep.length);
+  }
+
   setCutaway(hidden: boolean, silent = false): void {
     this.cutaway = hidden;
+    // Keep the service desks visible from either gameplay angle.
+    const hideSigns = this.currentViewId === 'shift';
+    for (const node of this.hangingSigns) node.visible = !hideSigns;
+    for (const [geometry, count] of this.signRanges) geometry.setDrawRange(0, hideSigns ? count : Infinity);
+    this.renderer.shadowMap.needsUpdate = true;
     for (const node of this.ceilingNodes) node.visible = !hidden;
     if (!silent) this.onViewChanged?.(this.currentViewId, hidden);
   }
@@ -606,7 +667,6 @@ export class OfficeScene {
     if (!def) return;
     const wasTop = this.topMode;
     this.currentViewId = def.id;
-    this.baseFov = def.fov;
     this.manualOrbit = false;
     this.cameraTween = null;
     const pose = this.resolveViewPose(def);
@@ -622,7 +682,7 @@ export class OfficeScene {
       if (!opts.silent) this.onViewChanged?.(def.id, true);
       return;
     }
-    const instant = opts.instant || wasTop;
+    const instant = opts.instant || wasTop || this.reducedMotion;
     const wantCutaway = Boolean(pose.cutaway ?? def.cutaway);
     this.topMode = false;
     this.camera.up.set(0, 1, 0);
@@ -679,6 +739,14 @@ export class OfficeScene {
       this.camera.lookAt(this.controls.target);
       this.controls.update();
     }
+  }
+
+  pickFloor(clientX: number, clientY: number): THREE.Vector3 | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    this.pickNdc.set(2 * (clientX - rect.left) / rect.width - 1, 1 - 2 * (clientY - rect.top) / rect.height);
+    this.raycaster.setFromCamera(this.pickNdc, this.camera);
+    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
   }
 
   pickInteractiveTarget(clientX: number, clientY: number): { kind: 'customer'; ticketId: string } | { kind: 'counter'; counterId: string } | null {
@@ -808,9 +876,9 @@ export class OfficeScene {
   }
 
   project(point: THREE.Vector3): { x: number; y: number; visible: boolean } {
-    const v = point.clone().project(this.camera);
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
+    const v = this.projected.copy(point).project(this.camera);
+    const w = this.viewportWidth;
+    const h = this.viewportHeight;
     return {
       x: (v.x * 0.5 + 0.5) * w,
       y: (-v.y * 0.5 + 0.5) * h,

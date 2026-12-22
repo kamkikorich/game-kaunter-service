@@ -53,8 +53,11 @@ def _counter():
     for k, st in enumerate(S.COUNTER_STATIONS):
         x = st['x']
         lb = L.LB((x, yc, top), 0.0, cl, st['id'] + '_')
-        Lf = F
-        F.add_monitor(lb, 'staff_monitor', ui_imgs[k % len(ui_imgs)], width=0.56, height=0.32, screen_z=0.45, y=-0.12, emit=1.25, x=-0.30)
+        # StaffSystem and render_final_environment seat the actor 0.28 m right of the chair.
+        mx, my = x - 0.30, yc - 0.12
+        yaw = math.atan2(mx - (st['seat'][0] + 0.28), st['seat'][1] - my)
+        monitor = L.LB((mx, my, top), yaw, cl, lb.prefix)
+        F.add_monitor(monitor, 'staff_monitor', ui_imgs[k % len(ui_imgs)], width=0.56, height=0.32, screen_z=0.45, y=0, emit=1.25)
         F.keyboard_mouse(lb, z=0.0, name='kb', y=0.28, x=-0.30)
         lb.box('desk_mat', (0, 0.06, 0.004), (1.25, 0.72, 0.008), 'navy_dark', bevel=0.02, seg=1)
         F.desk_phone(lb, (-0.68, 0.14, 0.0))

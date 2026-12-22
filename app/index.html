@@ -7,6 +7,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#0a1a2e" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta
       name="description"
@@ -20,6 +21,47 @@
       <div id="scene" class="scene"></div>
       <div id="labels" class="labels is-off" aria-hidden="true"></div>
       <div id="shift-hud" class="shift-hud" aria-hidden="true"></div>
+      <div id="qms" hidden>
+        <div id="qms-board" role="status">
+          <span class="qms-logo"><i></i> QMS</span>
+          <span>K1 <b class="mono" id="qms-one"></b></span>
+          <span>K2 <b class="mono" id="qms-two"></b></span>
+          <span><small id="qms-next-label"></small> <b class="mono" id="qms-next"></b></span>
+        </div>
+        <section id="qms-case" hidden aria-labelledby="qms-request">
+          <div class="qms-title"><strong id="qms-title"></strong><b class="mono" id="qms-clock"></b></div>
+          <div id="qms-request"></div>
+          <div id="qms-objection" role="status"></div>
+          <div class="qms-actions"><button type="button"></button><button type="button"></button></div>
+          <div class="qms-track"><i></i></div>
+        </section>
+        <div id="qms-reply" hidden role="status"></div>
+        <div id="qms-mark" hidden>!</div>
+        <div id="qms-protest" hidden></div>
+      </div>
+      <div id="floor-play" hidden>
+        <span id="coordinator-label"></span>
+        <button id="take-file" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M2 5a2 2 0 0 1 2-2h6l3 3h7a2 2 0 0 1 2 2v1H6l-4 9Z"/><path d="M7 11h17l-4 10H3Z"/></svg>
+          <span><b id="take-label"></b><small id="take-number"></small></span>
+        </button>
+        <section id="papers" aria-labelledby="paper-title" hidden>
+          <div class="paper-head">
+            <span id="paper-face" aria-hidden="true"></span>
+            <div><b id="paper-title"></b><small id="paper-fiction"></small><div id="paper-line" aria-live="polite"></div></div>
+          </div>
+          <div id="paper-hint"></div>
+          <div id="paper-tray">
+            <button type="button"></button><button type="button"></button><button type="button"></button>
+          </div>
+        </section>
+        <div id="file-dispatch" hidden>
+          <div id="paper-thanks" role="status"></div>
+          <button type="button" data-deliver="counter_1">K1</button>
+          <span id="file-status" role="status"></span>
+          <button type="button" data-deliver="counter_2">K2</button>
+        </div>
+      </div>
       <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
       <div id="speech-layer" class="speech-layer" aria-hidden="true"></div>
 
@@ -118,12 +160,21 @@
               <span class="dgp-btn-sub" data-field="staff">Farah</span>
             </button>
             <button id="dgp-prioritize" class="dgp-btn dgp-btn-prio" type="button">
-              <span class="dgp-btn-top"><span>⚡ Utamakan</span></span>
+              <span class="dgp-btn-top"><span>⚡ Tenangkan</span></span>
               <span class="dgp-btn-sub mono" data-field="budget">3 baki</span>
             </button>
           </div>
         </div>
 
+        <section id="quick-task" aria-labelledby="quick-title" hidden>
+          <div class="quick-head"><span id="quick-no"></span><span id="quick-feedback" role="status"></span><b id="quick-time" class="mono"></b></div>
+          <div class="quick-track"><i id="quick-fill"></i></div>
+          <div class="quick-content">
+            <div><strong id="quick-title"></strong><span id="quick-guide"></span></div>
+            <div id="quick-code"></div>
+          </div>
+          <div id="quick-keys"></div>
+        </section>
         <div id="dock-shift-brief" class="dock-pill dock-shift-brief glass" hidden>
           <div id="dock-diff-group" class="dock-diff-group" role="group" aria-label="Tahap kesukaran"></div>
           <button id="dock-start-shift" class="btn btn-primary dock-start-btn" type="button">Mula Syif</button>
@@ -137,7 +188,7 @@
               <span class="ds-pct mono" data-field="pct">100%</span>
             </span>
           </button>
-          <button id="dock-priority" class="dock-slot dock-prio-btn glass" type="button" data-state="calm" aria-label="Utamakan pelanggan paling resah">
+          <button id="dock-priority" class="dock-slot dock-prio-btn glass" type="button" data-state="calm" aria-label="Tenangkan pelanggan paling resah">
             <span class="dp-top"><span class="dp-label" data-field="label">Giliran</span><span class="dp-budget mono" data-field="budget">⚡3</span></span>
             <span class="dp-bar" data-field="bar"><span class="dp-fill" data-field="fill"></span></span>
           </button>
@@ -266,7 +317,7 @@
               <ol class="shift-howto-steps">
                 <li><span class="shift-step-no">1</span><div><b>Layani cukup pelanggan.</b> Capai sasaran dalam 2 minit sebelum masa tamat.</div></li>
                 <li><span class="shift-step-no">2</span><div><b>Jaga tenaga staf.</b> Pilih pengganti &amp; tekan <b>Ganti</b> sebelum bar jatuh ke garis had. Padankan kepakaran (<b>F</b>=Faedah, <b>M</b>=Majikan, <b>P</b>=Penguatkuasaan).</div></li>
-                <li><span class="shift-step-no">3</span><div><b>Elak pelanggan beredar marah.</b> Tekan <b>Utamakan</b> bila bar kesabaran hampir merah. Tetamu (&#9829;) beri mata bonus.</div></li>
+                <li><span class="shift-step-no">3</span><div><b>Elak pelanggan beredar marah.</b> Tekan <b>Tenangkan</b> bila bar kesabaran hampir merah. Tetamu (&#9829;) beri mata bonus.</div></li>
               </ol>
               <p class="shift-howto-note">Garis menegak pada bar tenaga = had lulus. Staf yang keluar berehat &amp; pulih untuk dibawa masuk semula.</p>
             </div>
@@ -291,7 +342,7 @@
 
             <div class="section-head compact">
               <span>Giliran menunggu</span>
-              <span class="section-meta" id="shift-priority-budget">Keutamaan mesra: 3</span>
+              <span class="section-meta" id="shift-priority-budget">Bantuan menenangkan: 3</span>
             </div>
             <div class="shift-queue" id="shift-queue" aria-live="polite">
               <p class="shift-queue-empty" id="shift-queue-empty">Tiada pelanggan menunggu buat masa ini.</p>
@@ -332,7 +383,7 @@
               </div>
               <div class="shift-brief-row">
                 <span class="tick" aria-hidden="true"></span>
-                <div><strong>Keutamaan mesra</strong><small id="shift-rule-priority">Anda ada beberapa tindakan Utamakan untuk memanggil pelanggan menunggu terus ke barisan hadapan.</small></div>
+                <div><strong>Bantuan menenangkan</strong><small id="shift-rule-priority">Anda ada beberapa tindakan Tenangkan untuk memulihkan kesabaran. Giliran ikut nombor QMS.</small></div>
               </div>
               <div class="shift-brief-row">
                 <span class="tick" aria-hidden="true"></span>
@@ -473,6 +524,14 @@
 
       <!-- Strada-style full-screen title splash -->
       <div id="intro" class="overlay intro-splash" hidden>
+        <div class="intro-screen-tools">
+          <button id="intro-career" class="career-link" type="button"></button>
+          <button id="intro-fullscreen" class="intro-ghost-btn" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            <span id="intro-fs-label">Skrin penuh</span>
+          </button>
+          <span id="intro-fs-help" role="status" hidden></span>
+        </div>
         <section class="intro-bottom" role="dialog" aria-modal="true" aria-labelledby="intro-title">
           <div class="intro-brand-row">
             <div class="brand-mark" aria-hidden="true"><span></span></div>
@@ -486,6 +545,7 @@
           <button id="intro-daily-btn" class="daily-pill" type="button" aria-pressed="false">📅 <span id="intro-daily-label">Harian</span> · <span id="intro-daily-date" class="mono"></span></button>
           <p id="intro-day-note" class="intro-day-note">Hari 1 · Pagi Pembukaan</p>
           <div id="intro-difficulty" class="intro-diff-row" role="group" aria-label="Pilih tahap"></div>
+          <p id="intro-goals" class="intro-goals" aria-live="polite"></p>
           <div class="intro-actions">
             <button class="btn btn-primary intro-play-btn" id="intro-shift-choice" type="button" data-autofocus>Mula Bermain →</button>
             <div class="intro-sub-actions intro-sub-3">
@@ -501,10 +561,14 @@
       <!-- End-of-shift result modal -->
       <div id="shift-end-modal" class="overlay shift-end-overlay" hidden>
         <section class="shift-end-card glass" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <button id="end-home" type="button" aria-label="Menu utama">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 10 9-8 9 8v11h-6v-8H9v8H3Z"/></svg>
+          </button>
           <div class="end-kicker" id="end-kicker">Piawai</div>
           <h2 id="end-title">Syif Lulus</h2>
           <div class="end-stars" id="end-stars" aria-label="Bintang"></div>
           <div class="end-score mono" id="end-score">0</div>
+          <button type="button" class="career-link" id="end-career"></button>
           <div class="end-reward-row" id="end-reward-row"></div>
           <div class="end-goals" id="end-goals"></div>
           <div class="end-medals" id="end-medals"></div>
@@ -539,6 +603,16 @@
         </section>
       </div>
 
+      <div id="career-modal" class="overlay" hidden>
+        <section class="career-card" role="dialog" aria-modal="true" aria-labelledby="career-title">
+          <header><h2 id="career-title"></h2><button class="overlay-close" id="career-close" type="button" data-autofocus>×</button></header>
+          <div id="career-summary"></div>
+          <ol id="career-ranks"></ol>
+          <h3 id="career-board-title"></h3>
+          <ol id="career-board"></ol>
+          <p id="career-note"></p>
+        </section>
+      </div>
       <!-- Help overlay -->
       <div id="help" class="overlay" hidden>
         <section class="help-card glass" role="dialog" aria-modal="true" aria-labelledby="help-title">
@@ -552,11 +626,11 @@
           <div class="help-grid">
             <article>
               <h3>Tiga syarat lulus</h3>
-              <p id="help-shift-copy">Capai sasaran pelanggan dalam 2 minit, elak tenaga staf jatuh bawah had dengan menekan kaunter untuk <b>Ganti</b>, dan ketik pelanggan / butang tengah untuk <b>Utamakan</b>.</p>
+              <p id="help-shift-copy">Capai sasaran pelanggan dalam 2 minit, elak tenaga staf jatuh bawah had dengan menekan kaunter untuk <b>Ganti</b>, dan ketik pelanggan / butang tengah untuk <b>Tenangkan</b>.</p>
             </article>
             <article>
               <h3>Kawalan 3D terus</h3>
-              <p>Seret untuk pusing kamera, cubit/skrol untuk zum. Ketik <b>Kaunter 1/2</b> untuk tukar staf, ketik <b>pelanggan menunggu</b> untuk Utamakan.</p>
+              <p>Seret untuk pusing kamera, cubit/skrol untuk zum. Ketik <b>Kaunter 1/2</b> untuk tukar staf, ketik <b>pelanggan menunggu</b> untuk Tenangkan.</p>
             </article>
           </div>
           <div class="overlay-actions">

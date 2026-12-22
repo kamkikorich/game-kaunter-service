@@ -95,6 +95,17 @@ export interface ScenarioDefinition {
   patience?: PatienceConfig;
 }
 
+export type WalkIn = 'lost' | 'officer';
+export type QmsResponse = 'guide' | 'refer' | 'wait' | 'bypass';
+export interface QmsIncident {
+  visitorId: string;
+  kind: WalkIn;
+  opensAt: number;
+  endsAt: number;
+  witnessIds: string[];
+  corrected: boolean;
+}
+
 export interface Ticket {
   id: string;
   sequence: number;
@@ -102,6 +113,9 @@ export interface Ticket {
   category: TicketCategory;
   categoryLabel: string;
   syntheticName: string;
+  /** Unnumbered arrivals approaching the lobby instead of the kiosk. */
+  walkIn: WalkIn | null;
+  officerNote: boolean;
   state: TicketState;
   location: TicketLocation;
   assisted: boolean;
@@ -127,7 +141,7 @@ export interface Ticket {
   patienceDrainPerSecond: number;
   /** Highest mood level already announced through an event (0 none, 1 restless, 2 angry). */
   moodEventLevel: number;
-  /** Higher priority rank is called first; zero means normal FIFO order. */
+  /** Legacy field records a reassurance action. No effect on QMS order. */
   priorityRank: number;
   /** True when the guest left angry because patience ran out before being served. */
   walkout: boolean;
@@ -175,6 +189,9 @@ export interface TicketSnapshot {
   category: TicketCategory;
   categoryLabel: string;
   syntheticName: string;
+  /** Unnumbered arrivals approaching the lobby instead of the kiosk. */
+  walkIn: WalkIn | null;
+  officerNote: boolean;
   state: TicketState;
   location: TicketLocation;
   assisted: boolean;
@@ -233,6 +250,8 @@ export interface QueueStats {
 }
 
 export interface QueueSnapshot {
+  incident: QmsIncident | null;
+  qms: { helped: number; missed: number; mistakes: number };
   time: number;
   scenarioId: string;
   scenarioName: string;
@@ -248,6 +267,10 @@ export interface QueueSnapshot {
 }
 
 export type SimEventType =
+  | 'qms_protest'
+  | 'qms_mistake'
+  | 'qms_helped'
+  | 'qms_timeout'
   | 'arrival'
   | 'checkin_complete'
   | 'held_for_capacity'

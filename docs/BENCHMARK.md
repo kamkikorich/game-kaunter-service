@@ -94,3 +94,22 @@ SETTLE_SIM=60 BENCH_SECONDS=8 node scripts/benchmark.mjs <out> '?scenario=busy&a
 On a machine with actual GPU access, first verify that `window.__OFFICE__.gpu.software === false` and the renderer string names the GPU. Then run LOW/MEDIUM/HIGH/ULTRA at 1440×900 and HIGH/ULTRA at 2560×1440. Record the JSON in `renders/bench/` and update this file. Target acceptance remains product-dependent; the original PRD target is smooth playback, commonly interpreted as 60 fps at 1440p HIGH on the RTX-class host.
 
 Do not use the existing SwiftShader numbers as proof of hardware compliance.
+
+## 8. Phone layout and Shift loop (2026-12-22)
+
+Separate from the historical SwiftShader remaster measurements in sections 1–7. Headless Chromium 160 exposed hardware ANGLE on the Ryzen 7 7800X3D integrated AMD GPU (radeonsi). The viewport emulated touch at 390×844 CSS pixels, DPR 2, MEDIUM, render ratio 1, default Piawai day 1. Each run started from a bare URL, tapped Play, warmed up for about two seconds and sampled eight seconds of live Shift with the drawer closed. The scene contained 17 staff and five guests at the end.
+
+| Measurement | Baseline ca714da | Phone update |
+| --- | ---: | ---: |
+| RAF frames | 481 | 480 |
+| Mean RAF fps | 60 | 60 |
+| p95 frame time | 16.7 ms | 16.8 ms |
+| CDP LayoutCount delta | 512 | 32 |
+| Body attribute and child-list mutations | 3,267 | 1,164 |
+| Queue snapshot calls | 1,955 | 511 |
+
+The changes reduced repeated work at the same measured refresh rate. The live sample used CDP Performance metrics, a MutationObserver on the body and a counter on the active simulation's getSnapshot. The built-in benchmark also runs 12 synchronous render probes at the end. The optional sample in `MEASURE=1 USE_GPU=1 node scripts/phone_check.mjs` reproduces the instrumentation with fullscreen enabled. Draw calls vary between frames because MEDIUM now refreshes shadows every other frame. These short desktop measurements do not establish sustained Android or iOS frame rate, temperature or battery use.
+
+## 9. Quick challenge sample (2026-12-22)
+
+With the new quick challenge visible during the eight-second sample, `USE_GPU=1 MEASURE=1 node scripts/phone_check.mjs` reported 480 frames, 60 fps, 16.7 ms p95, 33 layouts, 1,208 DOM mutations and 511 snapshots. The test used the same desktop AMD ANGLE renderer, MEDIUM, touch emulation at 390×844, DPR 2 and fullscreen. Five restarts each reported 312 textures. This is a short development-browser sample. Physical device testing is still needed.
