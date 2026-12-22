@@ -36,16 +36,29 @@ const intro = await page.evaluate(() => {
   const cam = window.__OFFICE__.scene.camera;
   const panelCollapsed = document.querySelector('.panel').classList.contains('is-collapsed');
   const canvas = document.querySelector('#scene canvas').getBoundingClientRect();
+  const dayPills = document.querySelectorAll('#intro-campaign .day-pill').length;
   return {
     visible: !document.getElementById('intro').hidden,
     panelCollapsed,
     canvasFull: canvas.width >= 389 && canvas.height >= 843,
     camX: Number(cam.position.x.toFixed(3)),
     fov: Number(cam.fov.toFixed(2)),
+    dayPills,
     overflowX: document.documentElement.scrollWidth > window.innerWidth,
   };
 });
 await page.screenshot({ path: join(QA_DIR, 'mobile_intro.png') });
+
+// Open Upgrade Shop modal from intro and capture mobile_shop.png
+await page.click('#intro-shop-btn');
+await page.waitForTimeout(250);
+const shopCheck = await page.evaluate(() => ({
+  visible: !document.getElementById('shop-modal').hidden,
+  upgrades: document.querySelectorAll('#shop-list .shop-item').length,
+}));
+await page.screenshot({ path: join(QA_DIR, 'mobile_shop.png') });
+await page.click('#shop-close');
+await page.waitForTimeout(150);
 
 await page.click('#intro-shift-choice');
 await page.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'running', null, { timeout: 15000 });
@@ -247,9 +260,9 @@ const desktopShift = await deskPage.evaluate(() => ({
 await deskPage.screenshot({ path: join(QA_DIR, 'desktop_shift.png') });
 await deskPage.close();
 
-console.log(JSON.stringify({ intro, shiftPortrait, swapOpen, swapClosed, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, rushActive, desktopShift, errors }, null, 2));
+console.log(JSON.stringify({ intro, shopCheck, shiftPortrait, swapOpen, swapClosed, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, rushActive, desktopShift, errors }, null, 2));
 
-const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && !intro.overflowX && Math.abs(intro.camX) < 0.35 && intro.fov <= 68.5
+const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && intro.dayPills === 5 && shopCheck.visible && shopCheck.upgrades === 4 && !intro.overflowX && Math.abs(intro.camX) < 0.35 && intro.fov <= 68.5
   && !shiftPortrait.overflowX && shiftPortrait.panelCollapsed && shiftPortrait.dockVisible && shiftPortrait.hudVisible && !shiftPortrait.tutorialAutoOpened
   && Math.abs(shiftPortrait.camX) < 0.05 && shiftPortrait.fov <= 68.5
   && shiftPortrait.dockBottomHeight <= 90

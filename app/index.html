@@ -28,6 +28,7 @@
           <div id="hud-shift-readout" class="hud-shift-readout">
             <div class="hud-clock-row">
               <span id="hud-clock" class="hud-clock mono">02:00</span>
+              <span id="hud-day-badge" class="hud-day-badge">H1</span>
               <span id="hud-combo" class="hud-combo" hidden>2×</span>
             </div>
             <div class="hud-time-bar" role="progressbar" aria-label="Baki masa syif" aria-valuemin="0" aria-valuemax="120" aria-valuenow="120">
@@ -476,10 +477,13 @@
               <p class="intro-tagline">Simulasi Kaunter 3D</p>
             </div>
           </div>
+          <div id="intro-campaign" class="intro-campaign-row" role="group" aria-label="Pilih hari kempen"></div>
+          <p id="intro-day-note" class="intro-day-note">Hari 1 · Pagi Pembukaan</p>
           <div id="intro-difficulty" class="intro-diff-row" role="group" aria-label="Pilih tahap"></div>
           <div class="intro-actions">
             <button class="btn btn-primary intro-play-btn" id="intro-shift-choice" type="button" data-autofocus>Mula Bermain →</button>
-            <div class="intro-sub-actions">
+            <div class="intro-sub-actions intro-sub-3">
+              <button class="intro-ghost-btn" id="intro-shop-btn" type="button">🏪 <span class="mono" id="intro-coins">0</span></button>
               <button class="intro-ghost-btn" id="intro-explore-choice" type="button">Teroka 3D</button>
               <button class="intro-ghost-btn" id="intro-queue-choice" type="button">Demo Giliran</button>
             </div>
@@ -495,13 +499,33 @@
           <h2 id="end-title">Syif Lulus</h2>
           <div class="end-stars" id="end-stars" aria-label="Bintang"></div>
           <div class="end-score mono" id="end-score">0</div>
+          <div class="end-reward-row" id="end-reward-row"></div>
           <div class="end-goals" id="end-goals"></div>
           <div class="end-medals" id="end-medals"></div>
           <div id="end-difficulty" class="end-diff-row" role="group" aria-label="Pilih tahap"></div>
-          <div class="end-actions">
+          <div class="end-actions end-actions-3">
             <button class="btn btn-primary" id="end-replay" type="button">Main Lagi</button>
+            <button class="btn" id="end-shop" type="button">🏪 Naik Taraf</button>
             <button class="btn" id="end-details" type="button">Butiran</button>
           </div>
+        </section>
+      </div>
+
+      <!-- Office Upgrade Shop modal -->
+      <div id="shop-modal" class="overlay shop-overlay" hidden>
+        <section class="shop-card glass" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+          <div class="shop-head">
+            <div>
+              <div class="intro-kicker">Kempen &amp; Ganjaran</div>
+              <h2 id="shop-title">Naik Taraf Pejabat</h2>
+            </div>
+            <div class="shop-head-right">
+              <span class="shop-coin-pill mono" id="shop-coins">🪙 0</span>
+              <button class="overlay-close" id="shop-close" type="button" aria-label="Tutup kedai">×</button>
+            </div>
+          </div>
+          <div class="shop-list" id="shop-list"></div>
+          <p class="shop-note">Syiling diperoleh selepas setiap syif — semua naik taraf disimpan automatik dalam peranti ini.</p>
         </section>
       </div>
 

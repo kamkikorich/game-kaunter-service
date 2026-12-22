@@ -1,0 +1,329 @@
+/**
+ * Campaign & Office Upgrades — pure progression layer for the Shift Challenge.
+ * All days, names, coin rewards, and upgrades are synthetic gameplay tuning only.
+ */
+import type { ScenarioDefinition, TicketCategory } from '../sim/queue/types';
+import type { ShiftGameConfig, ShiftResult } from './ShiftGame';
+import type { StorageLike } from './shiftRecords';
+
+export const CAMPAIGN_STORAGE_KEY = 'perkeso-keningau.campaign.v1';
+
+export type CampaignDayId = 'day_1' | 'day_2' | 'day_3' | 'day_4' | 'day_5';
+export type UpgradeId = 'coffee_bar' | 'comfy_seats' | 'fast_kiosk' | 'priority_pro';
+
+export interface CampaignDayDef {
+  id: CampaignDayId;
+  index: number; // 1..5
+  short: string; // H1..H5
+  title: string;
+  tagline: string;
+  seed: number;
+  categoryWeights?: Record<TicketCategory, number>;
+  arrivalInterval?: { min: number; max: number };
+  checkinSeconds?: number;
+  patienceDrainScale?: number;
+  priorityNeedChance?: number;
+  assistedChance?: number;
+  burst?: { afterSeconds: number; count: number; intervalMin: number; intervalMax: number };
+  targetDelta?: number;
+  priorityBudgetDelta?: number;
+  assistTriggerTimes?: readonly number[];
+}
+
+export const CAMPAIGN_DAYS: readonly CampaignDayDef[] = [
+  {
+    id: 'day_1',
+    index: 1,
+    short: 'H1',
+    title: 'Pagi Pembukaan',
+    tagline: 'Hari biasa · panaskan badan',
+    seed: 20260521,
+  },
+  {
+    id: 'day_2',
+    index: 2,
+    short: 'H2',
+    title: 'Hari Gaji Majikan',
+    tagline: 'Ramai urusan Majikan (M)',
+    seed: 20260522,
+    categoryWeights: { faedah: 0.3, majikan: 0.55, penguatkuasaan: 0.15 },
+    arrivalInterval: { min: 6.2, max: 8.8 },
+  },
+  {
+    id: 'day_3',
+    index: 3,
+    short: 'H3',
+    title: 'Kiosk Sibuk',
+    tagline: 'Bantu kiosk & borang kerap',
+    seed: 20260523,
+    checkinSeconds: 7.2,
+    patienceDrainScale: 1.12,
+    assistTriggerTimes: [8, 22, 36, 52, 68, 84, 98],
+  },
+  {
+    id: 'day_4',
+    index: 4,
+    short: 'H4',
+    title: 'Hari Mesra ♥',
+    tagline: 'Ramai warga emas & tetamu khas',
+    seed: 20260524,
+    priorityNeedChance: 0.55,
+    assistedChance: 0.35,
+    priorityBudgetDelta: 1,
+  },
+  {
+    id: 'day_5',
+    index: 5,
+    short: 'H5',
+    title: 'Puncak Jumaat',
+    tagline: 'Gelombang puncak · cabaran penuh!',
+    seed: 20260525,
+    categoryWeights: { faedah: 0.35, majikan: 0.35, penguatkuasaan: 0.3 },
+    burst: { afterSeconds: 35, count: 4, intervalMin: 2.8, intervalMax: 4.0 },
+    targetDelta: 1,
+  },
+];
+
+export interface OfficeUpgradeDef {
+  id: UpgradeId;
+  icon: string;
+  title: string;
+  effectLabel: string;
+  maxLevel: number;
+  costs: readonly number[];
+  /** Human-readable stat per level (index = level 0..maxLevel). */
+  valuesLabel: readonly string[];
+}
+
+export const OFFICE_UPGRADES: readonly OfficeUpgradeDef[] = [
+  {
+    id: 'coffee_bar',
+    icon: '☕',
+    title: 'Mesin Kopi Pantri',
+    effectLabel: 'Pulih tenaga staf lebih laju',
+    maxLevel: 3,
+    costs: [120, 260, 460],
+    valuesLabel: ['1.0×', '1.25×', '1.5×', '1.8×'],
+  },
+  {
+    id: 'comfy_seats',
+    icon: '💺',
+    title: 'Kerusi Selesa',
+    effectLabel: 'Kesabaran pelanggan tahan lama',
+    maxLevel: 3,
+    costs: [120, 260, 460],
+    valuesLabel: ['100%', '−10%', '−20%', '−30%'],
+  },
+  {
+    id: 'fast_kiosk',
+    icon: '⚡',
+    title: 'Kiosk Ekspres',
+    effectLabel: 'Check-in laju & bonus Bantu',
+    maxLevel: 3,
+    costs: [150, 300, 520],
+    valuesLabel: ['1.0×', '1.15×', '1.3×', '1.5×'],
+  },
+  {
+    id: 'priority_pro',
+    icon: '🌟',
+    title: 'Keutamaan Pro',
+    effectLabel: 'Tambah had Utamakan syif',
+    maxLevel: 2,
+    costs: [220, 450],
+    valuesLabel: ['+0', '+1', '+2'],
+  },
+];
+
+const COFFEE_RECOVERY_MULT = [1, 1.25, 1.5, 1.8];
+const SEATS_DRAIN_MULT = [1, 0.9, 0.8, 0.7];
+const KIOSK_CHECKIN_MULT = [1, 0.85, 0.72, 0.6];
+const KIOSK_ASSIST_MULT = [1, 1.15, 1.3, 1.5];
+const PRIORITY_BONUS_COUNT = [0, 1, 2];
+
+export interface CampaignProgress {
+  coins: number;
+  unlockedDay: number; // 1..5
+  dayStars: Partial<Record<CampaignDayId, number>>;
+  upgrades: Record<UpgradeId, number>;
+}
+
+export function defaultCampaignProgress(): CampaignProgress {
+  return {
+    coins: 0,
+    unlockedDay: 1,
+    dayStars: {},
+    upgrades: {
+      coffee_bar: 0,
+      comfy_seats: 0,
+      fast_kiosk: 0,
+      priority_pro: 0,
+    },
+  };
+}
+
+export function campaignDayById(id: string | null | undefined): CampaignDayDef {
+  return CAMPAIGN_DAYS.find((d) => d.id === id) ?? CAMPAIGN_DAYS[0];
+}
+
+function clampInt(value: unknown, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, Math.floor(value)));
+}
+
+export function parseCampaignProgress(raw: string | null): CampaignProgress {
+  const base = defaultCampaignProgress();
+  if (!raw) return base;
+  try {
+    const parsed = JSON.parse(raw) as Partial<CampaignProgress> | null;
+    if (!parsed || typeof parsed !== 'object') return base;
+    base.coins = clampInt(parsed.coins, 0, 9_999_999);
+    base.unlockedDay = clampInt(parsed.unlockedDay, 1, CAMPAIGN_DAYS.length);
+    if (parsed.dayStars && typeof parsed.dayStars === 'object') {
+      for (const day of CAMPAIGN_DAYS) {
+        const st = (parsed.dayStars as Record<string, unknown>)[day.id];
+        if (typeof st === 'number' && st >= 1 && st <= 3) base.dayStars[day.id] = Math.floor(st);
+      }
+    }
+    if (parsed.upgrades && typeof parsed.upgrades === 'object') {
+      for (const up of OFFICE_UPGRADES) {
+        const lvl = (parsed.upgrades as Record<string, unknown>)[up.id];
+        base.upgrades[up.id] = clampInt(lvl, 0, up.maxLevel);
+      }
+    }
+  } catch {
+    return defaultCampaignProgress();
+  }
+  return base;
+}
+
+export function readCampaignProgress(storage: StorageLike | null | undefined): CampaignProgress {
+  if (!storage) return defaultCampaignProgress();
+  try {
+    return parseCampaignProgress(storage.getItem(CAMPAIGN_STORAGE_KEY));
+  } catch {
+    return defaultCampaignProgress();
+  }
+}
+
+export function saveCampaignProgress(progress: CampaignProgress, storage: StorageLike | null | undefined): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(progress));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Pure builder: returns a new ScenarioDefinition reflecting day rules + office upgrades. */
+export function buildCampaignScenario(
+  baseScenario: ScenarioDefinition,
+  dayId: CampaignDayId,
+  upgrades: Record<UpgradeId, number>,
+): ScenarioDefinition {
+  const day = campaignDayById(dayId);
+  const seatsLvl = clampInt(upgrades.comfy_seats, 0, 3);
+  const kioskLvl = clampInt(upgrades.fast_kiosk, 0, 3);
+  const drainMult = SEATS_DRAIN_MULT[seatsLvl] * (day.patienceDrainScale ?? 1);
+  const checkinBase = day.checkinSeconds ?? baseScenario.checkinSeconds;
+  const checkinSeconds = Math.round(checkinBase * KIOSK_CHECKIN_MULT[kioskLvl] * 10) / 10;
+
+  return {
+    ...baseScenario,
+    seed: day.seed,
+    categoryWeights: day.categoryWeights ? { ...day.categoryWeights } : { ...baseScenario.categoryWeights },
+    serviceRanges: {
+      faedah: { ...baseScenario.serviceRanges.faedah },
+      majikan: { ...baseScenario.serviceRanges.majikan },
+      penguatkuasaan: { ...baseScenario.serviceRanges.penguatkuasaan },
+    },
+    arrivalInterval: day.arrivalInterval ? { ...day.arrivalInterval } : { ...baseScenario.arrivalInterval },
+    checkinSeconds,
+    priorityNeedChance: day.priorityNeedChance ?? baseScenario.priorityNeedChance,
+    assistedChance: day.assistedChance ?? baseScenario.assistedChance,
+    burst: day.burst ? { ...day.burst } : baseScenario.burst ? { ...baseScenario.burst } : undefined,
+    patience: baseScenario.patience
+      ? {
+          ...baseScenario.patience,
+          drainMin: Math.round(baseScenario.patience.drainMin * drainMult * 100) / 100,
+          drainMax: Math.round(baseScenario.patience.drainMax * drainMult * 100) / 100,
+        }
+      : undefined,
+  };
+}
+
+/** Pure builder: returns a new ShiftGameConfig reflecting day rules + office upgrades. */
+export function applyCampaignToShiftConfig(
+  baseConfig: ShiftGameConfig,
+  dayId: CampaignDayId,
+  upgrades: Record<UpgradeId, number>,
+): ShiftGameConfig {
+  const day = campaignDayById(dayId);
+  const coffeeLvl = clampInt(upgrades.coffee_bar, 0, 3);
+  const kioskLvl = clampInt(upgrades.fast_kiosk, 0, 3);
+  const prioLvl = clampInt(upgrades.priority_pro, 0, 2);
+
+  return {
+    ...baseConfig,
+    targetServed: Math.max(1, baseConfig.targetServed + (day.targetDelta ?? 0)),
+    priorityBudget: Math.max(1, baseConfig.priorityBudget + (day.priorityBudgetDelta ?? 0) + PRIORITY_BONUS_COUNT[prioLvl]),
+    offCounterRecoveryPerSecond: Math.round(baseConfig.offCounterRecoveryPerSecond * COFFEE_RECOVERY_MULT[coffeeLvl] * 100) / 100,
+    assistScoreMultiplier: KIOSK_ASSIST_MULT[kioskLvl],
+    assistTriggerTimes: day.assistTriggerTimes ? [...day.assistTriggerTimes] : undefined,
+  };
+}
+
+export function buyUpgrade(
+  progress: CampaignProgress,
+  upgradeId: UpgradeId,
+): { ok: boolean; progress: CampaignProgress; message: string } {
+  const def = OFFICE_UPGRADES.find((u) => u.id === upgradeId);
+  if (!def) return { ok: false, progress, message: 'Naik taraf tidak sah.' };
+  const currentLvl = clampInt(progress.upgrades[upgradeId], 0, def.maxLevel);
+  if (currentLvl >= def.maxLevel) {
+    return { ok: false, progress, message: `${def.title} sudah tahap maksimum.` };
+  }
+  const cost = def.costs[currentLvl];
+  if (progress.coins < cost) {
+    return { ok: false, progress, message: `Syiling tidak cukup (perlu ${cost}).` };
+  }
+  const next: CampaignProgress = {
+    coins: progress.coins - cost,
+    unlockedDay: progress.unlockedDay,
+    dayStars: { ...progress.dayStars },
+    upgrades: { ...progress.upgrades, [upgradeId]: currentLvl + 1 },
+  };
+  return { ok: true, progress: next, message: `${def.title} naik ke Tahap ${currentLvl + 1}!` };
+}
+
+export function recordCampaignShift(
+  progress: CampaignProgress,
+  dayId: CampaignDayId,
+  result: ShiftResult,
+): { progress: CampaignProgress; coinsEarned: number; unlockedNewDay: CampaignDayId | null } {
+  const day = campaignDayById(dayId);
+  const coinsEarned = Math.max(25, Math.round(Math.max(0, result.score.total) / 10) + result.stars * 40);
+  const nextStars = { ...progress.dayStars };
+  let unlockedDay = progress.unlockedDay;
+  let unlockedNewDay: CampaignDayId | null = null;
+
+  if (result.passed) {
+    const prev = nextStars[day.id] ?? 0;
+    nextStars[day.id] = Math.max(prev, result.stars);
+    if (day.index === unlockedDay && unlockedDay < CAMPAIGN_DAYS.length) {
+      unlockedDay += 1;
+      unlockedNewDay = CAMPAIGN_DAYS[unlockedDay - 1].id;
+    }
+  }
+
+  return {
+    progress: {
+      coins: progress.coins + coinsEarned,
+      unlockedDay,
+      dayStars: nextStars,
+      upgrades: { ...progress.upgrades },
+    },
+    coinsEarned,
+    unlockedNewDay,
+  };
+}

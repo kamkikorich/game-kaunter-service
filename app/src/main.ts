@@ -34,6 +34,21 @@ import {
   type ShiftRecord,
   type ShiftRecordTable,
 } from './game/shiftRecords';
+import {
+  CAMPAIGN_DAYS,
+  OFFICE_UPGRADES,
+  applyCampaignToShiftConfig,
+  buildCampaignScenario,
+  buyUpgrade,
+  campaignDayById,
+  defaultCampaignProgress,
+  readCampaignProgress,
+  recordCampaignShift,
+  saveCampaignProgress,
+  type CampaignDayId,
+  type CampaignProgress,
+  type UpgradeId,
+} from './game/campaign';
 import { SoundSystem } from './audio';
 import {
   COUNTER_ROLE_LABEL,
@@ -81,6 +96,8 @@ interface OfficeDebugApi {
   resolveAssist: (ticketId?: string) => { ok: boolean; message: string; scoreDelta?: number };
   resolveShiftMoment: (optionId: string) => { ok: boolean; message: string; quality?: string; scoreDelta?: number; patienceDelta?: number };
   setShiftDifficulty: (id: string) => void;
+  getCampaignState: () => { dayId: CampaignDayId; progress: CampaignProgress };
+  setCampaignDay: (id: string) => void;
   getEvents: (limit?: number) => SimEvent[];
   getStats: () => Record<string, unknown>;
   settle: (seconds?: number) => number;
@@ -114,6 +131,12 @@ const startingDifficulty: ShiftDifficultyId = SHIFT_DIFFICULTIES.some((d) => d.i
   ? (initialDifficulty as ShiftDifficultyId)
   : 'standard';
 let activeShiftDifficultyId: ShiftDifficultyId = startingDifficulty;
+const initialDayParam = params.get('day');
+let activeCampaignDayId: CampaignDayId = CAMPAIGN_DAYS.some((d) => d.id === initialDayParam)
+  ? (initialDayParam as CampaignDayId)
+  : 'day_1';
+let campaignProgress: CampaignProgress = defaultCampaignProgress();
+let lastShiftReward: { coinsEarned: number; unlockedNewDay: CampaignDayId | null } | null = null;
 let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
 let snapshot: QueueSnapshot | null = null;
@@ -659,6 +682,11 @@ function bindMobilePanelControls(): void {
   });
   maybe('end-replay')?.addEventListener('click', () => {
     hideOverlay('shift-end-modal', false);
+    if (lastShiftReward?.unlockedNewDay) {
+      activeCampaignDayId = lastShiftReward.unlockedNewDay;
+      lastShiftReward = null;
+      initializeShiftSimulation();
+    }
     startShift();
   });
   maybe('end-details')?.addEventListener('click', () => {
@@ -1088,8 +1116,127 @@ function shiftStorage(): Storage | null {
   }
 }
 
+function buildShiftScenario() {
+  return buildCampaignScenario(scenarioById('shift'), activeCampaignDayId, campaignProgress.upgrades);
+}
+
+function buildShiftConfig(): ShiftGameConfig {
+  return applyCampaignToShiftConfig(currentShiftDifficulty().config, activeCampaignDayId, campaignProgress.upgrades);
+}
+
+function renderCampaignUi(): void {
+  const day = campaignDayById(activeCampaignDayId);
+  const host = maybe('intro-campaign');
+  if (host) {
+    host.innerHTML = CAMPAIGN_DAYS.map((d) => {
+      const unlocked = d.index <= campaignProgress.unlockedDay;
+      const active = d.id === day.id;
+      const stars = campaignProgress.dayStars[d.id] ?? 0;
+      const starText = unlocked ? (stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '•••') : '🔒';
+      return `<button class="day-pill${active ? ' is-active' : ''}${unlocked ? '' : ' is-locked'}" type="button" data-campaign-day="${d.id}"${unlocked ? '' : ' disabled'} title="${esc(d.title)}">
+        <span>${esc(d.short)}</span>
+        <span class="day-pill-stars" aria-hidden="true">${starText}</span>
+      </button>`;
+    }).join('');
+  }
+  const note = maybe('intro-day-note');
+  if (note) note.textContent = `Hari ${day.index} · ${day.title} — ${day.tagline}`;
+  const introCoins = maybe('intro-coins');
+  if (introCoins) introCoins.textContent = String(campaignProgress.coins);
+  const dayBadge = maybe('hud-day-badge');
+  if (dayBadge) dayBadge.textContent = day.short;
+  const shopCoins = maybe('shop-coins');
+  if (shopCoins) shopCoins.textContent = `🪙 ${campaignProgress.coins}`;
+  renderShopList();
+}
+
+function renderShopList(): void {
+  const list = maybe('shop-list');
+  if (!list) return;
+  list.innerHTML = OFFICE_UPGRADES.map((u) => {
+    const lvl = campaignProgress.upgrades[u.id] ?? 0;
+    const isMax = lvl >= u.maxLevel;
+    const cost = isMax ? 0 : u.costs[lvl];
+    const canBuy = !isMax && campaignProgress.coins >= cost;
+    const pips = Array.from({ length: u.maxLevel }, (_, i) => `<span class="shop-pip${i < lvl ? ' is-on' : ''}"></span>`).join('');
+    return `<div class="shop-item">
+      <div class="shop-icon" aria-hidden="true">${u.icon}</div>
+      <div class="shop-info">
+        <div class="shop-item-title">${esc(u.title)}</div>
+        <div class="shop-item-desc">${esc(u.effectLabel)}</div>
+        <div class="shop-pips">${pips}<span class="shop-val">${esc(u.valuesLabel[lvl])}</span></div>
+      </div>
+      <button class="shop-buy-btn mono" type="button" data-buy-upgrade="${u.id}"${canBuy ? '' : ' disabled'}>${isMax ? 'MAKS' : `🪙 ${cost}`}</button>
+    </div>`;
+  }).join('');
+}
+
+function selectCampaignDay(dayId: string): void {
+  const def = campaignDayById(dayId);
+  if (def.index > campaignProgress.unlockedDay) return;
+  activeCampaignDayId = def.id;
+  if (shiftGame?.phase === 'running') {
+    renderCampaignUi();
+    return;
+  }
+  if (sim?.scenario.id === 'shift') {
+    initializeShiftSimulation();
+    renderQueueUI();
+    renderShiftUI();
+  }
+  renderCampaignUi();
+}
+
+function handleBuyUpgrade(upgradeId: UpgradeId): void {
+  const res = buyUpgrade(campaignProgress, upgradeId);
+  if (!res.ok) {
+    showMomentToast(res.message, 'poor');
+    return;
+  }
+  campaignProgress = res.progress;
+  saveCampaignProgress(campaignProgress, shiftStorage());
+  sounds.play('medal');
+  haptic([12, 24, 18]);
+  showMomentToast(`✅ ${res.message}`, 'best');
+  renderCampaignUi();
+  if (sim?.scenario.id === 'shift' && shiftGame?.phase !== 'running') {
+    initializeShiftSimulation();
+    renderShiftUI();
+  }
+}
+
+function bindCampaignControls(): void {
+  maybe('intro-campaign')?.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-campaign-day]');
+    if (!btn || btn.disabled) return;
+    sounds.play('click');
+    haptic(10);
+    selectCampaignDay(btn.dataset.campaignDay ?? 'day_1');
+  });
+  maybe('intro-shop-btn')?.addEventListener('click', () => {
+    sounds.play('click');
+    renderCampaignUi();
+    openOverlay('shop-modal');
+  });
+  maybe('end-shop')?.addEventListener('click', () => {
+    sounds.play('click');
+    renderCampaignUi();
+    openOverlay('shop-modal');
+  });
+  maybe('shop-close')?.addEventListener('click', () => hideOverlay('shop-modal'));
+  maybe('shop-modal')?.addEventListener('click', (event) => {
+    if (event.target === maybe('shop-modal')) hideOverlay('shop-modal');
+  });
+  maybe('shop-list')?.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-buy-upgrade]');
+    if (!btn || btn.disabled) return;
+    handleBuyUpgrade(btn.dataset.buyUpgrade as UpgradeId);
+  });
+}
+
 function loadShiftRecords(): void {
   shiftRecords = readShiftRecords(shiftStorage());
+  campaignProgress = readCampaignProgress(shiftStorage());
 }
 
 function formatShiftRecord(record: ShiftRecord | undefined): string {
@@ -1099,11 +1246,17 @@ function formatShiftRecord(record: ShiftRecord | undefined): string {
   return `${stars} · tenaga min ${record.minCounterEnergy}% · purata ${avg}`;
 }
 
-/** Persist a new local best after a passed shift. Failed runs and worse scores do not overwrite records. */
+/** Persist a new local best + campaign coins/unlock after any finished shift. */
 function recordShiftCompletion(): void {
   if (!shiftGame) return;
   const result = shiftGame.getState().result;
-  if (!result || !result.passed) return;
+  if (!result) return;
+  const camp = recordCampaignShift(campaignProgress, activeCampaignDayId, result);
+  campaignProgress = camp.progress;
+  lastShiftReward = { coinsEarned: camp.coinsEarned, unlockedNewDay: camp.unlockedNewDay };
+  saveCampaignProgress(campaignProgress, shiftStorage());
+  renderCampaignUi();
+  if (!result.passed) return;
   const def = currentShiftDifficulty();
   const record = shiftRecordFromResult(def.id, result);
   if (!record) return;
@@ -1226,9 +1379,9 @@ function spawnGameFx(opts: {
 
 function initializeShiftSimulation(): void {
   scenarioId = 'shift';
-  sim = new QueueSimulation(scenarioById('shift'), simConfig);
+  sim = new QueueSimulation(buildShiftScenario(), simConfig);
   snapshot = sim.getSnapshot();
-  shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
+  shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
   shiftRotating = false;
   shiftMessageText = '';
   shiftCombo = 0;
@@ -1263,8 +1416,8 @@ function selectShiftDifficulty(id: string): void {
   if (sim.scenario.id !== 'shift') {
     initializeShiftSimulation();
   } else {
-    sim.reset();
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, def.config);
+    sim = new QueueSimulation(buildShiftScenario(), simConfig);
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
     shiftRotating = false;
     shiftMessageText = '';
     paused = true;
@@ -2282,6 +2435,22 @@ function renderShiftEndModal(result: ShiftResult, difficultyLabel: string): void
     const earned = result.medals.filter((m) => m.earned);
     medalsEl.innerHTML = earned.map((m) => `<span class="end-medal">${esc(m.label)}</span>`).join('');
   }
+  const rewardEl = maybe('end-reward-row');
+  if (rewardEl) {
+    const parts: string[] = [];
+    if (lastShiftReward) {
+      parts.push(`<span class="end-reward-pill mono">+🪙 ${lastShiftReward.coinsEarned}</span>`);
+      if (lastShiftReward.unlockedNewDay) {
+        const nextDay = campaignDayById(lastShiftReward.unlockedNewDay);
+        parts.push(`<span class="end-reward-pill is-unlock">🔓 ${esc(nextDay.short)} · ${esc(nextDay.title)}</span>`);
+      }
+    }
+    rewardEl.innerHTML = parts.join('');
+  }
+  const replayBtn = maybe('end-replay');
+  if (replayBtn) {
+    replayBtn.textContent = lastShiftReward?.unlockedNewDay ? 'Hari Seterusnya →' : 'Main Lagi';
+  }
   if (panelCollapsed && modal.hidden) openOverlay('shift-end-modal');
 }
 
@@ -2720,6 +2889,7 @@ async function boot(): Promise<void> {
   bindOnboarding();
   bindSimulationControls();
   bindShiftControls();
+  bindCampaignControls();
   bindExploreControls();
   bindMobilePanelControls();
   bindCanvasTap();
@@ -2731,12 +2901,13 @@ async function boot(): Promise<void> {
   }
   setSpeed(initialSpeed);
   loadShiftRecords();
+  renderCampaignUi();
   applyShiftConfigTexts(currentShiftDifficulty());
 
-  sim = new QueueSimulation(scenarioById(scenarioId), simConfig);
+  sim = new QueueSimulation(scenarioId === 'shift' ? buildShiftScenario() : scenarioById(scenarioId), simConfig);
   snapshot = sim.getSnapshot();
   if (sim.scenario.id === 'shift') {
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, currentShiftDifficulty().config);
+    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
     paused = true;
     $<HTMLSelectElement>('scenario-select').value = 'shift';
   }
@@ -3039,6 +3210,8 @@ function buildDebugApi(): OfficeDebugApi {
       return result;
     },
     setShiftDifficulty: (id) => selectShiftDifficulty(id),
+    getCampaignState: () => ({ dayId: activeCampaignDayId, progress: { ...campaignProgress, dayStars: { ...campaignProgress.dayStars }, upgrades: { ...campaignProgress.upgrades } } }),
+    setCampaignDay: (id) => selectCampaignDay(id),
     getEvents: (limit = 12) => sim!.getEvents(limit),
     getStats: () => ({
       ready,

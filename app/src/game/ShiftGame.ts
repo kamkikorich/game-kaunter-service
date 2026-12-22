@@ -63,6 +63,10 @@ export interface ShiftGameConfig {
   priorityNeedBonus: number;
   /** Extra penalty when a priority-needs guest walks out (on top of the normal walkout penalty). */
   priorityNeedWalkoutPenalty: number;
+  /** Optional campaign/upgrade multiplier for Tap-to-Assist score rewards (default 1). */
+  assistScoreMultiplier?: number;
+  /** Optional campaign override for Tap-to-Assist trigger timestamps. */
+  assistTriggerTimes?: readonly number[];
 }
 
 export const SHIFT_GAME_CONFIG: ShiftGameConfig = {
@@ -520,9 +524,10 @@ export class ShiftGame {
       return;
     }
     if (this.activeMomentValue) return;
-    for (let i = 0; i < SHIFT_ASSIST_TRIGGER_TIMES.length; i += 1) {
+    const triggerTimes = this.config.assistTriggerTimes ?? SHIFT_ASSIST_TRIGGER_TIMES;
+    for (let i = 0; i < triggerTimes.length; i += 1) {
       if (this.triggeredAssistSlots.has(i)) continue;
-      if (this.elapsed + 1e-6 < SHIFT_ASSIST_TRIGGER_TIMES[i]) continue;
+      if (this.elapsed + 1e-6 < triggerTimes[i]) continue;
       const checkinGuest = snap.tickets.find((t) => t.state === 'checkin');
       const restlessGuest = snap.tickets
         .filter((t) => t.state === 'waiting' && t.mood !== 'calm')
@@ -538,6 +543,7 @@ export class ShiftGame {
           ? 'quick_calm'
           : 'form_check';
       const tpl = SHIFT_ASSIST_TEMPLATES[kind];
+      const scoreMult = this.config.assistScoreMultiplier ?? 1;
       this.triggeredAssistSlots.add(i);
       this.activeAssistValue = {
         id: `assist_${i}_${candidate.id}`,
@@ -548,7 +554,7 @@ export class ShiftGame {
         badge: tpl.badge,
         remainingSeconds: tpl.durationSeconds,
         durationSeconds: tpl.durationSeconds,
-        scoreDelta: tpl.scoreDelta,
+        scoreDelta: Math.round(tpl.scoreDelta * scoreMult),
         patienceDelta: tpl.patienceDelta,
         serviceBoost: tpl.serviceBoost,
       };
