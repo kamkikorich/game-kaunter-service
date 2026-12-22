@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ headless: true, executablePath: '/home/walt/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome', args: ['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-webgl','--disable-dev-shm-usage'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
-await page.goto('http://127.0.0.1:4173/?autoplay=0', { waitUntil: 'domcontentloaded' });
+await page.goto('http://127.0.0.1:4173/?autoplay=0&panel=1', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
 await page.evaluate(() => document.querySelectorAll('#loading').forEach(e => e.remove()));
 const log = (name, value) => console.log(name, JSON.stringify(value));
@@ -29,7 +29,7 @@ log('reset', await page.evaluate(() => ({ time: window.__OFFICE__.getSnapshot().
 // explore view buttons
 await page.getByRole('tab', { name: /Explore/ }).click();
 await page.locator('.view-btn[data-view="counters"]').click();
-log('view', await page.evaluate(() => ({ view: window.__OFFICE__.getStats().view, title: document.getElementById('caption-title').textContent, activeBtn: document.querySelector('.view-btn.is-active')?.dataset.view })));
+log('view', await page.evaluate(() => ({ view: window.__OFFICE__.getStats().view, hudTitle: document.getElementById('hud-mode-title')?.textContent, activeBtn: document.querySelector('.view-btn.is-active')?.dataset.view })));
 // labels toggle with keyboard/space
 await page.locator('#toggle-labels').check({ force: true });
 log('labels', await page.evaluate(() => ({ labels: window.__OFFICE__.getStats().labels, layerOff: document.getElementById('labels').classList.contains('is-off') })));

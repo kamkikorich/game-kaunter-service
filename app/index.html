@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ms">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -8,75 +8,139 @@
     <meta name="theme-color" content="#0a1a2e" />
     <meta
       name="description"
-      content="PERKESO Keningau 3D Office Simulator — Phase 0 foundation. A fictional training prototype with synthetic staff, customers and data only."
+      content="PERKESO Keningau 3D Office Simulator — A fictional training prototype with synthetic staff, customers and data only."
     />
-    <title>PERKESO Keningau · 3D Office Simulator (Phase 0)</title>
+    <title>PERKESO Keningau · 3D Office Simulator</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310243e'/%3E%3Cpath d='M32 9 55 32 32 55 9 32Z' fill='none' stroke='%23e2b665' stroke-width='5'/%3E%3Cpath d='M32 23 41 32 32 41 23 32Z' fill='%23e2b665'/%3E%3C/svg%3E" />
   </head>
   <body>
     <div id="app" class="app">
       <div id="scene" class="scene"></div>
-      <div id="labels" class="labels" aria-hidden="true"></div>
+      <div id="labels" class="labels is-off" aria-hidden="true"></div>
       <div id="shift-hud" class="shift-hud" aria-hidden="true"></div>
       <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
 
-      <div class="arcade-hud glass" id="arcade-hud" aria-label="Kemajuan syif">
-        <div class="arcade-stat arcade-score" title="Skor semasa">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="#e2b665" stroke="#fff0c4" stroke-width="1.5"/>
-            <path d="M12 6.5l1.65 3.35 3.7.54-2.68 2.6.63 3.69L12 14.95l-3.3 1.73.63-3.69-2.68-2.6 3.7-.54L12 6.5z" fill="#10243e"/>
-          </svg>
-          <span class="mono" id="arcade-score">0</span>
-        </div>
-        <div class="arcade-stat arcade-xp" id="arcade-xp" title="Mata pengalaman">+0 XP</div>
-        <div class="arcade-level" id="arcade-level">TAHAP 2</div>
-        <div class="arcade-track-wrap">
-          <div class="arcade-track" role="progressbar" aria-label="Sasaran pelanggan syif" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div class="arcade-track-fill" id="arcade-progress-fill"></div>
-            <span class="arcade-flag" style="left: 50%" aria-hidden="true"></span>
-            <span class="arcade-flag" style="left: 80%" aria-hidden="true"></span>
+      <!-- Strada-inspired minimal corner HUD -->
+      <div id="game-hud" class="game-hud" aria-label="Status permainan">
+        <div id="hud-top-left" class="hud-top-left">
+          <div id="hud-shift-readout" class="hud-shift-readout">
+            <div class="hud-clock-row">
+              <span id="hud-clock" class="hud-clock mono">02:00</span>
+              <span id="hud-combo" class="hud-combo" hidden>2×</span>
+            </div>
+            <div class="hud-time-bar" role="progressbar" aria-label="Baki masa syif" aria-valuemin="0" aria-valuemax="120" aria-valuenow="120">
+              <div id="hud-time-fill" class="hud-time-fill"></div>
+            </div>
+            <div class="hud-stats-row">
+              <span id="hud-stat-served" class="hud-stat" data-status="warn" title="Pelanggan selesai">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0ZM4 20a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                <span class="mono" data-val>0/9</span>
+              </span>
+              <span id="hud-stat-energy" class="hud-stat" data-status="ok" title="Tenaga minimum staf">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" fill="currentColor"/></svg>
+                <span class="mono" data-val>100%</span>
+              </span>
+              <span id="hud-stat-walkouts" class="hud-stat" data-status="ok" title="Pelanggan beredar marah">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-3.5 6.5h.01M15.5 9.5h.01M8.5 16c1-1.3 2.2-2 3.5-2s2.5.7 3.5 2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+                <span class="mono" data-val>0/2</span>
+              </span>
+              <span id="hud-stat-score" class="hud-stat hud-stat-gold" data-status="ok" title="Skor">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3Z" fill="currentColor"/></svg>
+                <span class="mono" data-val>0</span>
+              </span>
+            </div>
           </div>
-          <span class="arcade-trophy" id="arcade-trophy" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="currentColor"/>
-              <path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8.5 20h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <div id="hud-mode-readout" class="hud-mode-readout" hidden>
+            <span id="hud-mode-kicker" class="hud-mode-kicker">PERKESO KENINGAU</span>
+            <strong id="hud-mode-title" class="hud-mode-title">Entrance</strong>
+          </div>
+        </div>
+
+        <div id="hud-top-right" class="hud-top-right" role="toolbar" aria-label="Kawalan pantas">
+          <button id="hud-btn-cam" class="hud-icon-btn" type="button" aria-label="Tukar sudut kamera" title="Tukar kamera">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9.5A1.5 1.5 0 0 1 4 8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+          <button id="hud-btn-speed" class="hud-icon-btn hud-speed-btn mono" type="button" aria-label="Kelajuan simulasi" title="Tukar kelajuan">1×</button>
+          <button id="hud-btn-sound" class="hud-icon-btn" type="button" aria-label="Bunyian hidup atau mati" title="Bunyian">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" stroke="none"/>
+              <g id="hud-sound-waves"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></g>
+              <g id="hud-sound-x" style="display:none"><path d="M16 9l6 6M22 9l-6 6"/></g>
             </svg>
-          </span>
+          </button>
+          <button id="hud-btn-fullscreen" class="hud-icon-btn" type="button" aria-label="Skrin penuh" title="Skrin penuh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g id="hud-fs-enter"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+              <g id="hud-fs-exit" style="display:none"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+            </svg>
+          </button>
+          <button id="hud-btn-pause" class="hud-icon-btn" type="button" aria-label="Jeda atau sambung" title="Jeda / Sambung">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <g id="hud-icon-pause"><rect x="6" y="5" width="4.2" height="14" rx="1.4"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4"/></g>
+              <g id="hud-icon-play" style="display:none"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></g>
+            </svg>
+          </button>
+          <button id="hud-btn-menu" class="hud-icon-btn" type="button" aria-label="Buka menu" aria-expanded="false" title="Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
         </div>
-        <div class="arcade-combo" id="arcade-combo" hidden>2× COMBO</div>
       </div>
 
-      <aside class="mission-checklist glass" id="mission-checklist" aria-label="Senarai misi syif">
-        <div class="mc-head" id="mc-level-label">Misi · Piawai</div>
-        <div class="mc-row" id="mc-served" data-state="pending">
-          <span class="mc-check" aria-hidden="true"></span>
-          <span class="mc-text">Layani 9 pelanggan</span>
+      <!-- Bottom floating dock -->
+      <div id="game-dock" class="game-dock" aria-label="Tindakan pantas">
+        <div id="dock-swap-popover" class="dock-swap-popover glass" role="dialog" aria-label="Pilih staf pengganti" hidden>
+          <div class="dsp-head">
+            <span id="dsp-title">Ganti Kaunter 1</span>
+            <span id="dsp-turns" class="mono">4 tukar</span>
+            <button id="dsp-close" class="dsp-close" type="button" aria-label="Tutup">×</button>
+          </div>
+          <div id="dsp-list" class="dsp-list"></div>
         </div>
-        <div class="mc-row" id="mc-energy" data-state="done">
-          <span class="mc-check" aria-hidden="true"></span>
-          <span class="mc-text">Tenaga staf ≥35%</span>
-        </div>
-        <div class="mc-row" id="mc-walkout" data-state="done">
-          <span class="mc-check" aria-hidden="true"></span>
-          <span class="mc-text">Elak marah ≤2</span>
-        </div>
-      </aside>
 
-      <div class="flow-ticker glass" id="flow-ticker" aria-live="polite" hidden>
-        <span class="flow-dot" aria-hidden="true"></span>
-        <span id="flow-ticker-text">Pintu masuk aktif · memantau aliran pelanggan</span>
+        <div id="dock-shift-brief" class="dock-pill dock-shift-brief glass" hidden>
+          <div id="dock-diff-group" class="dock-diff-group" role="group" aria-label="Tahap kesukaran"></div>
+          <button id="dock-start-shift" class="btn btn-primary dock-start-btn" type="button">Mula Syif</button>
+        </div>
+
+        <div id="dock-shift-live" class="dock-shift-live" hidden>
+          <button id="dock-c1" class="dock-slot dock-counter-btn glass" type="button" data-counter="counter_1" data-warn="none" aria-label="Ganti staf Kaunter 1">
+            <span class="ds-top"><span class="ds-tag">K1</span><span class="ds-name" data-field="name">Daniel</span><span class="ds-swap" aria-hidden="true">↻</span></span>
+            <span class="ds-bar-row">
+              <span class="ds-bar"><span class="ds-fill" data-field="fill"></span><span class="ds-mark" data-field="mark"></span></span>
+              <span class="ds-pct mono" data-field="pct">100%</span>
+            </span>
+          </button>
+          <button id="dock-priority" class="dock-slot dock-prio-btn glass" type="button" data-state="calm" aria-label="Utamakan pelanggan paling resah">
+            <span class="dp-top"><span class="dp-label" data-field="label">Giliran</span><span class="dp-budget mono" data-field="budget">⚡3</span></span>
+            <span class="dp-bar" data-field="bar"><span class="dp-fill" data-field="fill"></span></span>
+          </button>
+          <button id="dock-c2" class="dock-slot dock-counter-btn glass" type="button" data-counter="counter_2" data-warn="none" aria-label="Ganti staf Kaunter 2">
+            <span class="ds-top"><span class="ds-tag">K2</span><span class="ds-name" data-field="name">Farah</span><span class="ds-swap" aria-hidden="true">↻</span></span>
+            <span class="ds-bar-row">
+              <span class="ds-bar"><span class="ds-fill" data-field="fill"></span><span class="ds-mark" data-field="mark"></span></span>
+              <span class="ds-pct mono" data-field="pct">100%</span>
+            </span>
+          </button>
+        </div>
+
+        <div id="dock-explore" class="dock-pill dock-explore glass" hidden>
+          <div id="dock-explore-views" class="dock-scroll-views" role="group" aria-label="Sudut pandangan"></div>
+          <button id="dock-cutaway-btn" class="dock-chip" type="button" aria-pressed="false">Bumbung</button>
+        </div>
+
+        <div id="dock-queue" class="dock-pill dock-queue glass" hidden>
+          <button id="dock-queue-play" class="btn btn-primary dock-q-btn" type="button">Play</button>
+          <button id="dock-queue-step" class="dock-chip mono" type="button">+5s</button>
+          <button id="dock-queue-speed" class="dock-chip mono" type="button">1×</button>
+          <button id="dock-queue-reset" class="dock-chip" type="button">Reset</button>
+        </div>
       </div>
 
-      <div class="shift-cam-bar glass" id="shift-cam-bar" role="group" aria-label="Sudut kamera syif">
-        <button class="cam-pill" type="button" data-shift-cam="lobby_flow">Pintu &amp; Lobi</button>
-        <button class="cam-pill is-active" type="button" data-shift-cam="shift">Kaunter</button>
-        <button class="cam-pill" type="button" data-shift-cam="top">Atas</button>
-      </div>
-
+      <!-- Training moment decision card -->
       <section class="shift-moment glass" id="shift-moment" role="dialog" aria-live="assertive" aria-labelledby="moment-title" hidden>
         <div class="moment-head">
           <span class="moment-badge" id="moment-badge">HEARD HOT SEAT</span>
-          <span class="moment-emotion" id="moment-emotion">😤 Resah</span>
+          <span class="moment-emotion" id="moment-emotion">Resah</span>
         </div>
         <div class="moment-timer" aria-hidden="true"><div id="moment-timer-fill"></div></div>
         <h3 class="moment-title" id="moment-title"></h3>
@@ -86,38 +150,13 @@
 
       <div class="shift-moment-toast glass" id="shift-moment-toast" role="status" aria-live="polite" hidden></div>
 
-      <header class="brand glass" aria-label="Project identity">
-        <div class="brand-mark" aria-hidden="true"><span></span></div>
-        <div class="brand-text">
-          <div class="brand-kicker">Office Simulator · Phase 0</div>
-          <h1>PERKESO Keningau</h1>
-        </div>
-      </header>
-      <div class="chips" aria-label="Prototype status">
-        <span class="chip chip-gold">Fictional prototype</span>
-        <span class="chip">Synthetic data only</span>
-        <span class="chip chip-view" id="chip-view">Entrance</span>
-      </div>
+      <!-- Slide-over drawer backdrop & console -->
+      <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
 
-      <div class="mobile-shift-bar glass" id="mobile-shift-bar" aria-label="Ringkasan misi syif">
-        <div class="msb-clock mono" id="mobile-shift-clock">02:00</div>
-        <div class="msb-goals">
-          <span class="msb-pill" id="mobile-obj-served" data-status="warn" title="Pelanggan selesai / sasaran">0/9</span>
-          <span class="msb-pill" id="mobile-obj-energy" data-status="ok" title="Tenaga minimum staf kaunter">100%</span>
-          <span class="msb-pill" id="mobile-obj-walkouts" data-status="ok" title="Pelanggan beredar marah / had">0/2</span>
-        </div>
-        <button id="mobile-shift-action" class="btn btn-primary msb-action" type="button">Mula</button>
-        <button id="mobile-btn-help" class="tab-help msb-help" type="button" aria-label="Panduan dan misi">?</button>
-        <div class="msb-progress" aria-hidden="true"><div id="msb-progress-fill"></div></div>
-      </div>
-
-      <aside class="panel glass" aria-label="Operations console">
+      <aside class="panel glass is-collapsed" aria-label="Menu &amp; tetapan">
         <div class="sheet-bar" id="sheet-bar">
-          <button class="sheet-handle" id="btn-sheet-toggle" type="button" aria-label="Kembangkan atau kecilkan panel" aria-expanded="false">
-            <span class="sheet-pill" aria-hidden="true"></span>
-            <span id="sheet-handle-label">Tarik / ketik untuk besarkan</span>
-          </button>
-          <button class="sheet-minimize" id="btn-panel-collapse" type="button" aria-label="Sorok panel untuk lihat 3D">Lihat 3D</button>
+          <span class="drawer-title">Menu</span>
+          <button class="sheet-minimize" id="btn-panel-collapse" type="button" aria-label="Tutup menu">Tutup ×</button>
         </div>
         <div class="tabbar">
           <nav class="tabs" role="tablist" aria-label="Console sections">
@@ -255,28 +294,24 @@
               </div>
               <div class="shift-brief-row">
                 <span class="tick" aria-hidden="true"></span>
-                <div><strong>Kesabaran pelanggan</strong><small id="shift-rule-patience">Setiap pelanggan ada bar kesabaran yang menyusut semasa menunggu. Bawah 60 → resah (kuning); bawah 30 → marah (merah); habis → beredar marah dan anda hilang mata. Melayan pelanggan semasa kesabaran masih tinggi memberi bonus mata.</small></div>
+                <div><strong>Kesabaran pelanggan</strong><small id="shift-rule-patience">Setiap pelanggan ada bar kesabaran yang menyusut semasa menunggu. Bawah 60 → resah (kuning); bawah 30 → marah (merah); habis → beredar marah dan anda hilang mata.</small></div>
               </div>
               <div class="shift-brief-row">
                 <span class="tick" aria-hidden="true"></span>
-                <div><strong>Kepakaran</strong><small id="shift-rule-expertise">Kes di luar kepakaran staf dilayan 30% lebih perlahan, dan sesetengahnya menjadi rujukan penuh yang lebih lama. Padankan huruf kepakaran staf dengan jenis kes dalam giliran.</small></div>
+                <div><strong>Kepakaran</strong><small id="shift-rule-expertise">Kes di luar kepakaran staf dilayan 30% lebih perlahan, dan sesetengahnya menjadi rujukan penuh yang lebih lama.</small></div>
               </div>
               <div class="shift-brief-row">
                 <span class="tick" aria-hidden="true"></span>
-                <div><strong>Keutamaan mesra</strong><small id="shift-rule-priority">Anda ada beberapa tindakan Utamakan untuk memanggil pelanggan menunggu terus ke barisan hadapan. Tetamu berkeperluan khas (&#9829;) yang dilayan semasa kesabaran masih sihat memberi bonus; jika mereka beredar marah, penaltinya lebih berat.</small></div>
+                <div><strong>Keutamaan mesra</strong><small id="shift-rule-priority">Anda ada beberapa tindakan Utamakan untuk memanggil pelanggan menunggu terus ke barisan hadapan.</small></div>
               </div>
               <div class="shift-brief-row">
                 <span class="tick" aria-hidden="true"></span>
-                <div><strong>Skor &amp; pingat</strong><small id="shift-rule-stars">Skor = 100 mata setiap pelanggan selesai + baki kesabaran mereka − 150 setiap walkout. 1 bintang untuk lulus; +1 jika purata menunggu ≤45 s; +1 jika tenaga terendah ≥45%. Pingat: Mesra Pelanggan, KPI Pantas, Tenaga Terjaga, Syif Sempurna.</small></div>
+                <div><strong>Skor &amp; pingat</strong><small id="shift-rule-stars">Skor = 100 mata setiap pelanggan selesai + baki kesabaran mereka − 150 setiap walkout.</small></div>
               </div>
             </details>
 
-
-
             <div class="footnote">
-              Shift challenge ialah permainan mini sintetik untuk prototaip latihan. Peraturan tenaga, tempo
-              perkhidmatan dan pertukaran staf direka untuk permainan ini sahaja — bukan dasar PERKESO sebenar.
-              Rekod terbaik setiap tahap disimpan secara setempat dalam pelayar ini sahaja.
+              Prototaip latihan sintetik — bukan dasar PERKESO sebenar. Rekod disimpan setempat dalam pelayar sahaja.
             </div>
           </section>
 
@@ -284,7 +319,7 @@
           <section class="tabpane is-active" id="pane-explore" role="tabpanel" aria-labelledby="tab-btn-explore">
             <div class="section-head">
               <span>Viewpoints</span>
-              <span class="section-meta">click to move</span>
+              <span class="section-meta">ketik untuk gerak</span>
             </div>
             <div class="view-grid" id="view-grid"></div>
 
@@ -305,44 +340,15 @@
               <label for="quality-select">Graphics</label>
               <select id="quality-select" class="select select-compact" aria-label="Graphics quality">
                 <option value="low">LOW · mobile adaptive</option>
-                <option value="medium">MEDIUM · GTX 1050 laptop</option>
-                <option value="high">HIGH · modern desktop</option>
-                <option value="ultra">ULTRA · RTX desktop</option>
+                <option value="medium">MEDIUM · balanced</option>
+                <option value="high">HIGH · desktop</option>
+                <option value="ultra">ULTRA · RTX</option>
               </select>
             </div>
 
-            <div class="divider"></div>
-
-            <div class="section-head">
-              <span>Brief requirements check</span>
-              <span class="section-meta">built in 3D</span>
-            </div>
-            <ul class="checklist">
-              <li>
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Entrance faces the waiting seats and counters</strong><small>Glazed entrance → central lane → Counter 1 and Counter 2.</small></div>
-              </li>
-              <li>
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Exactly two staffed counters: one officer, one clerk</strong><small>Counter 1: Encik Daniel M. (officer) · Counter 2: Puan Farah N. (clerk).</small></div>
-              </li>
-              <li>
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Kiosks and consultation tables on the left</strong><small>Two self-service kiosks and two round consultation tables west of the entrance.</small></div>
-              </li>
-              <li>
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Staff workstations in the middle and rear</strong><small>16 desks in four pods cover every non-manager staff member.</small></div>
-              </li>
-              <li>
-                <span class="tick" aria-hidden="true"></span>
-                <div><strong>Manager office and archive at the rear</strong><small>Enclosed manager office (rear-left) and document archive (rear-right).</small></div>
-              </li>
-            </ul>
-
             <div class="note-card">
-              <strong>Creative Phase 0 proposal, not an official plan.</strong>
-              Dimensions, finishes, signage and queue rules are original placeholders. No production PERKESO system is connected.
+              <strong>Prototaip fiksyen Fasa 0.</strong>
+              Dimensi, kemasan, papan tanda dan data pelanggan adalah sintetik sahaja.
             </div>
           </section>
 
@@ -412,8 +418,7 @@
             <div class="event-list" id="event-list" aria-live="off"></div>
 
             <div class="footnote">
-              Prototype policy only: kiosk check-in, 3 lane places, 16 waiting seats, 4 overflow places and FIFO calling.
-              Arrival rates, service times and categories are invented for training and are not verified operating procedures.
+              Simulasi sintetik sahaja — bukan prosedur operasi sebenar.
             </div>
           </section>
 
@@ -425,11 +430,6 @@
             </div>
             <div class="cast-summary" id="cast-summary"></div>
             <div class="roster-list" id="roster-list"></div>
-            <div class="note-card">
-              <strong>One identity, one badge.</strong>
-              Each of the 17 staff has a dedicated rigged GLB prototype with a matching synthetic ID badge.
-              Customers reuse four synthetic prototypes and never carry real records.
-            </div>
           </section>
         </div>
 
@@ -441,111 +441,70 @@
         </footer>
       </aside>
 
-      <button id="btn-panel-open" class="panel-fab glass" type="button" aria-label="Buka panel kawalan" hidden>Panel Kawalan</button>
-
-      <div class="caption glass" id="caption" aria-live="polite">
-        <div class="caption-kicker" id="caption-kicker">Viewpoint</div>
-        <div class="caption-title" id="caption-title">Main entrance</div>
-        <p id="caption-desc">Entering the office: the central queue lane leads straight to the two service counters.</p>
-        <div class="caption-hint">Drag to orbit · scroll to zoom · right-drag to pan</div>
-      </div>
-
-      <!-- Onboarding / help ---------------------------------------------------->
-      <div id="intro" class="overlay" hidden>
-        <section class="intro-card glass" role="dialog" aria-modal="true" aria-labelledby="intro-title" aria-describedby="intro-lead">
-          <div class="intro-kicker">PERKESO Keningau · Prototaip Fasa 0 · Fiksyen</div>
-          <h2 id="intro-title">Simulator Kaunter PERKESO Keningau</h2>
-          <p class="intro-lead" id="intro-lead">
-            Aplikasi ini mempunyai <strong>1 permainan pengurusan kaunter (Cabaran Syif)</strong> serta
-            <strong>2 mod tontonan/lawatan pejabat 3D</strong>. Anda berperanan sebagai <strong>penyelaras kaunter</strong>
-            yang memastikan giliran pelanggan lancar dan staf tidak keletihan. Pilih cara untuk mula:
-          </p>
-          <div class="intro-choices">
-            <button class="intro-choice intro-choice-primary" id="intro-shift-choice" type="button" data-autofocus>
-              <span class="intro-choice-tag">Permainan utama · 2 minit · 3 tahap</span>
-              <strong>Cuba Shift Challenge (Cabaran Syif)</strong>
-              <small>Lulus syif dengan melengkapkan ketiga-tiga misi ini sebelum masa tamat:</small>
-              <div class="intro-missions" aria-label="Tiga misi utama">
-                <div class="intro-mission">
-                  <span class="intro-mission-no">1</span>
-                  <div><b>Layani pelanggan</b><span>Capai sasaran pelanggan dalam 2 minit.</span></div>
-                </div>
-                <div class="intro-mission">
-                  <span class="intro-mission-no">2</span>
-                  <div><b>Jaga tenaga staf</b><span>Pilih pengganti &amp; tekan <b>Ganti</b> sebelum bar jatuh bawah had (padankan <b>F/M/P</b>).</span></div>
-                </div>
-                <div class="intro-mission">
-                  <span class="intro-mission-no">3</span>
-                  <div><b>Elak pelanggan marah</b><span>Tekan <b>Utamakan</b> bila bar kesabaran hampir merah.</span></div>
-                </div>
-              </div>
-              <span class="intro-choice-cta">Mula syif →</span>
-            </button>
-            <button class="intro-choice" id="intro-queue-choice" type="button">
-              <span class="intro-choice-tag">Demo langsung</span>
-              <strong>Tengok simulasi pelanggan</strong>
-              <small>Buka <b>Queue demo</b>. Pelanggan masuk, menunggu dan dipanggil ke dua kaunter. Tekan <b>Play</b> atau <b>+5 s</b>.</small>
-              <span class="intro-choice-cta">Mula demo →</span>
-            </button>
-            <button class="intro-choice" id="intro-explore-choice" type="button">
-              <span class="intro-choice-tag">Lawatan 3D</span>
-              <strong>Teroka pejabat</strong>
-              <small>Seret untuk pusing kamera dan skrol untuk zum. Cuba pandangan <b>Top-down</b> dan <b>Counters</b>.</small>
-              <span class="intro-choice-cta">Lihat pejabat →</span>
-            </button>
+      <!-- Strada-style full-screen title splash -->
+      <div id="intro" class="overlay intro-splash" hidden>
+        <section class="intro-bottom" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+          <div class="intro-brand-row">
+            <div class="brand-mark" aria-hidden="true"><span></span></div>
+            <div>
+              <h2 id="intro-title">PERKESO Keningau</h2>
+              <p class="intro-tagline">Simulasi Kaunter 3D</p>
+            </div>
           </div>
-          <p class="intro-foot">
-            Fiksyen · Data sintetik · Tiada sambungan kepada sistem PERKESO sebenar.
-            Panduan ini boleh dibuka semula melalui butang <strong>?</strong> di panel kanan atau kekunci <strong>?</strong>.
-          </p>
+          <div id="intro-difficulty" class="intro-diff-row" role="group" aria-label="Pilih tahap"></div>
+          <div class="intro-actions">
+            <button class="btn btn-primary intro-play-btn" id="intro-shift-choice" type="button" data-autofocus>Mula Bermain →</button>
+            <div class="intro-sub-actions">
+              <button class="intro-ghost-btn" id="intro-explore-choice" type="button">Teroka 3D</button>
+              <button class="intro-ghost-btn" id="intro-queue-choice" type="button">Demo Giliran</button>
+            </div>
+          </div>
+          <p class="intro-legal">Prototaip fiksyen · Data sintetik sahaja</p>
         </section>
       </div>
 
+      <!-- End-of-shift result modal -->
+      <div id="shift-end-modal" class="overlay shift-end-overlay" hidden>
+        <section class="shift-end-card glass" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <div class="end-kicker" id="end-kicker">Piawai</div>
+          <h2 id="end-title">Syif Lulus</h2>
+          <div class="end-stars" id="end-stars" aria-label="Bintang"></div>
+          <div class="end-score mono" id="end-score">0</div>
+          <div class="end-goals" id="end-goals"></div>
+          <div class="end-medals" id="end-medals"></div>
+          <div id="end-difficulty" class="end-diff-row" role="group" aria-label="Pilih tahap"></div>
+          <div class="end-actions">
+            <button class="btn btn-primary" id="end-replay" type="button">Main Lagi</button>
+            <button class="btn" id="end-details" type="button">Butiran</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Help overlay -->
       <div id="help" class="overlay" hidden>
         <section class="help-card glass" role="dialog" aria-modal="true" aria-labelledby="help-title">
           <div class="overlay-head">
             <div>
               <div class="intro-kicker">Panduan ringkas</div>
-              <h2 id="help-title">Cara guna prototaip ini</h2>
+              <h2 id="help-title">Cara main</h2>
             </div>
             <button class="overlay-close" id="help-close" type="button" aria-label="Tutup panduan">×</button>
           </div>
-          <div class="help-mission-box">
-            <h3>Apa fungsi game ini &amp; apa misinya?</h3>
-            <ul>
-              <li><b>Peranan anda:</b> Penyelaras Kaunter yang menjaga 2 kaunter aktif (1 pegawai + 1 kerani) supaya khidmat kekal lancar dan tenang.</li>
-              <li><b>3 syarat lulus Cabaran Syif:</b> (1) capai sasaran pelanggan dalam 2 minit, (2) elak tenaga mana-mana staf jatuh bawah had dengan menekan <b>Ganti</b>, (3) jangan biarkan terlalu ramai pelanggan beredar marah — tekan <b>Utamakan</b> untuk memanggil yang merah dahulu.</li>
-              <li><b>Beza 4 tab:</b> <b>Shift</b> = permainan utama dengan skor &amp; pingat · <b>Queue demo</b> = simulasi tontonan sahaja · <b>Explore</b> = lawatan pejabat 3D · <b>Cast</b> = senarai 17 staf.</li>
-            </ul>
-          </div>
           <div class="help-grid">
             <article>
-              <h3>Shift · main permainan mini</h3>
-              <p id="help-shift-copy">Tab Shift (tahap <b>Piawai</b>): tekan <b>Mula Syif</b>. Anda ada 2 minit untuk menyelesaikan <b>9 pelanggan</b> dan memastikan tenaga terendah mana-mana staf kaunter sepanjang syif <b>≥35%</b>. Tenaga turun semasa di kaunter dan pulih di meja; di bawah 45% perkhidmatan jadi lebih perlahan. Anda ada <b>3 pertukaran</b> — pilih pengganti dan tekan <b>Ganti</b>. Kaunter sentiasa 1 pegawai + 1 kerani. Bintang: 1 untuk lulus, +1 jika purata menunggu ≤45 s, +1 jika tenaga terendah sepanjang syif ≥45%. Pilih tahap Latihan, Piawai atau Puncak sebelum syif bermula. Rekod terbaik setiap tahap disimpan secara setempat dalam pelayar ini sahaja.</p>
+              <h3>Tiga syarat lulus</h3>
+              <p id="help-shift-copy">Capai sasaran pelanggan dalam 2 minit, elak tenaga staf jatuh bawah had dengan menekan kaunter untuk <b>Ganti</b>, dan ketik pelanggan / butang tengah untuk <b>Utamakan</b>.</p>
             </article>
             <article>
-              <h3>Explore · lihat pejabat</h3>
-              <p>Pilih pandangan seperti <b>Entrance</b>, <b>Counters</b> atau <b>Top-down</b>. Di 3D: seret untuk pusing, skrol untuk zum, klik kanan + seret untuk pan. <b>Cutaway ceiling</b> dan <b>Scene labels</b> membantu melihat susun atur. Tab ini pameran sahaja.</p>
-            </article>
-            <article>
-              <h3>Queue demo · simulasi</h3>
-              <p>Di panel kanan, buka <b>Queue demo</b>. Pilih senario, tekan <b>Play</b> jika butang menunjukkan Play, dan <b>+5 s</b> untuk memecut masa. Panel menunjukkan dua kaunter, statistik, senarai tiket dan log peristiwa. Pelanggan 3D bergerak mengikut simulasi.</p>
-            </article>
-            <article>
-              <h3>Cast · kakitangan</h3>
-              <p>Senarai 17 kakitangan rekaan dengan peranan, kod badge sintetik dan tempat kerja. Setiap orang ada model 3D sendiri.</p>
-            </article>
-            <article>
-              <h3>Had prototaip</h3>
-              <p>Ini permainan mini sintetik pertama, bukan simulasi operasi sebenar. Semua nama, badge, kategori tiket, masa dan peraturan tenaga adalah rekaan. Ia belum ada pemain 3D bebas, dialog atau simpanan data.</p>
+              <h3>Kawalan 3D terus</h3>
+              <p>Seret untuk pusing kamera, cubit/skrol untuk zum. Ketik <b>Kaunter 1/2</b> untuk tukar staf, ketik <b>pelanggan menunggu</b> untuk Utamakan.</p>
             </article>
           </div>
-          <div class="help-callout"><strong>Tip:</strong> Jika animasi kelihatan perlahan, peranti ini mungkin menggunakan WebGL perisian (SwiftShader/llvmpipe); status GPU tertera di bawah panel. Ini bukan kerosakan aplikasi.</div>
           <div class="overlay-actions">
             <button class="btn" id="help-close-2" type="button">Tutup</button>
             <button class="btn" id="help-replay-tutorial" type="button">Ulang Tutorial</button>
-            <button class="btn" id="help-open-queue" type="button">Buka Queue demo</button>
-            <button class="btn btn-primary" id="help-open-shift" type="button">Buka Shift Challenge</button>
+            <button class="btn" id="help-open-queue" type="button">Demo Giliran</button>
+            <button class="btn btn-primary" id="help-open-shift" type="button">Mula Syif</button>
           </div>
         </section>
       </div>
@@ -555,16 +514,15 @@
       <div id="loading" class="loading">
         <div class="loading-inner">
           <div class="brand-mark brand-mark-xl" aria-hidden="true"><span></span></div>
-          <div class="loading-kicker">Office Simulator · Phase 0 Foundation</div>
-          <h2>Preparing the office floor</h2>
+          <div class="loading-kicker">PERKESO Keningau · 3D</div>
+          <h2>Menyiapkan pejabat 3D</h2>
           <div class="progress" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100">
             <div id="load-bar"></div>
           </div>
           <div class="loading-row">
-            <span id="load-stage">Checking graphics capabilities…</span>
+            <span id="load-stage">Menyemak grafik…</span>
             <span id="load-pct" class="mono">0%</span>
           </div>
-          <p class="loading-note">17 staff · 2 counters · 1 original 3D office · synthetic data only</p>
         </div>
       </div>
 

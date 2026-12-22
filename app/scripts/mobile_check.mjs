@@ -1,4 +1,5 @@
-// Validates mobile portrait (390x844) and landscape (844x390) layouts, bottom sheet, touch targets, and tutorial bounds.
+// Validates Strada-style full-screen mobile portrait (390x844), landscape (844x390), and desktop (1440x900) UX,
+// centered zero-miring camera, FOV clamp, quick-swap popover, drawer toggle, and decision cards.
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -26,129 +27,107 @@ const page = await context.newPage();
 page.on('pageerror', (e) => errors.push('pageerror: ' + String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push('console: ' + m.text()); });
 
-await page.addInitScript(() => {
-  try { localStorage.setItem('perkeso-sim-tutorial-v1', '1'); } catch {}
-});
-
 await page.goto(base, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.__OFFICE__?.ready === true || window.__OFFICE__?.error, null, { timeout: 180000 });
 await page.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
 await page.waitForTimeout(450);
 
-const intro = await page.evaluate(() => ({
-  visible: !document.getElementById('intro').hidden,
-  missionCount: document.querySelectorAll('.intro-mission').length,
-  overflowX: document.documentElement.scrollWidth > window.innerWidth,
-}));
+const intro = await page.evaluate(() => {
+  const cam = window.__OFFICE__.scene.camera;
+  const panelCollapsed = document.querySelector('.panel').classList.contains('is-collapsed');
+  const canvas = document.querySelector('#scene canvas').getBoundingClientRect();
+  return {
+    visible: !document.getElementById('intro').hidden,
+    panelCollapsed,
+    canvasFull: canvas.width >= 389 && canvas.height >= 843,
+    camX: Number(cam.position.x.toFixed(3)),
+    fov: Number(cam.fov.toFixed(2)),
+    overflowX: document.documentElement.scrollWidth > window.innerWidth,
+  };
+});
 await page.screenshot({ path: join(QA_DIR, 'mobile_intro.png') });
 
 await page.click('#intro-shift-choice');
 await page.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'running', null, { timeout: 15000 });
-await page.waitForTimeout(1200);
+await page.waitForTimeout(1000);
 
 const shiftPortrait = await page.evaluate(() => {
-  const bar = document.getElementById('mobile-shift-bar');
-  const barStyle = bar ? getComputedStyle(bar) : null;
-  const counterCards = [...document.querySelectorAll('.shift-counter')];
-  const select = document.querySelector('.shift-replace .select');
-  const pauseBtn = document.getElementById('shift-pause');
-  const reliefBtn = document.querySelector('[data-field="relief-button"]');
-  const sheetBtn = document.getElementById('btn-sheet-toggle');
-  const hudChips = [...document.querySelectorAll('.shift-hud-chip')].map((c) => {
-    const r = c.getBoundingClientRect();
-    return { id: c.dataset.hudCounter, opacity: getComputedStyle(c).opacity, top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) };
-  });
+  const cam = window.__OFFICE__.scene.camera;
+  const panel = document.querySelector('.panel');
+  const dock = document.getElementById('game-dock');
+  const dockRect = dock.getBoundingClientRect();
+  const c1 = document.getElementById('dock-c1').getBoundingClientRect();
+  const prio = document.getElementById('dock-priority').getBoundingClientRect();
+  const c2 = document.getElementById('dock-c2').getBoundingClientRect();
   return {
     overflowX: document.documentElement.scrollWidth > window.innerWidth,
-    mobileBarVisible: barStyle ? barStyle.display !== 'none' : false,
-    counterCardWidths: counterCards.map((c) => Math.round(c.getBoundingClientRect().width)),
-    selectFontSize: select ? parseFloat(getComputedStyle(select).fontSize) : 0,
-    pauseHeight: pauseBtn ? Math.round(pauseBtn.getBoundingClientRect().height) : 0,
-    reliefHeight: reliefBtn ? Math.round(reliefBtn.getBoundingClientRect().height) : 0,
-    sheetBtnHeight: sheetBtn ? Math.round(sheetBtn.getBoundingClientRect().height) : 0,
-    hudChips,
+    panelCollapsed: panel.classList.contains('is-collapsed'),
+    dockVisible: !document.getElementById('dock-shift-live').hidden,
+    dockBottomHeight: Math.round(window.innerHeight - dockRect.top),
+    c1Width: Math.round(c1.width),
+    prioWidth: Math.round(prio.width),
+    c2Width: Math.round(c2.width),
+    camX: Number(cam.position.x.toFixed(3)),
+    fov: Number(cam.fov.toFixed(2)),
+    hudVisible: !document.getElementById('hud-shift-readout').hidden,
+    tutorialAutoOpened: Boolean(document.querySelector('.coach-layer')),
   };
 });
 await page.screenshot({ path: join(QA_DIR, 'mobile_shift.png') });
 
-// Test bottom sheet expand, minimize, reopen.
-await page.click('#btn-sheet-toggle');
-await page.waitForTimeout(350);
-const expanded = await page.evaluate(() => document.querySelector('.panel').classList.contains('is-expanded'));
+// Test quick-swap popover & rotation
+await page.click('#dock-c1');
+await page.waitForTimeout(250);
+const swapOpen = await page.evaluate(() => ({
+  visible: !document.getElementById('dock-swap-popover').hidden,
+  optionCount: document.querySelectorAll('[data-swap-staff]').length,
+}));
+await page.screenshot({ path: join(QA_DIR, 'mobile_swap.png') });
 
+await page.click('[data-swap-staff]');
+await page.waitForFunction(() => window.__OFFICE__.getShiftState()?.rotationsUsed === 1, null, { timeout: 15000 });
+await page.waitForTimeout(250);
+const swapClosed = await page.evaluate(() => document.getElementById('dock-swap-popover').hidden);
+
+// Test slide-over menu drawer open/close
+await page.click('#hud-btn-menu');
+await page.waitForTimeout(300);
+const drawerOpened = await page.evaluate(() => !document.querySelector('.panel').classList.contains('is-collapsed'));
 await page.click('#btn-panel-collapse');
-await page.waitForTimeout(350);
-const collapsed = await page.evaluate(() => ({
-  panelCollapsed: document.querySelector('.panel').classList.contains('is-collapsed'),
-  fabVisible: !document.getElementById('btn-panel-open').hidden,
-}));
-await page.screenshot({ path: join(QA_DIR, 'mobile_shift_collapsed.png') });
+await page.waitForTimeout(300);
+const drawerClosed = await page.evaluate(() => document.querySelector('.panel').classList.contains('is-collapsed'));
 
-await page.click('#btn-panel-open');
-await page.waitForTimeout(350);
-const reopened = await page.evaluate(() => ({
-  panelCollapsed: document.querySelector('.panel').classList.contains('is-collapsed'),
-  fabHidden: document.getElementById('btn-panel-open').hidden,
-}));
-
-// Check overflow on other tabs.
-const tabOverflow = {};
-for (const tab of ['explore', 'queue', 'cast', 'shift']) {
-  await page.click(`#tab-btn-${tab}`);
-  await page.waitForTimeout(150);
-  tabOverflow[tab] = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-}
-
-// Replay tutorial and verify tip stays inside viewport.
-await page.click('#shift-replay-tutorial');
+// Test explore mode on mobile portrait
+await page.evaluate(() => window.__OFFICE__.setTab('explore'));
 await page.waitForTimeout(450);
-const tutorial = await page.evaluate(() => {
-  const tip = document.querySelector('.coach-tip');
-  if (!tip) return { visible: false };
-  const r = tip.getBoundingClientRect();
-  return {
-    visible: true,
-    left: Math.round(r.left),
-    right: Math.round(r.right),
-    withinWidth: r.left >= 0 && r.right <= window.innerWidth + 1,
-  };
-});
-await page.click('.coach-skip');
-await page.waitForTimeout(200);
+await page.screenshot({ path: join(QA_DIR, 'mobile_explore.png') });
+const explorePortrait = await page.evaluate(() => ({
+  dockVisible: !document.getElementById('dock-explore').hidden,
+  overflowX: document.documentElement.scrollWidth > window.innerWidth,
+}));
 
-// Landscape phone check (844x390).
+// Landscape phone check (844x390) back in shift mode
+await page.evaluate(() => {
+  window.__OFFICE__.setTab('shift');
+  window.__OFFICE__.setView('shift', { instant: true });
+});
 await page.setViewportSize({ width: 844, height: 390 });
 await page.waitForTimeout(500);
 const landscape = await page.evaluate(() => {
-  const panel = document.querySelector('.panel');
-  const r = panel.getBoundingClientRect();
+  const cam = window.__OFFICE__.scene.camera;
   return {
     overflowX: document.documentElement.scrollWidth > window.innerWidth,
-    panelRightSide: r.left > window.innerWidth * 0.45,
-    panelWidth: Math.round(r.width),
+    panelCollapsed: document.querySelector('.panel').classList.contains('is-collapsed'),
+    camX: Number(cam.position.x.toFixed(3)),
+    fov: Number(cam.fov.toFixed(2)),
   };
 });
 await page.screenshot({ path: join(QA_DIR, 'mobile_landscape.png') });
 
-// Portrait lobby_flow camera & Hiver moment card check.
+// Advance to decision moment on portrait mobile
 await page.setViewportSize({ width: 390, height: 844 });
-await page.waitForTimeout(300);
-await page.click('[data-shift-cam="lobby_flow"]');
-await page.waitForTimeout(1300);
 await page.evaluate(() => {
-  window.__OFFICE__.step(6);
-  window.__OFFICE__.settle(2.5);
-});
-await page.waitForTimeout(250);
-const lobbyFlow = await page.evaluate(() => ({
-  view: window.__OFFICE__.getStats().view,
-  customers: window.__OFFICE__.getStats().customerActors,
-  overflowX: document.documentElement.scrollWidth > window.innerWidth,
-}));
-await page.screenshot({ path: join(QA_DIR, 'mobile_lobby_flow.png') });
-
-// Advance to t=23s so m_heard HEARD Hot Seat decision card opens on portrait mobile.
-await page.evaluate(() => {
+  window.__OFFICE__.setView('shift', { instant: true });
   let guard = 0;
   while ((window.__OFFICE__.getShiftState()?.elapsedSeconds ?? 0) < 23 && guard < 12) {
     window.__OFFICE__.step(2);
@@ -161,10 +140,8 @@ const momentShown = await page.evaluate(() => {
   const r = card ? card.getBoundingClientRect() : null;
   return {
     visible: card ? !card.hidden : false,
-    momentId: card?.dataset.momentId ?? '',
     optionCount: document.querySelectorAll('[data-moment-option]').length,
     withinWidth: r ? (r.left >= 0 && r.right <= window.innerWidth + 1 && r.width >= 300) : false,
-    width: r ? Math.round(r.width) : 0,
   };
 });
 await page.screenshot({ path: join(QA_DIR, 'mobile_moment_card.png') });
@@ -175,78 +152,48 @@ if (momentShown.visible) {
   momentResolved = await page.evaluate(() => ({
     ok: document.getElementById('shift-moment').hidden && !document.getElementById('shift-moment-toast').hidden,
     momentsBest: window.__OFFICE__.getShiftState()?.momentsBest ?? 0,
-    toastText: document.getElementById('shift-moment-toast')?.textContent ?? '',
   }));
 }
 
-// Desktop lobby_flow + arcade HUD + FX popup capture for visual QA (1440x900).
+// Desktop full-screen captures (1440x900)
 const deskPage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-await deskPage.addInitScript(() => {
-  try { localStorage.setItem('perkeso-sim-tutorial-v1', '1'); } catch {}
-});
-await deskPage.goto(base + '?tab=shift&autoplay=0&quality=high', { waitUntil: 'domcontentloaded' });
+deskPage.on('pageerror', (e) => errors.push('desk pageerror: ' + String(e)));
+await deskPage.goto(base + '?quality=high&intro=1', { waitUntil: 'domcontentloaded' });
 await deskPage.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
+await deskPage.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
+await deskPage.waitForTimeout(450);
+await deskPage.screenshot({ path: join(QA_DIR, 'desktop_intro.png') });
+
+await deskPage.click('#intro-shift-choice');
+await deskPage.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'running', null, { timeout: 15000 });
 await deskPage.evaluate(() => {
-  document.querySelectorAll('#loading').forEach((e) => e.remove());
-  window.__OFFICE__.startShift();
-  window.__OFFICE__.setView('lobby_flow', { instant: true });
-  window.__OFFICE__.step(6);
+  window.__OFFICE__.step(8);
   window.__OFFICE__.settle(2.5);
 });
 await deskPage.waitForTimeout(400);
-const desktopHud = await deskPage.evaluate(() => {
-  const brand = document.querySelector('.brand')?.getBoundingClientRect();
-  const arcade = document.getElementById('arcade-hud')?.getBoundingClientRect();
-  const mc = document.getElementById('mission-checklist')?.getBoundingClientRect();
-  const panel = document.querySelector('.panel')?.getBoundingClientRect();
-  const overlap = (a, b) => a && b ? !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom) : false;
-  return {
-    arcadeVisible: Boolean(arcade && arcade.width > 0 && arcade.height > 0),
-    mcVisible: Boolean(mc && mc.width > 0 && mc.height > 0),
-    arcadeHitsBrand: overlap(arcade, brand),
-    arcadeHitsPanel: overlap(arcade, panel),
-    mcHitsBrand: overlap(mc, brand),
-  };
-});
-await deskPage.screenshot({ path: join(QA_DIR, 'desktop_lobby_flow.png') });
-
-await deskPage.evaluate(() => {
-  let guard = 0;
-  while ((window.__OFFICE__.getShiftState()?.elapsedSeconds ?? 0) < 23 && guard < 12) {
-    window.__OFFICE__.step(2);
-    guard += 1;
-  }
-});
-await deskPage.waitForTimeout(250);
-const deskMomentVisible = await deskPage.evaluate(() => !document.getElementById('shift-moment').hidden);
-if (deskMomentVisible) {
-  await deskPage.click('[data-moment-option="heard_best"]');
-  await deskPage.waitForTimeout(220);
-}
-await deskPage.screenshot({ path: join(QA_DIR, 'desktop_arcade_juice.png') });
+const desktopShift = await deskPage.evaluate(() => ({
+  panelCollapsed: document.querySelector('.panel').classList.contains('is-collapsed'),
+  camX: Number(window.__OFFICE__.scene.camera.position.x.toFixed(3)),
+  fov: Number(window.__OFFICE__.scene.camera.fov.toFixed(2)),
+  hudVisible: !document.getElementById('hud-shift-readout').hidden,
+  dockVisible: !document.getElementById('dock-shift-live').hidden,
+}));
+await deskPage.screenshot({ path: join(QA_DIR, 'desktop_shift.png') });
 await deskPage.close();
 
-console.log(JSON.stringify({ intro, shiftPortrait, expanded, collapsed, reopened, tabOverflow, tutorial, landscape, lobbyFlow, momentShown, momentResolved, desktopHud, deskMomentVisible, errors }, null, 2));
+console.log(JSON.stringify({ intro, shiftPortrait, swapOpen, swapClosed, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, desktopShift, errors }, null, 2));
 
-const ok = intro.visible && intro.missionCount === 3 && !intro.overflowX
-  && !shiftPortrait.overflowX
-  && shiftPortrait.mobileBarVisible
-  && shiftPortrait.counterCardWidths.every((w) => w > 280)
-  && shiftPortrait.selectFontSize >= 16
-  && shiftPortrait.pauseHeight >= 40
-  && shiftPortrait.reliefHeight >= 40
-  && shiftPortrait.sheetBtnHeight >= 36
-  && expanded
-  && collapsed.panelCollapsed && collapsed.fabVisible
-  && !reopened.panelCollapsed && reopened.fabHidden
-  && Object.values(tabOverflow).every((v) => !v)
-  && tutorial.visible && tutorial.withinWidth
-  && !landscape.overflowX && landscape.panelRightSide
-  && lobbyFlow.view === 'lobby_flow' && lobbyFlow.customers > 0 && !lobbyFlow.overflowX
+const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && !intro.overflowX && Math.abs(intro.camX) < 0.35 && intro.fov <= 68.5
+  && !shiftPortrait.overflowX && shiftPortrait.panelCollapsed && shiftPortrait.dockVisible && shiftPortrait.hudVisible && !shiftPortrait.tutorialAutoOpened
+  && Math.abs(shiftPortrait.camX) < 0.05 && shiftPortrait.fov <= 68.5
+  && shiftPortrait.dockBottomHeight <= 90
+  && swapOpen.visible && swapOpen.optionCount > 0 && swapClosed
+  && drawerOpened && drawerClosed
+  && explorePortrait.dockVisible && !explorePortrait.overflowX
+  && !landscape.overflowX && landscape.panelCollapsed && Math.abs(landscape.camX) < 0.05 && landscape.fov <= 68.5
   && momentShown.visible && momentShown.optionCount === 3 && momentShown.withinWidth
   && momentResolved.ok && momentResolved.momentsBest === 1
-  && desktopHud.arcadeVisible && desktopHud.mcVisible
-  && !desktopHud.arcadeHitsBrand && !desktopHud.arcadeHitsPanel && !desktopHud.mcHitsBrand
+  && desktopShift.panelCollapsed && Math.abs(desktopShift.camX) < 0.05 && desktopShift.hudVisible && desktopShift.dockVisible
   && errors.length === 0;
 
 console.log('MOBILE_RESULT', ok ? 'PASS' : 'FAIL');

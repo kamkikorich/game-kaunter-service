@@ -13,7 +13,7 @@ const ready = async () => {
   await page.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
   await page.waitForTimeout(250);
 };
-await page.goto(base + '?tab=shift&autoplay=0&difficulty=practice&quality=lite', { waitUntil: 'domcontentloaded', timeout: 120000 });
+await page.goto(base + '?tab=shift&autoplay=0&difficulty=practice&quality=lite&panel=1', { waitUntil: 'domcontentloaded', timeout: 120000 });
 await ready();
 const readState = async () => page.evaluate((key) => {
   const s = window.__OFFICE__.getShiftState();

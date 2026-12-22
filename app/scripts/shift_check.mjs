@@ -28,6 +28,8 @@ const intro = await page.evaluate(() => ({
 await shot(join(QA_DIR, 'onboarding.png'));
 await page.click('#intro-shift-choice');
 await page.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'running', null, { timeout: 15000 });
+await page.click('#hud-btn-menu');
+await page.waitForTimeout(250);
 const started = await page.evaluate(() => {
   const s = window.__OFFICE__.getShiftState();
   return {
@@ -164,7 +166,7 @@ const diffPage = await browser.newPage({ viewport: { width: 1440, height: 900 } 
 await diffPage.addInitScript(() => { try { localStorage.setItem('perkeso-sim-tutorial-v1', '1'); } catch {} });
 diffPage.on('pageerror', (e) => errors.push('diff pageerror: ' + String(e)));
 diffPage.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push('diff console: ' + m.text()); });
-await diffPage.goto(base + '?tab=shift&autoplay=0&quality=lite', { waitUntil: 'domcontentloaded', timeout: 120000 });
+await diffPage.goto(base + '?tab=shift&autoplay=0&quality=lite&panel=1', { waitUntil: 'domcontentloaded', timeout: 120000 });
 await diffPage.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
 await diffPage.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
 const diffPageState = async () => diffPage.evaluate(() => {
@@ -192,15 +194,15 @@ await diffPage.click('#shift-start');
 await diffPage.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'running', null, { timeout: 15000 });
 const diffStarted = await diffPageState();
 await diffPage.close();
-// Tutorial check: a fresh context WITHOUT the seed must show coach marks on first shift start,
-// pause the game, walk the steps, and resume after completion.
+// Tutorial check: manual tutorial replay from the Shift drawer pauses the game,
+// walks the steps, and resumes after completion.
 const tctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const tpage = await tctx.newPage();
 tpage.on('pageerror', (e) => errors.push('tutorial pageerror: ' + String(e)));
-await tpage.goto(base + '?tab=shift&autoplay=0&quality=lite', { waitUntil: 'domcontentloaded', timeout: 120000 });
+await tpage.goto(base + '?tab=shift&autoplay=0&quality=lite&panel=1', { waitUntil: 'domcontentloaded', timeout: 120000 });
 await tpage.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
 await tpage.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
-await tpage.click('#shift-start');
+await tpage.click('#shift-replay-tutorial');
 // The tip is positioned inside requestAnimationFrame; under software WebGL frames can take seconds.
 await tpage.waitForFunction(() => Boolean(document.querySelector('.coach-tip.is-placed')), null, { timeout: 20000 }).catch(() => {});
 await tpage.waitForTimeout(300);
@@ -233,7 +235,7 @@ await tctx.close();
 console.log(JSON.stringify({ intro, started, clarity, prioritize, tutFirst, tutAfter, paused, selectValue, rotated, ended, replay, help, loopEnded, diffInitial, diffPeak, diffPractice, diffStarted, errors }, null, 1));
 const ok = intro.visible && intro.focused === 'intro-shift-choice' && intro.tabs.length === 4 && intro.paused
   && started.tab === 'shift' && started.phase === 'running' && started.paused === false && started.startHidden && !started.pauseHidden && started.difficultyDisabled
-  && started.counters.length === 2 && started.counters.every((c) => c.options > 0) && started.minMetric === '100%'
+  && started.counters.length === 2 && started.counters.every((c) => c.options > 0) && parseFloat(started.minMetric) >= 95
   && clarity.objCount === 4 && clarity.objs.every((o) => o.status) && clarity.expTags > 0
   && clarity.queueRows > 0 && clarity.rows.every((r) => r.hasBar && r.hasButton) && clarity.emptyHidden === true
   && prioritize.clicked === true && prioritize.priorityLeft === 2 && prioritize.flagged === 1

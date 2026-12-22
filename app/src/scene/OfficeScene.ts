@@ -87,7 +87,15 @@ export class OfficeScene {
   private lastCompact = false;
   private lastPortrait = false;
   private manualOrbit = false;
+  private titleIdleMode = false;
+  private titleIdleBasePos = new THREE.Vector3();
+  private titleIdleBaseTarget = new THREE.Vector3();
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pickNdc = new THREE.Vector2();
+  private readonly counterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.05);
+  private readonly counterPlaneHit = new THREE.Vector3();
   private resizeObserver: ResizeObserver;
+  private readonly onViewportResize: () => void;
   private baseExposure = 1.0;
   private readonly blobShadows: BlobShadowSystem;
   private resolutionScale = 1;
@@ -107,7 +115,7 @@ export class OfficeScene {
     this.renderer = new THREE.WebGLRenderer({
       // MSAA is fixed when the WebGL context is created; adaptive quality changes below
       // control resolution, shadows, lights and materials after startup.
-      antialias: preset.shadowMode !== 'off',
+      antialias: !this.gpu.software,
       powerPreference: 'high-performance',
       alpha: false,
       stencil: false,
@@ -122,18 +130,18 @@ export class OfficeScene {
     container.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.blobShadows = new BlobShadowSystem(this.scene, 96);
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.05, 180);
-    this.camera.position.set(2.55, 1.78, 8.55);
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 180);
+    this.camera.position.set(0, 1.85, 8.85);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.075;
-    this.controls.rotateSpeed = 0.55;
-    this.controls.zoomSpeed = 0.7;
+    this.controls.dampingFactor = 0.065;
+    this.controls.rotateSpeed = 0.65;
+    this.controls.zoomSpeed = 0.85;
     this.controls.panSpeed = 0.7;
     this.controls.minDistance = 1.1;
     this.controls.maxDistance = 22;
-    this.controls.minPolarAngle = 0.12;
-    this.controls.maxPolarAngle = Math.PI * 0.53;
+    this.controls.minPolarAngle = 0.2;
+    this.controls.maxPolarAngle = Math.PI * 0.495;
     this.controls.screenSpacePanning = true;
     this.controls.touches = {
       ONE: THREE.TOUCH.ROTATE,
@@ -152,6 +160,9 @@ export class OfficeScene {
     this.lastPortrait = this.isPortraitViewport();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
+    this.onViewportResize = () => this.resize();
+    window.visualViewport?.addEventListener('resize', this.onViewportResize);
+    window.addEventListener('orientationchange', this.onViewportResize);
     this.applyQualitySettings(quality);
     this.setView('entrance', { instant: true, silent: true });
   }
@@ -240,55 +251,61 @@ export class OfficeScene {
   private responsiveFov(baseFov: number, isTop = false): number {
     const aspect = Math.max(0.42, this.container.clientWidth / Math.max(1, this.container.clientHeight));
     if (aspect >= 1.15) return baseFov;
-    const refAspect = 1.38;
+    const refAspect = 1.25;
     const hHalfTan = Math.tan(THREE.MathUtils.degToRad(baseFov) / 2) * refAspect;
-    const targetFov = THREE.MathUtils.radToDeg(2 * Math.atan(hHalfTan / Math.max(aspect, 0.46)));
-    return Math.min(isTop ? 68 : 90, Math.max(baseFov, targetFov));
+    const targetFov = THREE.MathUtils.radToDeg(2 * Math.atan(hHalfTan / Math.max(aspect, 0.56)));
+    return Math.min(isTop ? 62 : 68, Math.max(baseFov, targetFov));
   }
 
   private resolveViewPose(def: CameraViewDef): { pos: THREE.Vector3; target: THREE.Vector3; fov: number } {
-    const compact = this.isCompactViewport();
-    const aspect = Math.max(0.42, this.container.clientWidth / Math.max(1, this.container.clientHeight));
-    if (!compact) {
-      return {
-        pos: new THREE.Vector3(...def.cam),
-        target: new THREE.Vector3(...def.target),
-        fov: def.fov,
-      };
-    }
+    const portrait = this.isPortraitViewport();
     if (def.id === 'shift') {
-      if (aspect < 1) {
+      if (portrait) {
         return {
-          pos: new THREE.Vector3(0, 2.15, 8.55),
-          target: new THREE.Vector3(0, 0.15, 1.6),
-          fov: this.responsiveFov(def.fov),
+          pos: new THREE.Vector3(0, 1.88, 8.8),
+          target: new THREE.Vector3(0, 1.24, 1.75),
+          fov: this.responsiveFov(50),
         };
       }
       return {
-        pos: new THREE.Vector3(1.4, 1.85, 8.35),
-        target: new THREE.Vector3(1.1, 0.95, 1.6),
+        pos: new THREE.Vector3(0, 2.05, 8.65),
+        target: new THREE.Vector3(0, 1.22, 1.7),
+        fov: this.responsiveFov(def.fov),
+      };
+    }
+    if (def.id === 'entrance') {
+      if (portrait) {
+        return {
+          pos: new THREE.Vector3(0, 1.88, 8.8),
+          target: new THREE.Vector3(0, 1.24, 1.55),
+          fov: this.responsiveFov(50),
+        };
+      }
+      return {
+        pos: new THREE.Vector3(...def.cam),
+        target: new THREE.Vector3(...def.target),
         fov: this.responsiveFov(def.fov),
       };
     }
     if (def.id === 'lobby_flow') {
-      if (aspect < 1) {
+      if (portrait) {
         return {
-          pos: new THREE.Vector3(7.2, 2.62, 5.4),
-          target: new THREE.Vector3(-0.6, 0.3, 5.0),
-          fov: this.responsiveFov(def.fov),
+          pos: new THREE.Vector3(4.6, 2.95, 8.8),
+          target: new THREE.Vector3(0, 1.05, 3.6),
+          fov: this.responsiveFov(50),
         };
       }
       return {
-        pos: new THREE.Vector3(7.5, 2.6, 5.1),
-        target: new THREE.Vector3(-0.2, 0.95, 5.0),
+        pos: new THREE.Vector3(...def.cam),
+        target: new THREE.Vector3(...def.target),
         fov: this.responsiveFov(def.fov),
       };
     }
     if (def.id === 'top') {
       return {
-        pos: new THREE.Vector3(0, 36, 0.0001),
-        target: new THREE.Vector3(0, 0, -0.5),
-        fov: this.responsiveFov(def.fov, true),
+        pos: new THREE.Vector3(0, portrait ? 40 : 34, 0.0001),
+        target: new THREE.Vector3(0, 0, 0),
+        fov: this.responsiveFov(portrait ? 38 : def.fov, true),
       };
     }
     return {
@@ -313,7 +330,7 @@ export class OfficeScene {
       this.camera.fov = this.responsiveFov(this.baseFov, this.topMode);
     }
     this.camera.updateProjectionMatrix();
-    if (layoutChanged && !this.manualOrbit && !this.cameraTween && (this.currentViewId === 'shift' || this.currentViewId === 'top' || this.currentViewId === 'lobby_flow')) {
+    if (layoutChanged && !this.manualOrbit && !this.cameraTween && (this.currentViewId === 'entrance' || this.currentViewId === 'shift' || this.currentViewId === 'top' || this.currentViewId === 'lobby_flow')) {
       this.setView(this.currentViewId, { instant: true, silent: true });
     }
   }
@@ -543,6 +560,8 @@ export class OfficeScene {
     this.setCutaway(Boolean(def.cutaway), true);
     const toPos = pose.pos;
     const toTarget = pose.target;
+    this.titleIdleBasePos.copy(toPos);
+    this.titleIdleBaseTarget.copy(toTarget);
     if (instant) {
       this.camera.position.copy(toPos);
       this.controls.target.copy(toTarget);
@@ -565,16 +584,96 @@ export class OfficeScene {
         fromFov: this.camera.fov,
         toFov: pose.fov,
         start: performance.now(),
-        duration: opts.duration ?? 1050,
+        duration: opts.duration ?? 760,
       };
     }
     if (!opts.silent) this.onViewChanged?.(def.id, Boolean(def.cutaway));
   }
 
+  setTitleIdleMode(enabled: boolean): void {
+    if (this.titleIdleMode === enabled) return;
+    this.titleIdleMode = enabled;
+    if (enabled) {
+      const def = VIEW_BY_ID.get(this.currentViewId);
+      if (def) {
+        const pose = this.resolveViewPose(def);
+        this.titleIdleBasePos.copy(pose.pos);
+        this.titleIdleBaseTarget.copy(pose.target);
+      } else {
+        this.titleIdleBasePos.copy(this.camera.position);
+        this.titleIdleBaseTarget.copy(this.controls.target);
+      }
+    } else if (!this.cameraTween && !this.topMode && !this.manualOrbit) {
+      this.camera.up.set(0, 1, 0);
+      this.camera.position.copy(this.titleIdleBasePos);
+      this.controls.target.copy(this.titleIdleBaseTarget);
+      this.camera.lookAt(this.controls.target);
+      this.controls.update();
+    }
+  }
+
+  pickInteractiveTarget(clientX: number, clientY: number): { kind: 'customer'; ticketId: string } | { kind: 'counter'; counterId: string } | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    this.pickNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pickNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pickNdc, this.camera);
+
+    const customerObjects: THREE.Object3D[] = [];
+    if (this.customerSystem) {
+      for (const child of this.scene.children) {
+        if (child.userData && typeof child.userData.ticketId === 'string') {
+          customerObjects.push(child);
+        }
+      }
+    }
+    if (customerObjects.length > 0) {
+      const hits = this.raycaster.intersectObjects(customerObjects, true);
+      for (const hit of hits) {
+        let cur: THREE.Object3D | null = hit.object;
+        while (cur) {
+          if (typeof cur.userData?.ticketId === 'string') {
+            return { kind: 'customer', ticketId: cur.userData.ticketId };
+          }
+          cur = cur.parent;
+        }
+      }
+    }
+
+    if (this.staffSystem) {
+      const counterStaffRoots: Array<{ counterId: string; root: THREE.Object3D }> = [];
+      for (const actor of this.staffSystem.actors) {
+        if (actor.location.kind === 'counter') {
+          counterStaffRoots.push({ counterId: actor.location.counterId, root: actor.container });
+        }
+      }
+      if (counterStaffRoots.length > 0) {
+        const hits = this.raycaster.intersectObjects(counterStaffRoots.map((c) => c.root), true);
+        if (hits.length > 0) {
+          let cur: THREE.Object3D | null = hits[0].object;
+          while (cur) {
+            const match = counterStaffRoots.find((c) => c.root === cur);
+            if (match) return { kind: 'counter', counterId: match.counterId };
+            cur = cur.parent;
+          }
+        }
+      }
+    }
+
+    if (this.raycaster.ray.intersectPlane(this.counterPlane, this.counterPlaneHit)) {
+      const { x, z } = this.counterPlaneHit;
+      if (z >= 0.8 && z <= 2.85) {
+        if (x >= -4.7 && x <= -0.2) return { kind: 'counter', counterId: 'counter_1' };
+        if (x >= 0.2 && x <= 4.7) return { kind: 'counter', counterId: 'counter_2' };
+      }
+    }
+    return null;
+  }
+
   update(dt: number, speedScale = 1): void {
     if (this.cameraTween) {
       const t = Math.min(1, (performance.now() - this.cameraTween.start) / this.cameraTween.duration);
-      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const e = 1 - Math.pow(1 - t, 4);
       this.camera.position.lerpVectors(this.cameraTween.fromPos, this.cameraTween.toPos, e);
       this.controls.target.lerpVectors(this.cameraTween.fromTarget, this.cameraTween.toTarget, e);
       this.camera.fov = this.cameraTween.fromFov + (this.cameraTween.toFov - this.cameraTween.fromFov) * e;
@@ -585,6 +684,12 @@ export class OfficeScene {
         this.controls.enabled = true;
         this.controls.update();
       }
+    } else if (this.titleIdleMode && !this.topMode && !this.manualOrbit) {
+      const sway = Math.sin(performance.now() * 0.00045) * 0.26;
+      this.camera.up.set(0, 1, 0);
+      this.camera.position.set(this.titleIdleBasePos.x + sway, this.titleIdleBasePos.y, this.titleIdleBasePos.z);
+      this.controls.target.set(this.titleIdleBaseTarget.x + sway * 0.3, this.titleIdleBaseTarget.y, this.titleIdleBaseTarget.z);
+      this.camera.lookAt(this.controls.target);
     } else if (this.controls.enabled) {
       this.controls.update();
     }

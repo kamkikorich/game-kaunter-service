@@ -1,4 +1,4 @@
-// Validates the first-run welcome screen and help overlay.
+// Validates the first-run full-screen welcome splash, slide-over menu, and help overlay.
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,6 +21,7 @@ const introBefore = await page.evaluate(() => ({
   paused: window.__OFFICE__.getStats().paused,
   focused: document.activeElement?.id,
   tab: window.__OFFICE__.getStats().tab,
+  panelCollapsed: document.querySelector('.panel').classList.contains('is-collapsed'),
   tabs: document.querySelectorAll('.tab').length,
 }));
 await page.screenshot({ path: join(QA_DIR, 'onboarding.png') });
@@ -30,12 +31,14 @@ const afterQueue = await page.evaluate(() => ({
   introVisible: !document.getElementById('intro').hidden,
   paused: window.__OFFICE__.getStats().paused,
   tab: window.__OFFICE__.getStats().tab,
-  activeTabLabel: document.querySelector('.tab.is-active')?.textContent?.trim(),
-  playLabel: document.getElementById('btn-play-label')?.textContent,
+  panelCollapsed: document.querySelector('.panel').classList.contains('is-collapsed'),
+  dockQueueVisible: !document.getElementById('dock-queue').hidden,
 }));
 await page.waitForTimeout(700);
 const simMoves = await page.evaluate(() => window.__OFFICE__.getSnapshot().time > 0);
-// Help overlay via the ? button
+// Open menu drawer -> Help overlay via ? button
+await page.click('#hud-btn-menu');
+await page.waitForTimeout(200);
 await page.click('#btn-help');
 await page.waitForTimeout(300);
 const helpOpen = await page.evaluate(() => ({
@@ -47,9 +50,7 @@ await page.keyboard.press('Escape');
 const afterEsc = await page.evaluate(() => ({
   helpVisible: !document.getElementById('help').hidden,
   panelCollapsed: document.querySelector('.panel').classList.contains('is-collapsed'),
-  focusId: document.activeElement?.id,
 }));
-// Escape with no overlay still collapses the console, and ? reopens help.
 await page.keyboard.press('?');
 await page.waitForTimeout(150);
 const helpViaKey = await page.evaluate(() => !document.getElementById('help').hidden);
@@ -57,8 +58,8 @@ await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 const panelAfterEscape = await page.evaluate(() => document.querySelector('.panel').classList.contains('is-collapsed'));
 console.log(JSON.stringify({ introBefore, afterQueue, simMoves, helpOpen, afterEsc, helpViaKey, panelAfterEscape, errors }, null, 1));
-const ok = introBefore.introVisible && introBefore.paused && introBefore.focused === 'intro-shift-choice' && introBefore.tab === 'explore' && introBefore.tabs === 4
-  && !afterQueue.introVisible && !afterQueue.paused && afterQueue.tab === 'queue' && simMoves
+const ok = introBefore.introVisible && introBefore.paused && introBefore.focused === 'intro-shift-choice' && introBefore.tab === 'explore' && introBefore.panelCollapsed && introBefore.tabs === 4
+  && !afterQueue.introVisible && !afterQueue.paused && afterQueue.tab === 'queue' && afterQueue.panelCollapsed && afterQueue.dockQueueVisible && simMoves
   && helpOpen.helpVisible && helpOpen.focusedInside && !afterEsc.helpVisible && !afterEsc.panelCollapsed && helpViaKey && panelAfterEscape && errors.length === 0;
 console.log('ONBOARDING_RESULT', ok ? 'PASS' : 'FAIL');
 await browser.close();

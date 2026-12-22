@@ -12,7 +12,7 @@ const newPage = async (url) => {
   await page.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
   return page;
 };
-const page = await newPage(base + '?autoplay=0&tab=queue&scenario=busy');
+const page = await newPage(base + '?autoplay=0&tab=queue&scenario=busy&panel=1');
 const initial = await page.evaluate(() => ({
   tab: window.__OFFICE__.getStats().tab,
   paused: window.__OFFICE__.getStats().paused,
@@ -69,7 +69,7 @@ await page.waitForFunction(() => window.__OFFICE__.getShiftState()?.phase === 'b
 const reEntered = await page.evaluate(() => ({ tab: window.__OFFICE__.getStats().tab, phase: window.__OFFICE__.getShiftState().phase, paused: window.__OFFICE__.getStats().paused }));
 await page.close();
 // Direct URL entry
-const direct = await newPage(base + '?tab=shift&difficulty=peak');
+const direct = await newPage(base + '?tab=shift&difficulty=peak&panel=1');
 const directState = await direct.evaluate(() => ({
   tab: window.__OFFICE__.getStats().tab, phase: window.__OFFICE__.getShiftState()?.phase ?? null,
   paused: window.__OFFICE__.getStats().paused, introHidden: document.getElementById('intro').hidden,

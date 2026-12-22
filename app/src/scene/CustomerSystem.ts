@@ -15,12 +15,12 @@ const YAW_SMOOTH = 10;
 const MAX_DT = 0.1;
 
 /** Floating mood chip geometry (world units) and canvas resolution. */
-const CHIP_WORLD_W = 0.62;
-const CHIP_WORLD_H = 0.27;
+const CHIP_WORLD_W = 0.42;
+const CHIP_WORLD_H = 0.18;
 const CHIP_W = 220;
 const CHIP_H = 96;
-const CHIP_Y_STANDING = 2.08;
-const CHIP_Y_SEATED = 1.52;
+const CHIP_Y_STANDING = 1.9;
+const CHIP_Y_SEATED = 1.44;
 
 type ChipMood = 'calm' | 'restless' | 'angry';
 
@@ -379,6 +379,7 @@ export class CustomerSystem {
     sprite.position.y = CHIP_Y_STANDING;
     sprite.renderOrder = 40;
     sprite.visible = false;
+    sprite.userData.ticketId = actor.id;
     actor.container.add(sprite);
     const chip: MoodChipState = { sprite, canvas, ctx, texture, sig: '', phase: (actor.arrivalOffset * 2.3) % (Math.PI * 2) };
     actor.moodChip = chip;
@@ -536,13 +537,14 @@ export class CustomerSystem {
         chip.sig = sig;
         this.drawStatusChip(chip, {
           number: ticket.number,
-          label: 'MASUK ↗',
+          label: '↗',
           color: '#7cc4fa',
-          bg: 'rgba(10, 24, 42, 0.86)',
+          bg: 'rgba(10, 24, 42, 0.84)',
         });
       }
       chip.sprite.visible = true;
-      chip.sprite.scale.set(CHIP_WORLD_W * 0.96, CHIP_WORLD_H * 0.96, 1);
+      (chip.sprite.material as THREE.SpriteMaterial).opacity = 0.9;
+      chip.sprite.scale.set(CHIP_WORLD_W * 0.78, CHIP_WORLD_H * 0.78, 1);
       return;
     }
     if (ticket.state === 'called') {
@@ -558,7 +560,8 @@ export class CustomerSystem {
         });
       }
       chip.sprite.visible = true;
-      chip.sprite.scale.set(CHIP_WORLD_W * 1.0, CHIP_WORLD_H * 1.0, 1);
+      (chip.sprite.material as THREE.SpriteMaterial).opacity = 0.96;
+      chip.sprite.scale.set(CHIP_WORLD_W * 0.84, CHIP_WORLD_H * 0.84, 1);
       return;
     }
     const walkingOut = ticket.state === 'leaving' && ticket.walkout;
@@ -568,13 +571,14 @@ export class CustomerSystem {
         chip.sig = sig;
         this.drawStatusChip(chip, {
           number: ticket.number,
-          label: '✓ KELUAR',
+          label: '✓',
           color: '#7bd0a5',
-          bg: 'rgba(10, 30, 24, 0.88)',
+          bg: 'rgba(10, 30, 24, 0.86)',
         });
       }
       chip.sprite.visible = true;
-      chip.sprite.scale.set(CHIP_WORLD_W * 0.96, CHIP_WORLD_H * 0.96, 1);
+      (chip.sprite.material as THREE.SpriteMaterial).opacity = 0.88;
+      chip.sprite.scale.set(CHIP_WORLD_W * 0.78, CHIP_WORLD_H * 0.78, 1);
       return;
     }
     const prioritized = ticket.priorityRank > 0;
@@ -592,8 +596,9 @@ export class CustomerSystem {
       });
     }
     chip.sprite.visible = true;
+    (chip.sprite.material as THREE.SpriteMaterial).opacity = mood === 'calm' ? 0.84 : mood === 'restless' ? 0.95 : 1;
     // Angry guests read louder: slightly bigger chip.
-    const targetScale = mood === 'angry' ? 1.18 : mood === 'restless' ? 1.06 : 0.92;
+    const targetScale = mood === 'angry' ? 1.12 : mood === 'restless' ? 0.98 : 0.84;
     chip.sprite.scale.set(CHIP_WORLD_W * targetScale, CHIP_WORLD_H * targetScale, 1);
   }
 
@@ -709,8 +714,7 @@ export class CustomerSystem {
       chip.sprite.position.y += (baseY + bob - chip.sprite.position.y) * Math.min(1, dt * 6);
       if (chip.sig.includes('|angry|')) {
         const pulse = 1 + Math.sin(now * 6.5 + chip.phase) * 0.05;
-        const grow = chip.sig.includes('|1|1') ? 1.18 : 1.18;
-        chip.sprite.scale.set(CHIP_WORLD_W * grow * pulse, CHIP_WORLD_H * grow * pulse, 1);
+        chip.sprite.scale.set(CHIP_WORLD_W * 1.12 * pulse, CHIP_WORLD_H * 1.12 * pulse, 1);
       }
     }
     for (const actor of this.actors.values()) {
