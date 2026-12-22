@@ -39,9 +39,12 @@ import {
   CAMPAIGN_DAYS,
   OFFICE_UPGRADES,
   applyCampaignToShiftConfig,
+  applyDailyToShiftConfig,
   buildCampaignScenario,
+  buildDailyScenario,
   buyUpgrade,
   campaignDayById,
+  dailyDateKey,
   defaultCampaignProgress,
   readCampaignProgress,
   recordCampaignShift,
@@ -50,6 +53,18 @@ import {
   type CampaignProgress,
   type UpgradeId,
 } from './game/campaign';
+import { buildShareSummary, shareScoreText } from './game/shareCard';
+import {
+  campaignDayText,
+  difficultyLabel as i18nDiffLabel,
+  normalizeLang,
+  readSavedLang,
+  saveLangPreference,
+  t,
+  traitText,
+  upgradeText,
+  type Lang,
+} from './i18n';
 import { pickGuestLine, pickStaffLine, staffTraitFor } from './game/staffTraits';
 import { SoundSystem } from './audio';
 import {
@@ -98,8 +113,12 @@ interface OfficeDebugApi {
   resolveAssist: (ticketId?: string) => { ok: boolean; message: string; scoreDelta?: number };
   resolveShiftMoment: (optionId: string) => { ok: boolean; message: string; quality?: string; scoreDelta?: number; patienceDelta?: number };
   setShiftDifficulty: (id: string) => void;
-  getCampaignState: () => { dayId: CampaignDayId; progress: CampaignProgress };
+  getCampaignState: () => { dayId: CampaignDayId; dailyMode: boolean; progress: CampaignProgress };
   setCampaignDay: (id: string) => void;
+  setDailyMode: (enabled: boolean) => void;
+  getLang: () => Lang;
+  setLang: (lang: string) => void;
+  getShareSummary: () => string | null;
   getEvents: (limit?: number) => SimEvent[];
   getStats: () => Record<string, unknown>;
   settle: (seconds?: number) => number;
@@ -137,8 +156,10 @@ const initialDayParam = params.get('day');
 let activeCampaignDayId: CampaignDayId = CAMPAIGN_DAYS.some((d) => d.id === initialDayParam)
   ? (initialDayParam as CampaignDayId)
   : 'day_1';
+let activeLang: Lang = 'ms';
+let dailyMode = params.get('mode') === 'daily';
 let campaignProgress: CampaignProgress = defaultCampaignProgress();
-let lastShiftReward: { coinsEarned: number; unlockedNewDay: CampaignDayId | null } | null = null;
+let lastShiftReward: { coinsEarned: number; unlockedNewDay: CampaignDayId | null; dailyBonus: number } | null = null;
 let scene: OfficeScene | null = null;
 let sim: QueueSimulation | null = null;
 let snapshot: QueueSnapshot | null = null;
@@ -376,12 +397,13 @@ function buildRosterList(): void {
       roleTag = staffLocation(s).label;
     }
     const trait = staffTraitFor(s.id);
+    const trTxt = traitText(trait.id, activeLang);
     return `
       <div class="roster-row" style="--i:${i}">
         <div class="avatar" aria-hidden="true">${esc(initialsFor(s.name))}</div>
         <div class="roster-main">
           <div class="roster-name">${esc(s.name)} <span class="badge-code">${esc(s.badge)}</span></div>
-          <div class="roster-role">${esc(s.role)} · ${esc(s.unit)} <span class="roster-trait">${esc(trait.icon)} ${esc(trait.label)}</span></div>
+          <div class="roster-role">${esc(s.role)} · ${esc(s.unit)} <span class="roster-trait">${esc(trait.icon)} ${esc(trTxt.label)}</span></div>
         </div>
         <div class="roster-loc">${esc(roleTag)}</div>
       </div>`;
@@ -521,18 +543,23 @@ function renderGuestPopover(): void {
     const matched = cv.expertise.includes(ticket.category);
     btn.classList.toggle('is-match', matched);
     const badge = btn.querySelector<HTMLElement>('[data-field="badge"]');
-    if (badge) badge.hidden = !matched;
+    if (badge) {
+      badge.hidden = !matched;
+      badge.textContent = t(activeLang, 'expert');
+    }
     const shortName = cv.staffName.replace(/^(Encik|Puan)\s+/i, '').split(/\s+/)[0] ?? cv.staffName;
     const sub = btn.querySelector<HTMLElement>('[data-field="staff"]');
-    if (sub) sub.textContent = ticket.preferredCounterId === counterId ? `${shortName} · Dipilih` : shortName;
+    if (sub) sub.textContent = ticket.preferredCounterId === counterId ? `${shortName} · ${t(activeLang, 'selected')}` : shortName;
   }
 
   const prioBtn = maybe<HTMLButtonElement>('dgp-prioritize');
   if (prioBtn) {
     const canPrio = ticket.state === 'waiting' && ticket.priorityRank === 0 && state.priorityLeft > 0 && !paused;
     prioBtn.disabled = !canPrio;
+    const prioTop = prioBtn.querySelector<HTMLElement>('.dgp-btn-top span');
+    if (prioTop) prioTop.textContent = `⚡ ${t(activeLang, 'prioritize')}`;
     const sub = prioBtn.querySelector<HTMLElement>('[data-field="budget"]');
-    if (sub) sub.textContent = ticket.priorityRank > 0 ? 'Diutamakan' : `${state.priorityLeft} baki`;
+    if (sub) sub.textContent = ticket.priorityRank > 0 ? t(activeLang, 'prioritized') : t(activeLang, 'left', { n: state.priorityLeft });
   }
 }
 
@@ -657,7 +684,7 @@ function handleResolveAssist(ticketId?: string): void {
       key: `assist:${guestTicketId}`,
       speaker: 'guest',
       tone: 'happy',
-      text: pickGuestLine('assist', shiftCombo),
+      text: pickGuestLine('assist', shiftCombo, activeLang),
       anchor: () => scene?.customerSystem?.getActorWorldPosition(guestTicketId) ?? null,
       interactive: true,
     });
@@ -701,7 +728,7 @@ function handleRouteGuest(ticketId: string, counterId: string): void {
       key: `triage:${ticketId}`,
       speaker: 'guest',
       tone: 'happy',
-      text: pickGuestLine('triage', shiftCombo),
+      text: pickGuestLine('triage', shiftCombo, activeLang),
       anchor: () => scene?.customerSystem?.getActorWorldPosition(ticketId) ?? null,
       interactive: true,
     });
@@ -736,9 +763,12 @@ function renderSwapPopover(): void {
   }
   pop.hidden = false;
   const title = maybe('dsp-title');
-  if (title) title.textContent = `Ganti ${cv.label} · ${cv.role === 'officer' ? 'Pegawai' : 'Kerani'}`;
+  if (title) {
+    const roleText = cv.role === 'officer' ? t(activeLang, 'officer') : t(activeLang, 'clerk');
+    title.textContent = t(activeLang, 'swapCounterTitle', { label: cv.label, role: roleText });
+  }
   const turns = maybe('dsp-turns');
-  if (turns) turns.textContent = `${state.rotationsLeft} tukar`;
+  if (turns) turns.textContent = t(activeLang, 'swapsLeft', { n: state.rotationsLeft });
   const list = maybe('dsp-list');
   if (!list) return;
   const staminaMap = new Map(state.staff.map((s) => [s.id, Math.round(s.stamina)]));
@@ -747,11 +777,13 @@ function renderSwapPopover(): void {
     .map((o) => {
       const exp = o.expertise.length ? o.expertise.map((cat) => SHIFT_EXP_LETTER[cat] ?? '?').join('') : '–';
       const stam = staminaMap.get(o.id) ?? 100;
-      const traitHtml = o.trait ? `<span class="dsp-trait">${esc(o.trait.icon)} ${esc(o.trait.short)}</span>` : '';
+      const traitHtml = o.trait
+        ? `<span class="dsp-trait">${esc(o.trait.icon)} ${esc(traitText(o.trait.id, activeLang).short)}</span>`
+        : '';
       return `<button class="dsp-item" type="button" data-swap-staff="${esc(o.id)}"${canAct ? '' : ' disabled'}>
         <span class="dsp-item-top"><span>${esc(o.shortName)}</span><span class="dsp-exp">${esc(exp)}</span></span>
         ${traitHtml}
-        <span class="dsp-item-meta"><span>Tenaga</span><strong class="mono">${stam}%</strong></span>
+        <span class="dsp-item-meta"><span>${esc(t(activeLang, 'energy'))}</span><strong class="mono">${stam}%</strong></span>
       </button>`;
     })
     .join('');
@@ -802,12 +834,20 @@ function bindMobilePanelControls(): void {
   });
   maybe('end-replay')?.addEventListener('click', () => {
     hideOverlay('shift-end-modal', false);
-    if (lastShiftReward?.unlockedNewDay) {
+    if (!dailyMode && lastShiftReward?.unlockedNewDay) {
       activeCampaignDayId = lastShiftReward.unlockedNewDay;
       lastShiftReward = null;
       initializeShiftSimulation();
     }
     startShift();
+  });
+  maybe('end-share')?.addEventListener('click', async () => {
+    const summary = buildCurrentShareSummary();
+    if (!summary) return;
+    const url = currentShareUrl();
+    const outcome = await shareScoreText({ title: 'PERKESO Keningau 3D', text: summary, url });
+    if (outcome === 'copied') showMomentToast(t(activeLang, 'copiedToast'), 'best');
+    else if (outcome === 'failed') showMomentToast(t(activeLang, 'shareFailedToast'), 'poor');
   });
   maybe('end-details')?.addEventListener('click', () => {
     hideOverlay('shift-end-modal', false);
@@ -1236,38 +1276,165 @@ function shiftStorage(): Storage | null {
   }
 }
 
+function currentShareUrl(): string {
+  try {
+    return `${window.location.origin}${window.location.pathname}`;
+  } catch {
+    return 'https://kamkikorich.github.io/game-kaunter-service/';
+  }
+}
+
+function buildCurrentShareSummary(): string | null {
+  const result = shiftGame?.getState().result;
+  if (!result) return null;
+  const dayText = campaignDayText(activeCampaignDayId, activeLang);
+  const modeLabel = dailyMode ? `📅 ${t(activeLang, 'dailyBadge')} ${dailyDateKey()}` : dayText.short;
+  return buildShareSummary({
+    lang: activeLang,
+    modeLabel,
+    difficultyLabel: i18nDiffLabel(activeShiftDifficultyId, activeLang),
+    result,
+    url: currentShareUrl(),
+  });
+}
+
+function setLanguage(langInput: string): void {
+  const next = normalizeLang(langInput);
+  if (!next) return;
+  activeLang = next;
+  saveLangPreference(next, shiftStorage());
+  applyLanguageUi();
+}
+
+function toggleLanguage(): void {
+  sounds.play('click');
+  haptic(8);
+  setLanguage(activeLang === 'ms' ? 'en' : 'ms');
+}
+
+function applyLanguageUi(): void {
+  document.documentElement.lang = activeLang;
+  const langLabel = activeLang === 'ms' ? 'BM · EN' : 'EN · BM';
+  const introLangBtn = maybe('intro-lang-btn');
+  if (introLangBtn) introLangBtn.textContent = langLabel;
+  const panelLangBtn = maybe('panel-lang-btn');
+  if (panelLangBtn) panelLangBtn.textContent = langLabel;
+  const setText = (id: string, key: string) => {
+    const el = maybe(id);
+    if (el) el.textContent = t(activeLang, key);
+  };
+  setText('intro-tagline', 'tagline');
+  setText('intro-shift-choice', 'playNow');
+  setText('intro-explore-choice', 'explore3d');
+  setText('intro-queue-choice', 'queueDemo');
+  const introLegal = document.querySelector<HTMLElement>('.intro-legal');
+  if (introLegal) introLegal.textContent = t(activeLang, 'legal');
+  setText('end-shop', 'upgradesBtn');
+  setText('end-details', 'detailsBtn');
+  setText('end-share', 'shareBtn');
+  setText('btn-panel-collapse', 'closeMenu');
+  setText('dock-cutaway-btn', 'roof');
+  setText('shop-title', 'shopTitle');
+  const shopKicker = document.querySelector<HTMLElement>('#shop-modal .intro-kicker');
+  if (shopKicker) shopKicker.textContent = t(activeLang, 'shopKicker');
+  const shopNote = document.querySelector<HTMLElement>('#shop-modal .shop-note');
+  if (shopNote) shopNote.textContent = t(activeLang, 'shopNote');
+  const helpKicker = document.querySelector<HTMLElement>('#help .intro-kicker');
+  if (helpKicker) helpKicker.textContent = t(activeLang, 'helpKicker');
+  setText('help-title', 'helpTitle');
+  setText('help-close-2', 'close');
+  setText('help-replay-tutorial', 'replayTutorial');
+  setText('help-open-queue', 'queueDemo');
+  setText('help-open-shift', 'startShift');
+  const helpArticles = document.querySelectorAll<HTMLElement>('#help .help-grid article');
+  if (helpArticles[0]) {
+    const h3 = helpArticles[0].querySelector('h3');
+    if (h3) h3.textContent = t(activeLang, 'helpGoalTitle');
+  }
+  if (helpArticles[1]) {
+    const h3 = helpArticles[1].querySelector('h3');
+    const p = helpArticles[1].querySelector('p');
+    if (h3) h3.textContent = t(activeLang, 'helpControlsTitle');
+    if (p) p.innerHTML = t(activeLang, 'helpControlsBody');
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((btn) => {
+    const id = btn.dataset.difficulty as ShiftDifficultyId;
+    btn.textContent = i18nDiffLabel(id, activeLang);
+  });
+  const dockStart = maybe('dock-start-shift');
+  if (dockStart) dockStart.textContent = t(activeLang, 'startShift');
+  renderCampaignUi();
+  buildRosterList();
+  if (shiftGame) renderShiftUI();
+}
+
 function buildShiftScenario() {
+  if (dailyMode) return buildDailyScenario(scenarioById('shift'), dailyDateKey(), campaignProgress.upgrades);
   return buildCampaignScenario(scenarioById('shift'), activeCampaignDayId, campaignProgress.upgrades);
 }
 
 function buildShiftConfig(): ShiftGameConfig {
+  if (dailyMode) return applyDailyToShiftConfig(currentShiftDifficulty().config, dailyDateKey(), campaignProgress.upgrades);
   return applyCampaignToShiftConfig(currentShiftDifficulty().config, activeCampaignDayId, campaignProgress.upgrades);
 }
 
 function renderCampaignUi(): void {
   const day = campaignDayById(activeCampaignDayId);
+  const dayTxt = campaignDayText(day.id, activeLang);
+  const todayKey = dailyDateKey();
+  const dailyDone = Boolean(campaignProgress.dailyBest && campaignProgress.dailyBest.dateKey === todayKey);
   const host = maybe('intro-campaign');
   if (host) {
     host.innerHTML = CAMPAIGN_DAYS.map((d) => {
       const unlocked = d.index <= campaignProgress.unlockedDay;
-      const active = d.id === day.id;
+      const active = !dailyMode && d.id === day.id;
       const stars = campaignProgress.dayStars[d.id] ?? 0;
+      const dTxt = campaignDayText(d.id, activeLang);
       const starText = unlocked ? (stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '•••') : '🔒';
-      return `<button class="day-pill${active ? ' is-active' : ''}${unlocked ? '' : ' is-locked'}" type="button" data-campaign-day="${d.id}"${unlocked ? '' : ' disabled'} title="${esc(d.title)}">
-        <span>${esc(d.short)}</span>
+      return `<button class="day-pill${active ? ' is-active' : ''}${unlocked ? '' : ' is-locked'}" type="button" data-campaign-day="${d.id}"${unlocked ? '' : ' disabled'} title="${esc(dTxt.title)}">
+        <span>${esc(dTxt.short)}</span>
         <span class="day-pill-stars" aria-hidden="true">${starText}</span>
       </button>`;
     }).join('');
   }
+  const dailyBtn = maybe('intro-daily-btn');
+  if (dailyBtn) {
+    dailyBtn.classList.toggle('is-active', dailyMode);
+    dailyBtn.classList.toggle('is-done', dailyDone);
+    dailyBtn.setAttribute('aria-pressed', dailyMode ? 'true' : 'false');
+  }
+  const dailyLbl = maybe('intro-daily-label');
+  if (dailyLbl) dailyLbl.textContent = dailyDone ? `${t(activeLang, 'dailyBadge')} ✓` : t(activeLang, 'dailyBadge');
+  const dailyDate = maybe('intro-daily-date');
+  if (dailyDate) dailyDate.textContent = todayKey.slice(5);
   const note = maybe('intro-day-note');
-  if (note) note.textContent = `Hari ${day.index} · ${day.title} — ${day.tagline}`;
+  if (note) {
+    if (dailyMode) {
+      note.textContent = dailyDone
+        ? `${t(activeLang, 'dailyBadge')} · ${todayKey} — ${t(activeLang, 'dailyDone')} (★${campaignProgress.dailyBest!.stars} · ${campaignProgress.dailyBest!.score.toLocaleString('en-US')})`
+        : `${t(activeLang, 'dailyBadge')} · ${todayKey} — ${t(activeLang, 'dailyTagline')}`;
+    } else {
+      note.textContent = `${t(activeLang, 'dayPrefix')} ${day.index} · ${dayTxt.title} — ${dayTxt.tagline}`;
+    }
+  }
   const introCoins = maybe('intro-coins');
   if (introCoins) introCoins.textContent = String(campaignProgress.coins);
   const dayBadge = maybe('hud-day-badge');
-  if (dayBadge) dayBadge.textContent = day.short;
+  if (dayBadge) dayBadge.textContent = dailyMode ? '📅' : dayTxt.short;
   const shopCoins = maybe('shop-coins');
   if (shopCoins) shopCoins.textContent = `🪙 ${campaignProgress.coins}`;
+  renderShopCareer();
   renderShopList();
+}
+
+function renderShopCareer(): void {
+  const host = maybe('shop-career');
+  if (!host) return;
+  host.innerHTML = `
+    <div class="career-stat"><span class="career-stat-val mono">${campaignProgress.totalShiftsPlayed}</span><span class="career-stat-lbl">${esc(t(activeLang, 'careerShifts'))}</span></div>
+    <div class="career-stat"><span class="career-stat-val mono">${campaignProgress.totalGuestsServed}</span><span class="career-stat-lbl">${esc(t(activeLang, 'careerServed'))}</span></div>
+    <div class="career-stat"><span class="career-stat-val mono">${campaignProgress.bestScore.toLocaleString('en-US')}</span><span class="career-stat-lbl">${esc(t(activeLang, 'careerBest'))}</span></div>
+  `;
 }
 
 function renderShopList(): void {
@@ -1278,22 +1445,38 @@ function renderShopList(): void {
     const isMax = lvl >= u.maxLevel;
     const cost = isMax ? 0 : u.costs[lvl];
     const canBuy = !isMax && campaignProgress.coins >= cost;
+    const uTxt = upgradeText(u.id, activeLang);
     const pips = Array.from({ length: u.maxLevel }, (_, i) => `<span class="shop-pip${i < lvl ? ' is-on' : ''}"></span>`).join('');
     return `<div class="shop-item">
       <div class="shop-icon" aria-hidden="true">${u.icon}</div>
       <div class="shop-info">
-        <div class="shop-item-title">${esc(u.title)}</div>
-        <div class="shop-item-desc">${esc(u.effectLabel)}</div>
+        <div class="shop-item-title">${esc(uTxt.title)}</div>
+        <div class="shop-item-desc">${esc(uTxt.effectLabel)}</div>
         <div class="shop-pips">${pips}<span class="shop-val">${esc(u.valuesLabel[lvl])}</span></div>
       </div>
-      <button class="shop-buy-btn mono" type="button" data-buy-upgrade="${u.id}"${canBuy ? '' : ' disabled'}>${isMax ? 'MAKS' : `🪙 ${cost}`}</button>
+      <button class="shop-buy-btn mono" type="button" data-buy-upgrade="${u.id}"${canBuy ? '' : ' disabled'}>${isMax ? esc(t(activeLang, 'maxLabel')) : `🪙 ${cost}`}</button>
     </div>`;
   }).join('');
+}
+
+function setDailyMode(enabled: boolean): void {
+  dailyMode = enabled;
+  if (shiftGame?.phase === 'running') {
+    renderCampaignUi();
+    return;
+  }
+  if (sim?.scenario.id === 'shift') {
+    initializeShiftSimulation();
+    renderQueueUI();
+    renderShiftUI();
+  }
+  renderCampaignUi();
 }
 
 function selectCampaignDay(dayId: string): void {
   const def = campaignDayById(dayId);
   if (def.index > campaignProgress.unlockedDay) return;
+  dailyMode = false;
   activeCampaignDayId = def.id;
   if (shiftGame?.phase === 'running') {
     renderCampaignUi();
@@ -1334,6 +1517,13 @@ function bindCampaignControls(): void {
     haptic(10);
     selectCampaignDay(btn.dataset.campaignDay ?? 'day_1');
   });
+  maybe('intro-daily-btn')?.addEventListener('click', () => {
+    sounds.play('click');
+    haptic(10);
+    setDailyMode(!dailyMode);
+  });
+  maybe('intro-lang-btn')?.addEventListener('click', () => toggleLanguage());
+  maybe('panel-lang-btn')?.addEventListener('click', () => toggleLanguage());
   maybe('intro-shop-btn')?.addEventListener('click', () => {
     sounds.play('click');
     renderCampaignUi();
@@ -1358,6 +1548,7 @@ function bindCampaignControls(): void {
 function loadShiftRecords(): void {
   shiftRecords = readShiftRecords(shiftStorage());
   campaignProgress = readCampaignProgress(shiftStorage());
+  activeLang = normalizeLang(params.get('lang')) ?? readSavedLang(shiftStorage()) ?? 'ms';
 }
 
 function formatShiftRecord(record: ShiftRecord | undefined): string {
@@ -1367,14 +1558,14 @@ function formatShiftRecord(record: ShiftRecord | undefined): string {
   return `${stars} · tenaga min ${record.minCounterEnergy}% · purata ${avg}`;
 }
 
-/** Persist a new local best + campaign coins/unlock after any finished shift. */
+/** Persist a new local best + campaign coins/unlock/daily/career stats after any finished shift. */
 function recordShiftCompletion(): void {
   if (!shiftGame) return;
   const result = shiftGame.getState().result;
   if (!result) return;
-  const camp = recordCampaignShift(campaignProgress, activeCampaignDayId, result);
+  const camp = recordCampaignShift(campaignProgress, activeCampaignDayId, result, dailyMode ? dailyDateKey() : null);
   campaignProgress = camp.progress;
-  lastShiftReward = { coinsEarned: camp.coinsEarned, unlockedNewDay: camp.unlockedNewDay };
+  lastShiftReward = { coinsEarned: camp.coinsEarned, unlockedNewDay: camp.unlockedNewDay, dailyBonus: camp.dailyBonus };
   saveCampaignProgress(campaignProgress, shiftStorage());
   renderCampaignUi();
   if (!result.passed) return;
@@ -1625,7 +1816,7 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
       key: `swap:${counterId}`,
       speaker: 'staff',
       tone: 'normal',
-      text: pickStaffLine('swap_in', trait.id, counterId === 'counter_2' ? 'K2' : 'K1', shiftXp),
+      text: pickStaffLine('swap_in', trait.id, counterId === 'counter_2' ? 'K2' : 'K1', shiftXp, activeLang),
       anchor: () => scene?.staffSystem?.getCounterStaffWorldPosition(counterId) ?? null,
       interactive: true,
     });
@@ -2134,7 +2325,7 @@ function updateShiftObjectives(state: ShiftState, cfg: ShiftGameConfig): void {
           key: `tired:${cv.id}`,
           speaker: 'staff',
           tone: 'angry',
-          text: pickStaffLine('tired', cv.trait?.id ?? 'tenang', cv.id === 'counter_2' ? 'K2' : 'K1', Math.round(cv.stamina)),
+          text: pickStaffLine('tired', cv.trait?.id ?? 'tenang', cv.id === 'counter_2' ? 'K2' : 'K1', Math.round(cv.stamina), activeLang),
           anchor: () => scene?.staffSystem?.getCounterStaffWorldPosition(cv.id) ?? null,
         });
       }
@@ -2173,12 +2364,12 @@ function updateShiftObjectives(state: ShiftState, cfg: ShiftGameConfig): void {
       prioBtn.dataset.state = 'triage';
       prioBtn.disabled = paused;
       if (lbl) lbl.textContent = `${unrouted.number} (${catLetter})`;
-      if (bdg) bdg.textContent = 'Arah';
+      if (bdg) bdg.textContent = t(activeLang, 'route');
       if (fill) fill.style.width = `${Math.max(0, Math.min(100, unrouted.patience))}%`;
     } else {
       prioBtn.dataset.state = 'calm';
       prioBtn.disabled = true;
-      if (lbl) lbl.textContent = state.waiting > 0 ? `Giliran ${state.waiting}` : 'Tenang';
+      if (lbl) lbl.textContent = state.waiting > 0 ? t(activeLang, 'queueCount', { n: state.waiting }) : t(activeLang, 'calm');
       if (bdg) bdg.textContent = `⚡${state.priorityLeft}`;
       if (fill) fill.style.width = '100%';
     }
@@ -2509,7 +2700,7 @@ function hearShiftEvents(): void {
               key: `call:${e.counterId}`,
               speaker: 'staff',
               tone: 'normal',
-              text: pickStaffLine('call', trait.id, cShort, e.id),
+              text: pickStaffLine('call', trait.id, cShort, e.id, activeLang),
               anchor: () => scene?.staffSystem?.getCounterStaffWorldPosition(e.counterId!) ?? null,
             });
           }
@@ -2522,7 +2713,7 @@ function hearShiftEvents(): void {
               key: `restless:${e.ticketId}`,
               speaker: 'guest',
               tone: 'normal',
-              text: pickGuestLine('restless', e.id),
+              text: pickGuestLine('restless', e.id, activeLang),
               anchor: () => scene?.customerSystem?.getActorWorldPosition(e.ticketId!) ?? null,
             });
           }
@@ -2534,7 +2725,7 @@ function hearShiftEvents(): void {
               key: `angry:${e.ticketId}`,
               speaker: 'guest',
               tone: 'angry',
-              text: pickGuestLine('angry', e.id),
+              text: pickGuestLine('angry', e.id, activeLang),
               anchor: () => scene?.customerSystem?.getActorWorldPosition(e.ticketId!) ?? null,
             });
           }
@@ -2583,7 +2774,7 @@ function hearShiftEvents(): void {
               key: `done:${e.counterId}`,
               speaker: 'staff',
               tone: 'normal',
-              text: pickStaffLine('complete', trait.id, e.counterId === 'counter_2' ? 'K2' : 'K1', completeSpeechFlip),
+              text: pickStaffLine('complete', trait.id, e.counterId === 'counter_2' ? 'K2' : 'K1', completeSpeechFlip, activeLang),
               anchor: () => scene?.staffSystem?.getCounterStaffWorldPosition(e.counterId!) ?? null,
             });
           } else if (e.ticketId) {
@@ -2591,7 +2782,7 @@ function hearShiftEvents(): void {
               key: `happy:${e.ticketId}`,
               speaker: 'guest',
               tone: 'happy',
-              text: pickGuestLine('happy', completeSpeechFlip),
+              text: pickGuestLine('happy', completeSpeechFlip, activeLang),
               anchor: () => scene?.customerSystem?.getActorWorldPosition(e.ticketId!) ?? null,
             });
           }
@@ -2608,24 +2799,24 @@ function renderShiftEndModal(result: ShiftResult, difficultyLabel: string): void
   const modal = maybe('shift-end-modal');
   if (!modal) return;
   const kicker = maybe('end-kicker');
-  if (kicker) kicker.textContent = difficultyLabel;
+  if (kicker) kicker.textContent = dailyMode ? `📅 ${t(activeLang, 'dailyBadge')} · ${i18nDiffLabel(activeShiftDifficultyId, activeLang)}` : i18nDiffLabel(activeShiftDifficultyId, activeLang);
   const title = maybe('end-title');
-  if (title) title.textContent = result.passed ? 'Syif Lulus' : 'Belum Lulus';
+  if (title) title.textContent = result.passed ? t(activeLang, 'shiftPassed') : t(activeLang, 'shiftFailed');
   const starsEl = maybe('end-stars');
   if (starsEl) {
     starsEl.innerHTML = [1, 2, 3]
       .map((n) => `<span${n <= result.stars ? '' : ' class="is-empty"'}>★</span>`)
       .join('');
-    starsEl.setAttribute('aria-label', `${result.stars} daripada 3 bintang`);
+    starsEl.setAttribute('aria-label', `${result.stars} / 3`);
   }
   const scoreEl = maybe('end-score');
   if (scoreEl) scoreEl.textContent = `${Math.max(0, Math.round(result.score.total)).toLocaleString('en-US')} PTS`;
   const goalsEl = maybe('end-goals');
   if (goalsEl) {
     goalsEl.innerHTML = `
-      <span class="end-goal-pill" data-ok="${result.served >= result.targetServed ? 1 : 0}">Layani ${result.served}/${result.targetServed}</span>
-      <span class="end-goal-pill" data-ok="${result.minCounterEnergy >= result.energyRequired ? 1 : 0}">Tenaga ${result.minCounterEnergy}%</span>
-      <span class="end-goal-pill" data-ok="${result.walkouts <= result.walkoutsAllowed ? 1 : 0}">Marah ${result.walkouts}/${result.walkoutsAllowed}</span>`;
+      <span class="end-goal-pill" data-ok="${result.served >= result.targetServed ? 1 : 0}">${esc(t(activeLang, 'servedShort', { a: result.served, b: result.targetServed }))}</span>
+      <span class="end-goal-pill" data-ok="${result.minCounterEnergy >= result.energyRequired ? 1 : 0}">${esc(t(activeLang, 'energyShort', { a: Math.round(result.minCounterEnergy) }))}</span>
+      <span class="end-goal-pill" data-ok="${result.walkouts <= result.walkoutsAllowed ? 1 : 0}">${esc(t(activeLang, 'walkoutsShort', { a: result.walkouts, b: result.walkoutsAllowed }))}</span>`;
   }
   const medalsEl = maybe('end-medals');
   if (medalsEl) {
@@ -2637,16 +2828,19 @@ function renderShiftEndModal(result: ShiftResult, difficultyLabel: string): void
     const parts: string[] = [];
     if (lastShiftReward) {
       parts.push(`<span class="end-reward-pill mono">+🪙 ${lastShiftReward.coinsEarned}</span>`);
-      if (lastShiftReward.unlockedNewDay) {
-        const nextDay = campaignDayById(lastShiftReward.unlockedNewDay);
-        parts.push(`<span class="end-reward-pill is-unlock">🔓 ${esc(nextDay.short)} · ${esc(nextDay.title)}</span>`);
+      if (lastShiftReward.dailyBonus > 0) {
+        parts.push(`<span class="end-reward-pill is-unlock">📅 +${lastShiftReward.dailyBonus}</span>`);
+      }
+      if (!dailyMode && lastShiftReward.unlockedNewDay) {
+        const nextDayTxt = campaignDayText(lastShiftReward.unlockedNewDay, activeLang);
+        parts.push(`<span class="end-reward-pill is-unlock">🔓 ${esc(nextDayTxt.short)} · ${esc(nextDayTxt.title)}</span>`);
       }
     }
     rewardEl.innerHTML = parts.join('');
   }
   const replayBtn = maybe('end-replay');
   if (replayBtn) {
-    replayBtn.textContent = lastShiftReward?.unlockedNewDay ? 'Hari Seterusnya →' : 'Main Lagi';
+    replayBtn.textContent = !dailyMode && lastShiftReward?.unlockedNewDay ? t(activeLang, 'nextDay') : t(activeLang, 'playAgain');
   }
   if (panelCollapsed && modal.hidden) openOverlay('shift-end-modal');
 }
@@ -2668,7 +2862,7 @@ function renderShiftUI(): void {
       rushAnnounced = true;
       sounds.play('rush');
       haptic([18, 35, 18]);
-      showCallBanner('🔥 30 SAAT TERAKHIR!');
+      showCallBanner(t(activeLang, 'rushBanner'));
     }
     if (isFinalTen) {
       const sec = Math.ceil(state.remainingSeconds);
@@ -3102,7 +3296,7 @@ async function boot(): Promise<void> {
   }
   setSpeed(initialSpeed);
   loadShiftRecords();
-  renderCampaignUi();
+  applyLanguageUi();
   applyShiftConfigTexts(currentShiftDifficulty());
 
   sim = new QueueSimulation(scenarioId === 'shift' ? buildShiftScenario() : scenarioById(scenarioId), simConfig);
@@ -3202,7 +3396,7 @@ async function boot(): Promise<void> {
       sounds.resumeFromBackground();
       if (autoPausedByVisibility) {
         autoPausedByVisibility = false;
-        showMomentToast('⏸ Syif dijeda sebentar — tekan ▶ untuk sambung', 'ok');
+        showMomentToast(t(activeLang, 'pausedToast'), 'ok');
       }
     }
   });
@@ -3455,8 +3649,21 @@ function buildDebugApi(): OfficeDebugApi {
       return result;
     },
     setShiftDifficulty: (id) => selectShiftDifficulty(id),
-    getCampaignState: () => ({ dayId: activeCampaignDayId, progress: { ...campaignProgress, dayStars: { ...campaignProgress.dayStars }, upgrades: { ...campaignProgress.upgrades } } }),
+    getCampaignState: () => ({
+      dayId: activeCampaignDayId,
+      dailyMode,
+      progress: {
+        ...campaignProgress,
+        dayStars: { ...campaignProgress.dayStars },
+        upgrades: { ...campaignProgress.upgrades },
+        dailyBest: campaignProgress.dailyBest ? { ...campaignProgress.dailyBest } : null,
+      },
+    }),
     setCampaignDay: (id) => selectCampaignDay(id),
+    setDailyMode: (enabled) => setDailyMode(enabled),
+    getLang: () => activeLang,
+    setLang: (lang) => setLanguage(lang),
+    getShareSummary: () => buildCurrentShareSummary(),
     getEvents: (limit = 12) => sim!.getEvents(limit),
     getStats: () => ({
       ready,

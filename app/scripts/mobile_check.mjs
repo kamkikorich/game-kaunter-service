@@ -49,12 +49,29 @@ const intro = await page.evaluate(() => {
 });
 await page.screenshot({ path: join(QA_DIR, 'mobile_intro.png') });
 
+// Test Daily Challenge toggle & bilingual BM/EN switch on intro
+await page.click('#intro-daily-btn');
+await page.waitForTimeout(150);
+const dailyActive = await page.evaluate(() => window.__OFFICE__.getCampaignState().dailyMode === true && document.getElementById('intro-daily-btn').classList.contains('is-active'));
+await page.click('#intro-lang-btn');
+await page.waitForTimeout(200);
+const langEn = await page.evaluate(() => ({
+  htmlLang: document.documentElement.lang,
+  playText: document.getElementById('intro-shift-choice')?.textContent ?? '',
+}));
+await page.screenshot({ path: join(QA_DIR, 'mobile_intro_en.png') });
+await page.click('#intro-lang-btn');
+await page.click('#intro-daily-btn');
+await page.waitForTimeout(150);
+
 // Open Upgrade Shop modal from intro and capture mobile_shop.png
 await page.click('#intro-shop-btn');
 await page.waitForTimeout(250);
 const shopCheck = await page.evaluate(() => ({
   visible: !document.getElementById('shop-modal').hidden,
   upgrades: document.querySelectorAll('#shop-list .shop-item').length,
+  careerStats: document.querySelectorAll('#shop-career .career-stat').length,
+  hasShareBtn: Boolean(document.getElementById('end-share')),
 }));
 await page.screenshot({ path: join(QA_DIR, 'mobile_shop.png') });
 await page.click('#shop-close');
@@ -290,9 +307,9 @@ const desktopShift = await deskPage.evaluate(() => ({
 await deskPage.screenshot({ path: join(QA_DIR, 'desktop_shift.png') });
 await deskPage.close();
 
-console.log(JSON.stringify({ intro, shopCheck, shiftPortrait, swapOpen, swapClosed, speechAfterSwap, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, rushActive, upgradesCheck, desktopShift, errors }, null, 2));
+console.log(JSON.stringify({ intro, dailyActive, langEn, shopCheck, shiftPortrait, swapOpen, swapClosed, speechAfterSwap, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, rushActive, upgradesCheck, desktopShift, errors }, null, 2));
 
-const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && intro.dayPills === 5 && shopCheck.visible && shopCheck.upgrades === 4 && !intro.overflowX && Math.abs(intro.camX) < 0.35 && intro.fov <= 68.5
+const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && intro.dayPills === 5 && dailyActive && langEn.htmlLang === 'en' && langEn.playText.includes('Play Now') && shopCheck.visible && shopCheck.upgrades === 4 && shopCheck.careerStats === 3 && shopCheck.hasShareBtn && !intro.overflowX && Math.abs(intro.camX) < 0.35 && intro.fov <= 68.5
   && !shiftPortrait.overflowX && shiftPortrait.panelCollapsed && shiftPortrait.dockVisible && shiftPortrait.hudVisible && !shiftPortrait.tutorialAutoOpened
   && Math.abs(shiftPortrait.camX) < 0.05 && shiftPortrait.fov <= 68.5
   && shiftPortrait.dockBottomHeight <= 90

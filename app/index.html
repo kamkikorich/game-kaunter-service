@@ -183,7 +183,10 @@
       <aside class="panel glass is-collapsed" aria-label="Menu &amp; tetapan">
         <div class="sheet-bar" id="sheet-bar">
           <span class="drawer-title">Menu</span>
-          <button class="sheet-minimize" id="btn-panel-collapse" type="button" aria-label="Tutup menu">Tutup ×</button>
+          <div class="sheet-bar-actions">
+            <button id="panel-lang-btn" class="lang-toggle-btn lang-toggle-sm" type="button" aria-label="Switch language">BM · EN</button>
+            <button class="sheet-minimize" id="btn-panel-collapse" type="button" aria-label="Tutup menu">Tutup ×</button>
+          </div>
         </div>
         <div class="tabbar">
           <nav class="tabs" role="tablist" aria-label="Console sections">
@@ -473,12 +476,14 @@
         <section class="intro-bottom" role="dialog" aria-modal="true" aria-labelledby="intro-title">
           <div class="intro-brand-row">
             <div class="brand-mark" aria-hidden="true"><span></span></div>
-            <div>
+            <div class="intro-brand-text">
               <h2 id="intro-title">PERKESO Keningau</h2>
-              <p class="intro-tagline">Simulasi Kaunter 3D</p>
+              <p class="intro-tagline" id="intro-tagline">Simulasi Kaunter 3D</p>
             </div>
+            <button id="intro-lang-btn" class="lang-toggle-btn" type="button" aria-label="Switch language">BM · EN</button>
           </div>
           <div id="intro-campaign" class="intro-campaign-row" role="group" aria-label="Pilih hari kempen"></div>
+          <button id="intro-daily-btn" class="daily-pill" type="button" aria-pressed="false">📅 <span id="intro-daily-label">Harian</span> · <span id="intro-daily-date" class="mono"></span></button>
           <p id="intro-day-note" class="intro-day-note">Hari 1 · Pagi Pembukaan</p>
           <div id="intro-difficulty" class="intro-diff-row" role="group" aria-label="Pilih tahap"></div>
           <div class="intro-actions">
@@ -504,10 +509,13 @@
           <div class="end-goals" id="end-goals"></div>
           <div class="end-medals" id="end-medals"></div>
           <div id="end-difficulty" class="end-diff-row" role="group" aria-label="Pilih tahap"></div>
-          <div class="end-actions end-actions-3">
-            <button class="btn btn-primary" id="end-replay" type="button">Main Lagi</button>
-            <button class="btn" id="end-shop" type="button">🏪 Naik Taraf</button>
-            <button class="btn" id="end-details" type="button">Butiran</button>
+          <div class="end-actions-stack">
+            <button class="btn btn-primary end-replay-full" id="end-replay" type="button">Main Lagi</button>
+            <div class="end-sub-actions">
+              <button class="btn" id="end-share" type="button">📤 Kongsi</button>
+              <button class="btn" id="end-shop" type="button">🏪 Naik Taraf</button>
+              <button class="btn" id="end-details" type="button">Butiran</button>
+            </div>
           </div>
         </section>
       </div>
@@ -525,6 +533,7 @@
               <button class="overlay-close" id="shop-close" type="button" aria-label="Tutup kedai">×</button>
             </div>
           </div>
+          <div class="shop-career" id="shop-career" aria-label="Statistik kerjaya"></div>
           <div class="shop-list" id="shop-list"></div>
           <p class="shop-note">Syiling diperoleh selepas setiap syif — semua naik taraf disimpan automatik dalam peranti ini.</p>
         </section>

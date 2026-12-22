@@ -1091,6 +1091,111 @@ body.is-intro .shift-hud {
   text-align: left;
 }
 
+.intro-brand-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sheet-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lang-toggle-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 28, 48, 0.62);
+  color: var(--cream);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.lang-toggle-btn:hover {
+  border-color: rgba(247, 217, 142, 0.68);
+  background: rgba(226, 182, 101, 0.18);
+}
+
+.lang-toggle-btn:active {
+  transform: scale(0.95);
+}
+
+.lang-toggle-sm {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.daily-pill {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 182, 101, 0.34);
+  background: rgba(12, 28, 48, 0.56);
+  color: var(--cream);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.daily-pill:active {
+  transform: scale(0.96);
+}
+
+.daily-pill.is-active {
+  border-color: rgba(247, 217, 142, 0.92);
+  background: linear-gradient(145deg, rgba(84, 62, 18, 0.88), rgba(16, 36, 62, 0.88));
+  color: #ffe4a3;
+  box-shadow: 0 0 14px rgba(247, 217, 142, 0.25);
+}
+
+.daily-pill.is-done {
+  border-color: rgba(121, 201, 158, 0.72);
+}
+
+.shop-career {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.career-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.career-stat-val {
+  color: var(--gold-300);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.career-stat-lbl {
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
 .intro-brand-row h2 {
   margin: 0;
   color: #fffaf0;
@@ -1515,6 +1620,32 @@ body.is-intro .shift-hud {
 
 .end-actions.end-actions-3 {
   grid-template-columns: 1.1fr 1fr 0.85fr;
+}
+
+.end-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.end-replay-full {
+  width: 100%;
+  min-height: 46px;
+  font-size: 14px;
+}
+
+.end-sub-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.end-sub-actions .btn {
+  min-height: 38px;
+  padding: 0 6px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .shop-overlay {

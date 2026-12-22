@@ -128,6 +128,41 @@ const GUEST_LINES: Record<GuestLineKind, readonly string[]> = {
   happy: ['Laju & mesra, terbaik!', 'Terima kasih banyak!'],
 };
 
+const STAFF_LINES_EN: Record<StaffTraitId, Record<StaffLineKind, readonly string[]>> = {
+  pantas: {
+    call: ['Next guest, right this way!', 'Step up to {C}, quick!'],
+    complete: ['Done in a flash!', 'All set, take care!'],
+    swap_in: ['Leave it to me!', 'Turbo mode on!'],
+    tired: ['Whew, fast shift…', 'Need a quick breather!'],
+  },
+  tenang: {
+    call: ['Please come to {C}.', 'Welcome to {C}, no rush.'],
+    complete: ['Smooth and sorted.', 'Thanks for waiting!'],
+    swap_in: ['I got this calmly.', 'Let us handle this smoothly.'],
+    tired: ['Time for coffee…', 'Getting a little tired.'],
+  },
+  stamina: {
+    call: ['{C} is ready for you.', 'Come on over to {C}!'],
+    complete: ['Sorted! Who is next?', 'Still going strong!'],
+    swap_in: ['Full battery, let us go!', 'Taking the counter now.'],
+    tired: ['Long shift standing…', 'Swap me out soon?'],
+  },
+  mesra: {
+    call: ['Welcome to {C}!', 'Happy to help at {C}!'],
+    complete: ['Have a wonderful day!', 'Glad I could help!'],
+    swap_in: ['Big smile, ready!', 'Happy to step in!'],
+    tired: ['Still smiling, bit tired…', 'Coffee before the bell!'],
+  },
+};
+
+const GUEST_LINES_EN: Record<GuestLineKind, readonly string[]> = {
+  assist: ['Thanks for the help!', 'So clear now, awesome!'],
+  triage: ['Got it, heading there!', 'Easy, thank you!'],
+  restless: ['Queue is moving slow…', 'Hope it is my turn soon!'],
+  angry: ['Way too slow!', 'I waited ages here!'],
+  happy: ['Fast and friendly!', 'Thank you so much!'],
+};
+
 function pick<T>(items: readonly T[], seed: number): T {
   const idx = Math.abs(Math.floor(seed)) % items.length;
   return items[idx];
@@ -138,11 +173,14 @@ export function pickStaffLine(
   traitId: StaffTraitId,
   counterLabel = 'kaunter',
   seed = 0,
+  lang: 'ms' | 'en' = 'ms',
 ): string {
-  const line = pick(STAFF_LINES[traitId][kind], seed);
+  const pool = lang === 'en' ? STAFF_LINES_EN : STAFF_LINES;
+  const line = pick(pool[traitId][kind], seed);
   return line.replace('{C}', counterLabel);
 }
 
-export function pickGuestLine(kind: GuestLineKind, seed = 0): string {
-  return pick(GUEST_LINES[kind], seed);
+export function pickGuestLine(kind: GuestLineKind, seed = 0, lang: 'ms' | 'en' = 'ms'): string {
+  const pool = lang === 'en' ? GUEST_LINES_EN : GUEST_LINES;
+  return pick(pool[kind], seed);
 }

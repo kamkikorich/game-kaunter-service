@@ -140,11 +140,21 @@ const KIOSK_CHECKIN_MULT = [1, 0.85, 0.72, 0.6];
 const KIOSK_ASSIST_MULT = [1, 1.15, 1.3, 1.5];
 const PRIORITY_BONUS_COUNT = [0, 1, 2];
 
+export interface DailyBestRecord {
+  dateKey: string;
+  score: number;
+  stars: number;
+}
+
 export interface CampaignProgress {
   coins: number;
   unlockedDay: number; // 1..5
   dayStars: Partial<Record<CampaignDayId, number>>;
   upgrades: Record<UpgradeId, number>;
+  totalShiftsPlayed: number;
+  totalGuestsServed: number;
+  bestScore: number;
+  dailyBest: DailyBestRecord | null;
 }
 
 export function defaultCampaignProgress(): CampaignProgress {
@@ -158,7 +168,30 @@ export function defaultCampaignProgress(): CampaignProgress {
       fast_kiosk: 0,
       priority_pro: 0,
     },
+    totalShiftsPlayed: 0,
+    totalGuestsServed: 0,
+    bestScore: 0,
+    dailyBest: null,
   };
+}
+
+/** Local YYYY-MM-DD key used to seed the worldwide Daily Challenge consistently per day. */
+export function dailyDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Deterministic 32-bit FNV-1a seed so every player worldwide gets the identical Daily Challenge. */
+export function dailyChallengeSeed(dateKey: string): number {
+  const input = `perkeso-daily:${dateKey}`;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
 }
 
 export function campaignDayById(id: string | null | undefined): CampaignDayDef {
@@ -189,6 +222,21 @@ export function parseCampaignProgress(raw: string | null): CampaignProgress {
         const lvl = (parsed.upgrades as Record<string, unknown>)[up.id];
         base.upgrades[up.id] = clampInt(lvl, 0, up.maxLevel);
       }
+    }
+    base.totalShiftsPlayed = clampInt(parsed.totalShiftsPlayed, 0, 9_999_999);
+    base.totalGuestsServed = clampInt(parsed.totalGuestsServed, 0, 99_999_999);
+    base.bestScore = clampInt(parsed.bestScore, 0, 9_999_999);
+    if (
+      parsed.dailyBest &&
+      typeof parsed.dailyBest === 'object' &&
+      typeof parsed.dailyBest.dateKey === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(parsed.dailyBest.dateKey)
+    ) {
+      base.dailyBest = {
+        dateKey: parsed.dailyBest.dateKey,
+        score: clampInt(parsed.dailyBest.score, 0, 9_999_999),
+        stars: clampInt(parsed.dailyBest.stars, 0, 3),
+      };
     }
   } catch {
     return defaultCampaignProgress();
@@ -273,6 +321,69 @@ export function applyCampaignToShiftConfig(
   };
 }
 
+/** Pure builder: deterministic worldwide Daily Challenge scenario reflecting office upgrades. */
+export function buildDailyScenario(
+  baseScenario: ScenarioDefinition,
+  dateKey: string,
+  upgrades: Record<UpgradeId, number>,
+): ScenarioDefinition {
+  const seed = dailyChallengeSeed(dateKey);
+  const focus = seed % 3;
+  const weights: Record<TicketCategory, number> =
+    focus === 0
+      ? { faedah: 0.5, majikan: 0.3, penguatkuasaan: 0.2 }
+      : focus === 1
+        ? { faedah: 0.28, majikan: 0.5, penguatkuasaan: 0.22 }
+        : { faedah: 0.3, majikan: 0.3, penguatkuasaan: 0.4 };
+  const seatsLvl = clampInt(upgrades.comfy_seats, 0, 3);
+  const kioskLvl = clampInt(upgrades.fast_kiosk, 0, 3);
+  const drainMult = SEATS_DRAIN_MULT[seatsLvl] * (focus === 2 ? 1.06 : 1);
+  const checkinSeconds = Math.round(baseScenario.checkinSeconds * KIOSK_CHECKIN_MULT[kioskLvl] * 10) / 10;
+
+  return {
+    ...baseScenario,
+    seed,
+    categoryWeights: weights,
+    serviceRanges: {
+      faedah: { ...baseScenario.serviceRanges.faedah },
+      majikan: { ...baseScenario.serviceRanges.majikan },
+      penguatkuasaan: { ...baseScenario.serviceRanges.penguatkuasaan },
+    },
+    arrivalInterval: { min: 6.4, max: 9.0 },
+    checkinSeconds,
+    priorityNeedChance: focus === 0 ? 0.45 : baseScenario.priorityNeedChance,
+    burst: { afterSeconds: 40, count: 3, intervalMin: 3.0, intervalMax: 4.2 },
+    patience: baseScenario.patience
+      ? {
+          ...baseScenario.patience,
+          drainMin: Math.round(baseScenario.patience.drainMin * drainMult * 100) / 100,
+          drainMax: Math.round(baseScenario.patience.drainMax * drainMult * 100) / 100,
+        }
+      : undefined,
+  };
+}
+
+/** Pure builder: returns ShiftGameConfig for today's Daily Challenge with player upgrades. */
+export function applyDailyToShiftConfig(
+  baseConfig: ShiftGameConfig,
+  dateKey: string,
+  upgrades: Record<UpgradeId, number>,
+): ShiftGameConfig {
+  const seed = dailyChallengeSeed(dateKey);
+  const coffeeLvl = clampInt(upgrades.coffee_bar, 0, 3);
+  const kioskLvl = clampInt(upgrades.fast_kiosk, 0, 3);
+  const prioLvl = clampInt(upgrades.priority_pro, 0, 2);
+
+  return {
+    ...baseConfig,
+    targetServed: Math.max(1, baseConfig.targetServed + (seed % 5 === 0 ? 1 : 0)),
+    priorityBudget: Math.max(1, baseConfig.priorityBudget + PRIORITY_BONUS_COUNT[prioLvl]),
+    offCounterRecoveryPerSecond: Math.round(baseConfig.offCounterRecoveryPerSecond * COFFEE_RECOVERY_MULT[coffeeLvl] * 100) / 100,
+    assistScoreMultiplier: KIOSK_ASSIST_MULT[kioskLvl],
+    assistTriggerTimes: [10, 24, 42, 60, 78, 96],
+  };
+}
+
 export function buyUpgrade(
   progress: CampaignProgress,
   upgradeId: UpgradeId,
@@ -292,6 +403,10 @@ export function buyUpgrade(
     unlockedDay: progress.unlockedDay,
     dayStars: { ...progress.dayStars },
     upgrades: { ...progress.upgrades, [upgradeId]: currentLvl + 1 },
+    totalShiftsPlayed: progress.totalShiftsPlayed,
+    totalGuestsServed: progress.totalGuestsServed,
+    bestScore: progress.bestScore,
+    dailyBest: progress.dailyBest ? { ...progress.dailyBest } : null,
   };
   return { ok: true, progress: next, message: `${def.title} naik ke Tahap ${currentLvl + 1}!` };
 }
@@ -300,14 +415,33 @@ export function recordCampaignShift(
   progress: CampaignProgress,
   dayId: CampaignDayId,
   result: ShiftResult,
-): { progress: CampaignProgress; coinsEarned: number; unlockedNewDay: CampaignDayId | null } {
+  dailyKey?: string | null,
+): { progress: CampaignProgress; coinsEarned: number; unlockedNewDay: CampaignDayId | null; dailyBonus: number } {
   const day = campaignDayById(dayId);
-  const coinsEarned = Math.max(25, Math.round(Math.max(0, result.score.total) / 10) + result.stars * 40);
+  const clampedScore = Math.max(0, Math.round(result.score.total));
+  let coinsEarned = Math.max(25, Math.round(clampedScore / 10) + result.stars * 40);
   const nextStars = { ...progress.dayStars };
   let unlockedDay = progress.unlockedDay;
   let unlockedNewDay: CampaignDayId | null = null;
+  let dailyBest = progress.dailyBest ? { ...progress.dailyBest } : null;
+  let dailyBonus = 0;
 
-  if (result.passed) {
+  if (dailyKey) {
+    if (result.passed) {
+      const sameDay = dailyBest && dailyBest.dateKey === dailyKey;
+      if (!sameDay) {
+        dailyBonus = 50;
+        coinsEarned += dailyBonus;
+        dailyBest = { dateKey: dailyKey, score: clampedScore, stars: result.stars };
+      } else if (clampedScore > dailyBest!.score || result.stars > dailyBest!.stars) {
+        dailyBest = {
+          dateKey: dailyKey,
+          score: Math.max(dailyBest!.score, clampedScore),
+          stars: Math.max(dailyBest!.stars, result.stars),
+        };
+      }
+    }
+  } else if (result.passed) {
     const prev = nextStars[day.id] ?? 0;
     nextStars[day.id] = Math.max(prev, result.stars);
     if (day.index === unlockedDay && unlockedDay < CAMPAIGN_DAYS.length) {
@@ -322,8 +456,13 @@ export function recordCampaignShift(
       unlockedDay,
       dayStars: nextStars,
       upgrades: { ...progress.upgrades },
+      totalShiftsPlayed: progress.totalShiftsPlayed + 1,
+      totalGuestsServed: progress.totalGuestsServed + Math.max(0, Math.floor(result.served)),
+      bestScore: Math.max(progress.bestScore, clampedScore),
+      dailyBest,
     },
     coinsEarned,
     unlockedNewDay,
+    dailyBonus,
   };
 }
