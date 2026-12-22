@@ -10,6 +10,8 @@ export type SoundName =
   | 'angry'
   | 'walkout'
   | 'prioritize'
+  | 'assist'
+  | 'triage'
   | 'rotate'
   | 'complete'
   | 'pass'
@@ -144,6 +146,18 @@ export class SoundSystem {
         this.playTones([
           { freq: 880, time: 0, duration: 0.12, type: 'triangle', gain: 0.09 },
           { freq: 1174, time: 0.08, duration: 0.16, type: 'triangle', gain: 0.09 },
+        ]);
+        break;
+      case 'assist':
+        this.playTones([
+          { freq: 880, time: 0, duration: 0.11, type: 'triangle', gain: 0.1 },
+          { freq: 1318, time: 0.08, duration: 0.18, type: 'triangle', gain: 0.11 },
+        ]);
+        break;
+      case 'triage':
+        this.playTones([
+          { freq: 660, time: 0, duration: 0.09, type: 'sine', gain: 0.08 },
+          { freq: 988, time: 0.07, duration: 0.14, type: 'sine', gain: 0.09 },
         ]);
         break;
       case 'rotate':

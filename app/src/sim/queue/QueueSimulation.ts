@@ -203,6 +203,9 @@ export class QueueSimulation {
       walkout: false,
       consultKind: 'none',
       priorityNeed: (this.scenario.priorityNeedChance ?? 0) > 0 && this.rng() < (this.scenario.priorityNeedChance ?? 0),
+      preferredCounterId: null,
+      serviceBoost: 1,
+      triageMatched: false,
     };
   }
 
@@ -447,10 +450,16 @@ export class QueueSimulation {
 
   private callNextForCounter(counter: CounterRuntime): boolean {
     if (counter.phase !== 'idle') return false;
+    const routeRank = (t: Ticket): number => {
+      if (t.preferredCounterId === counter.id) return 2;
+      if (t.preferredCounterId === null) return 1;
+      return 0;
+    };
     const next = [...this.tickets.values()]
       .filter((t) => t.state === 'waiting')
       .sort((a, b) =>
         b.priorityRank - a.priorityRank ||
+        routeRank(b) - routeRank(a) ||
         (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) ||
         a.sequence - b.sequence,
       )[0];
@@ -466,7 +475,7 @@ export class QueueSimulation {
     // category expertise serves more slowly because they must consult colleagues; some cases
     // become a deep referral. Deterministic through the scenario RNG. Ignored when the game
     // never declares expertise (queue demos).
-    let serviceSeconds = round1(next.timings.service * pace);
+    let serviceSeconds = round1(next.timings.service * pace * next.serviceBoost);
     const expertise = this.counterExpertise.get(counter.id);
     if (expertise && !expertise.has(next.category)) {
       serviceSeconds = round1(serviceSeconds * SHIFT_EXPERTISE_MISMATCH_PACE);
@@ -475,6 +484,9 @@ export class QueueSimulation {
         serviceSeconds = round1(serviceSeconds + SHIFT_DEEP_CONSULT_EXTRA_MIN + this.rng() * (SHIFT_DEEP_CONSULT_EXTRA_MAX - SHIFT_DEEP_CONSULT_EXTRA_MIN));
         next.consultKind = 'deep';
       }
+    } else if (next.preferredCounterId === counter.id && expertise?.has(next.category)) {
+      next.triageMatched = true;
+      serviceSeconds = round1(serviceSeconds * 0.82);
     }
     next.serviceEndsAt = round2(next.serviceStartsAt + serviceSeconds);
     next.leavingEndsAt = null;
@@ -500,6 +512,27 @@ export class QueueSimulation {
    * Prioritised guests are called before everyone in normal FIFO order; among themselves the
    * most recently prioritised goes first. Only tickets still in the waiting state qualify.
    */
+  /** Assign a preferred counter for a checkin/waiting guest (triage mechanic). */
+  routeTicket(ticketId: string, counterId: string): boolean {
+    const ticket = this.tickets.get(ticketId);
+    const counter = this.counters.find((c) => c.id === counterId);
+    if (!ticket || !counter) return false;
+    if (ticket.state !== 'checkin' && ticket.state !== 'waiting') return false;
+    ticket.preferredCounterId = counterId;
+    this.recordEvent('routed', `${ticket.number} diarahkan ke ${counter.label}`, ticket.id, ticket.number, counter.id);
+    return true;
+  }
+
+  /** Apply a fast-service multiplier (<= 1) to a checkin/waiting guest from Tap-to-Assist. */
+  boostTicketService(ticketId: string, multiplier: number): boolean {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket || !Number.isFinite(multiplier)) return false;
+    if (ticket.state !== 'checkin' && ticket.state !== 'waiting') return false;
+    const clamped = Math.min(1, Math.max(0.65, multiplier));
+    ticket.serviceBoost = Math.min(ticket.serviceBoost, clamped);
+    return true;
+  }
+
   prioritizeTicket(ticketId: string): void {
     const ticket = this.tickets.get(ticketId);
     if (!ticket) throw new Error(`Unknown ticket: ${ticketId}`);

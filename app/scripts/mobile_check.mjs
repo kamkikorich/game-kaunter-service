@@ -89,6 +89,59 @@ await page.waitForFunction(() => window.__OFFICE__.getShiftState()?.rotationsUse
 await page.waitForTimeout(250);
 const swapClosed = await page.evaluate(() => document.getElementById('dock-swap-popover').hidden);
 
+// Test Tap-to-Assist task (spawns around t=10s)
+await page.evaluate(() => {
+  window.__OFFICE__.setPaused(true);
+  let guard = 0;
+  while (!window.__OFFICE__.getShiftState()?.activeAssist && guard < 10) {
+    window.__OFFICE__.step(2);
+    guard += 1;
+  }
+});
+await page.waitForTimeout(300);
+const assistBefore = await page.evaluate(() => ({
+  hasAssist: Boolean(window.__OFFICE__.getShiftState()?.activeAssist),
+  dockState: document.getElementById('dock-priority')?.dataset.state ?? '',
+  label: document.querySelector('#dock-priority [data-field="label"]')?.textContent ?? '',
+}));
+await page.screenshot({ path: join(QA_DIR, 'mobile_assist.png') });
+await page.evaluate(() => {
+  window.__OFFICE__.setPaused(false);
+  document.getElementById('dock-priority')?.click();
+});
+await page.waitForTimeout(250);
+const assistAfter = await page.evaluate(() => ({
+  assistsCompleted: window.__OFFICE__.getShiftState()?.assistsCompleted ?? 0,
+  cleared: !window.__OFFICE__.getShiftState()?.activeAssist,
+}));
+
+// Test Triage guest popover routing
+await page.evaluate(() => {
+  window.__OFFICE__.setPaused(true);
+  let guard = 0;
+  while ((window.__OFFICE__.getShiftState()?.waitingGuests?.filter((g) => !g.preferredCounterId)?.length ?? 0) === 0 && guard < 10) {
+    window.__OFFICE__.step(2);
+    guard += 1;
+  }
+  window.__OFFICE__.setPaused(false);
+  document.getElementById('dock-priority')?.click();
+});
+await page.waitForTimeout(250);
+const triageOpen = await page.evaluate(() => ({
+  visible: !document.getElementById('dock-guest-popover').hidden,
+  title: document.getElementById('dgp-title')?.textContent ?? '',
+}));
+await page.screenshot({ path: join(QA_DIR, 'mobile_triage.png') });
+let triageRouted = { ok: false };
+if (triageOpen.visible) {
+  await page.click('#dgp-route-k1');
+  await page.waitForTimeout(200);
+  triageRouted = await page.evaluate(() => ({
+    ok: document.getElementById('dock-guest-popover').hidden,
+    routedCount: window.__OFFICE__.getSnapshot().tickets.filter((t) => t.preferredCounterId === 'counter_1').length,
+  }));
+}
+
 // Test slide-over menu drawer open/close
 await page.click('#hud-btn-menu');
 await page.waitForTimeout(300);
@@ -181,13 +234,15 @@ const desktopShift = await deskPage.evaluate(() => ({
 await deskPage.screenshot({ path: join(QA_DIR, 'desktop_shift.png') });
 await deskPage.close();
 
-console.log(JSON.stringify({ intro, shiftPortrait, swapOpen, swapClosed, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, desktopShift, errors }, null, 2));
+console.log(JSON.stringify({ intro, shiftPortrait, swapOpen, swapClosed, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, desktopShift, errors }, null, 2));
 
 const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && !intro.overflowX && Math.abs(intro.camX) < 0.35 && intro.fov <= 68.5
   && !shiftPortrait.overflowX && shiftPortrait.panelCollapsed && shiftPortrait.dockVisible && shiftPortrait.hudVisible && !shiftPortrait.tutorialAutoOpened
   && Math.abs(shiftPortrait.camX) < 0.05 && shiftPortrait.fov <= 68.5
   && shiftPortrait.dockBottomHeight <= 90
   && swapOpen.visible && swapOpen.optionCount > 0 && swapClosed
+  && assistBefore.hasAssist && assistBefore.dockState === 'assist' && assistAfter.assistsCompleted === 1 && assistAfter.cleared
+  && triageOpen.visible && triageRouted.ok && triageRouted.routedCount >= 1
   && drawerOpened && drawerClosed
   && explorePortrait.dockVisible && !explorePortrait.overflowX
   && !landscape.overflowX && landscape.panelCollapsed && Math.abs(landscape.camX) < 0.05 && landscape.fov <= 68.5

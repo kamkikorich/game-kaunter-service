@@ -1,0 +1,18 @@
+{
+  "name": "PERKESO Keningau 3D",
+  "short_name": "Kaunter 3D",
+  "description": "Simulator kaunter pejabat 3D (prototaip latihan fiksyen).",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0a1a2e",
+  "theme_color": "#0a1a2e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%2310243e'/%3E%3Cpath d='M96 27 165 96 96 165 27 96Z' fill='none' stroke='%23e2b665' stroke-width='15'/%3E%3Cpath d='M96 69 123 96 96 123 69 96Z' fill='%23e2b665'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

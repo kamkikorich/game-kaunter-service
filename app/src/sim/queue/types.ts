@@ -139,6 +139,12 @@ export interface Ticket {
   consultKind: 'none' | 'check' | 'deep';
   /** Synthetic priority-needs guest (warga emas / OKU / keperluan khas). Cosmetic in demos; scored in the Shift game. */
   priorityNeed: boolean;
+  /** Optional player-routed counter ID (triage mechanic in Shift game). */
+  preferredCounterId: string | null;
+  /** Multiplicative fast-service boost from Tap-to-Assist (<= 1; 1 means normal speed). */
+  serviceBoost: number;
+  /** True once called to preferredCounterId matching counter expertise. */
+  triageMatched: boolean;
 }
 
 export interface CounterRuntime extends CounterDefinition {
@@ -189,6 +195,9 @@ export interface TicketSnapshot {
   walkout: boolean;
   consultKind: 'none' | 'check' | 'deep';
   priorityNeed: boolean;
+  preferredCounterId: string | null;
+  serviceBoost: number;
+  triageMatched: boolean;
   /** Derived mood for display; always 'calm' when the scenario does not enable patience. */
   mood: GuestMood;
 }
@@ -251,6 +260,7 @@ export type SimEventType =
   | 'guest_angry'
   | 'walkout'
   | 'prioritized'
+  | 'routed'
   | 'consult'
   | 'reset';
 

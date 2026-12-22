@@ -257,34 +257,38 @@ export class OfficeScene {
     return Math.min(isTop ? 62 : 68, Math.max(baseFov, targetFov));
   }
 
-  private resolveViewPose(def: CameraViewDef): { pos: THREE.Vector3; target: THREE.Vector3; fov: number } {
+  private resolveViewPose(def: CameraViewDef): { pos: THREE.Vector3; target: THREE.Vector3; fov: number; cutaway?: boolean } {
     const portrait = this.isPortraitViewport();
     if (def.id === 'shift') {
       if (portrait) {
         return {
-          pos: new THREE.Vector3(0, 1.88, 8.8),
-          target: new THREE.Vector3(0, 1.24, 1.75),
-          fov: this.responsiveFov(50),
+          pos: new THREE.Vector3(0, 6.8, 8.75),
+          target: new THREE.Vector3(0, 0.4, 2.2),
+          fov: 64,
+          cutaway: true,
         };
       }
       return {
         pos: new THREE.Vector3(0, 2.05, 8.65),
         target: new THREE.Vector3(0, 1.22, 1.7),
         fov: this.responsiveFov(def.fov),
+        cutaway: false,
       };
     }
     if (def.id === 'entrance') {
       if (portrait) {
         return {
-          pos: new THREE.Vector3(0, 1.88, 8.8),
-          target: new THREE.Vector3(0, 1.24, 1.55),
-          fov: this.responsiveFov(50),
+          pos: new THREE.Vector3(0, 5.8, 8.75),
+          target: new THREE.Vector3(0, 0.5, 2.4),
+          fov: 64,
+          cutaway: true,
         };
       }
       return {
         pos: new THREE.Vector3(...def.cam),
         target: new THREE.Vector3(...def.target),
         fov: this.responsiveFov(def.fov),
+        cutaway: false,
       };
     }
     if (def.id === 'lobby_flow') {
@@ -555,9 +559,10 @@ export class OfficeScene {
       return;
     }
     const instant = opts.instant || wasTop;
+    const wantCutaway = Boolean(pose.cutaway ?? def.cutaway);
     this.topMode = false;
     this.camera.up.set(0, 1, 0);
-    this.setCutaway(Boolean(def.cutaway), true);
+    this.setCutaway(wantCutaway, true);
     const toPos = pose.pos;
     const toTarget = pose.target;
     this.titleIdleBasePos.copy(toPos);
@@ -587,7 +592,7 @@ export class OfficeScene {
         duration: opts.duration ?? 760,
       };
     }
-    if (!opts.silent) this.onViewChanged?.(def.id, Boolean(def.cutaway));
+    if (!opts.silent) this.onViewChanged?.(def.id, wantCutaway);
   }
 
   setTitleIdleMode(enabled: boolean): void {

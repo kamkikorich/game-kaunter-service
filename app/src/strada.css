@@ -4,6 +4,25 @@
  * ============================================================================ */
 
 /* Subtle edge vignette for crisp typographic legibility without boxy panels */
+.app {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.app input,
+.app select,
+.app textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+@media (display-mode: standalone) {
+  #hud-btn-fullscreen {
+    display: none !important;
+  }
+}
+
 .scene::before {
   content: '';
   position: absolute;
@@ -325,7 +344,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  min-height: 52px;
+  min-height: 54px;
   padding: 7px 10px;
   border-radius: 15px;
   color: var(--cream);
@@ -436,6 +455,29 @@
   border-color: rgba(226, 109, 90, 0.95);
   background: linear-gradient(155deg, rgba(72, 26, 20, 0.94) 0%, rgba(28, 12, 14, 0.9) 100%);
   animation: hudDangerPulse 1s ease-in-out infinite;
+}
+
+.dock-prio-btn[data-state='assist'] {
+  border-color: rgba(247, 217, 142, 0.95);
+  background: linear-gradient(155deg, rgba(64, 48, 16, 0.96) 0%, rgba(26, 36, 24, 0.94) 100%);
+  animation: hudWarnPulse 0.95s ease-in-out infinite;
+}
+
+.dock-prio-btn[data-state='assist'] .dp-budget {
+  background: rgba(247, 217, 142, 0.25);
+  color: #ffe4a3;
+}
+
+.dock-prio-btn[data-state='assist'] .dp-fill {
+  background: linear-gradient(90deg, #f7d98e 0%, #8de5b5 100%);
+}
+
+.dock-prio-btn[data-state='triage'] {
+  border-color: rgba(124, 196, 250, 0.65);
+}
+
+.dock-prio-btn[data-state='triage'] .dp-fill {
+  background: #7cc4fa;
 }
 
 .dock-prio-btn[data-state='calm'] {
@@ -593,6 +635,89 @@
   color: var(--gold-300);
   font-size: 9px;
   font-weight: 900;
+}
+
+.dock-guest-popover {
+  width: min(440px, 100%);
+}
+
+.dgp-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dgp-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-height: 54px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.dgp-btn:hover:not(:disabled) {
+  border-color: rgba(124, 196, 250, 0.72);
+  background: rgba(124, 196, 250, 0.16);
+}
+
+.dgp-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.dgp-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dgp-btn.is-match {
+  border-color: rgba(247, 217, 142, 0.85);
+  background: linear-gradient(155deg, rgba(64, 48, 16, 0.85) 0%, rgba(16, 36, 62, 0.82) 100%);
+}
+
+.dgp-btn-prio {
+  border-color: rgba(124, 196, 250, 0.48);
+}
+
+.dgp-btn-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.dgp-badge {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(247, 217, 142, 0.25);
+  color: #ffe4a3;
+  font-size: 8.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.dgp-badge[hidden] {
+  display: none !important;
+}
+
+.dgp-btn-sub {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 /* Explore & Queue docks */
@@ -1033,13 +1158,20 @@ body.is-intro .shift-hud {
     gap: 5px;
   }
   .dock-slot {
-    padding: 6px 8px;
-    min-height: 48px;
+    padding: 6px 7px;
+    min-height: 54px;
     border-radius: 13px;
   }
   .ds-name,
   .dp-label {
     font-size: 10px;
+  }
+  .dp-top {
+    gap: 3px;
+  }
+  .dp-budget {
+    padding: 1px 5px;
+    font-size: 9px;
   }
   .shift-hud-chip {
     width: 86px;

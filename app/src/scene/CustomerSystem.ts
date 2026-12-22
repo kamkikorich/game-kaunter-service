@@ -82,12 +82,18 @@ export class CustomerSystem {
   private readonly library: CharacterLibrary;
   private readonly nav: PublicNavPlan;
   private readonly blobShadows: BlobShadowSystem | null;
+  private assistTicketId: string | null = null;
 
   constructor(library: CharacterLibrary, scene: THREE.Scene, nav: PublicNavPlan, blobShadows: BlobShadowSystem | null = null) {
     this.library = library;
     this.scene = scene;
     this.nav = nav;
     this.blobShadows = blobShadows;
+  }
+
+  /** Highlight one guest in 3D with a pulsing golden Tap-to-Assist beacon. */
+  setAssistTicketId(ticketId: string | null): void {
+    this.assistTicketId = ticketId;
   }
 
   get actorCount(): number {
@@ -386,24 +392,47 @@ export class CustomerSystem {
     return chip;
   }
 
-  private drawMoodChip(chip: MoodChipState, opts: { number: string; patience: number; mood: ChipMood; priorityNeed: boolean; prioritized: boolean; walkingOut: boolean }): void {
+  private drawMoodChip(
+    chip: MoodChipState,
+    opts: {
+      number: string;
+      category: string;
+      patience: number;
+      mood: ChipMood;
+      priorityNeed: boolean;
+      prioritized: boolean;
+      walkingOut: boolean;
+      preferredCounterId: string | null;
+      needsAssist: boolean;
+    },
+  ): void {
     const { ctx } = chip;
     const w = CHIP_W;
     const h = CHIP_H;
     ctx.clearRect(0, 0, w, h);
-    const color = opts.mood === 'angry' ? '#e26d5a' : opts.mood === 'restless' ? '#e2b665' : '#79c99e';
+    const color = opts.needsAssist
+      ? '#f5d27a'
+      : opts.mood === 'angry'
+        ? '#e26d5a'
+        : opts.mood === 'restless'
+          ? '#e2b665'
+          : '#79c99e';
     // Pill body.
-    ctx.fillStyle = opts.mood === 'calm' ? 'rgba(10, 14, 22, 0.68)' : 'rgba(10, 14, 22, 0.88)';
+    ctx.fillStyle = opts.needsAssist
+      ? 'rgba(42, 30, 8, 0.94)'
+      : opts.mood === 'calm'
+        ? 'rgba(10, 14, 22, 0.72)'
+        : 'rgba(10, 14, 22, 0.9)';
     ctx.beginPath();
     ctx.roundRect(2, 2, w - 4, h - 4, 16);
     ctx.fill();
-    // Border: mood colored; prioritized guests get a bright blue halo instead.
-    ctx.lineWidth = opts.prioritized ? 5 : 3;
-    ctx.strokeStyle = opts.prioritized ? '#7fb7e2' : color;
+    // Border: assist gold > prioritized blue > mood color.
+    ctx.lineWidth = opts.needsAssist || opts.prioritized ? 5 : 3;
+    ctx.strokeStyle = opts.needsAssist ? '#f7d98e' : opts.prioritized ? '#7fb7e2' : color;
     ctx.beginPath();
     ctx.roundRect(2, 2, w - 4, h - 4, 16);
     ctx.stroke();
-    // Mood face (drawn vector-style; no font dependency).
+    // Mood face (or assist beacon).
     const fx = 34;
     const fy = 38;
     const fr = 20;
@@ -412,7 +441,12 @@ export class CustomerSystem {
     ctx.arc(fx, fy, fr, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#10141c';
-    if (opts.mood === 'angry') {
+    if (opts.needsAssist) {
+      ctx.font = '900 28px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', fx, fy + 1);
+    } else if (opts.mood === 'angry') {
       // Slanted brows + frown.
       ctx.lineWidth = 3.4;
       ctx.strokeStyle = '#10141c';
@@ -463,13 +497,24 @@ export class CustomerSystem {
     }
     // Ticket number.
     ctx.fillStyle = '#eef2f8';
-    ctx.font = '700 30px system-ui, sans-serif';
+    ctx.font = '700 28px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(opts.number, 64, 34);
+    ctx.fillText(opts.number, 62, 34);
+    // Tiny color-coded category pill (F/M/P) for instant triage reading.
+    const catLetter = opts.category === 'faedah' ? 'F' : opts.category === 'majikan' ? 'M' : 'P';
+    const catColor = opts.category === 'faedah' ? '#e2b665' : opts.category === 'majikan' ? '#6fb2eb' : '#e68f72';
+    ctx.fillStyle = catColor;
+    ctx.beginPath();
+    ctx.roundRect(w - 42, 16, 26, 26, 8);
+    ctx.fill();
+    ctx.fillStyle = '#10243e';
+    ctx.font = '900 18px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(catLetter, w - 29, 30);
     // Heart for priority-need guests.
     if (opts.priorityNeed) {
-      const hx = w - 26;
+      const hx = w - 58;
       const hy = 30;
       ctx.fillStyle = '#ef7aa0';
       ctx.beginPath();
@@ -478,9 +523,18 @@ export class CustomerSystem {
       ctx.bezierCurveTo(hx + 6, hy - 11, hx + 13, hy - 1, hx, hy + 9);
       ctx.fill();
     }
-    // Patience bar.
-    const bx = 64;
-    const bw = w - 64 - 18;
+    // Routed counter indicator (→K1 / →K2) or assist prompt.
+    if (opts.needsAssist) {
+      ctx.fillStyle = '#f7d98e';
+      ctx.font = '900 17px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('BANTU !', 62, 66);
+      chip.texture.needsUpdate = true;
+      return;
+    }
+    const bx = 62;
+    const rightTag = opts.preferredCounterId === 'counter_1' ? '→K1' : opts.preferredCounterId === 'counter_2' ? '→K2' : '';
+    const bw = rightTag ? w - 62 - 58 : w - 62 - 18;
     const by = 58;
     const bh = 13;
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
@@ -493,6 +547,12 @@ export class CustomerSystem {
       ctx.beginPath();
       ctx.roundRect(bx, by, Math.max(bh, bw * frac), bh, 6);
       ctx.fill();
+    }
+    if (rightTag) {
+      ctx.fillStyle = '#9fd0f7';
+      ctx.font = '800 16px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(rightTag, w - 14, 65);
     }
     chip.texture.needsUpdate = true;
   }
@@ -532,19 +592,21 @@ export class CustomerSystem {
     }
     const chip = this.ensureMoodChip(actor);
     if (ticket.state === 'checkin') {
-      const sig = `status|checkin|${ticket.number}`;
+      const needsAssist = ticket.id === this.assistTicketId;
+      const catLetter = ticket.category === 'faedah' ? 'F' : ticket.category === 'majikan' ? 'M' : 'P';
+      const sig = `status|checkin|${ticket.number}|${catLetter}|${needsAssist ? 1 : 0}`;
       if (sig !== chip.sig) {
         chip.sig = sig;
         this.drawStatusChip(chip, {
-          number: ticket.number,
-          label: '↗',
-          color: '#7cc4fa',
-          bg: 'rgba(10, 24, 42, 0.84)',
+          number: needsAssist ? `${ticket.number} !` : `${ticket.number} · ${catLetter}`,
+          label: needsAssist ? 'BANTU !' : '↗',
+          color: needsAssist ? '#f7d98e' : '#7cc4fa',
+          bg: needsAssist ? 'rgba(46, 32, 8, 0.94)' : 'rgba(10, 24, 42, 0.84)',
         });
       }
       chip.sprite.visible = true;
-      (chip.sprite.material as THREE.SpriteMaterial).opacity = 0.9;
-      chip.sprite.scale.set(CHIP_WORLD_W * 0.78, CHIP_WORLD_H * 0.78, 1);
+      (chip.sprite.material as THREE.SpriteMaterial).opacity = needsAssist ? 1 : 0.9;
+      chip.sprite.scale.set(CHIP_WORLD_W * (needsAssist ? 1.06 : 0.78), CHIP_WORLD_H * (needsAssist ? 1.06 : 0.78), 1);
       return;
     }
     if (ticket.state === 'called') {
@@ -582,23 +644,28 @@ export class CustomerSystem {
       return;
     }
     const prioritized = ticket.priorityRank > 0;
+    const needsAssist = ticket.id === this.assistTicketId;
     const mood: ChipMood = walkingOut ? 'angry' : ticket.mood;
-    const sig = `${ticket.number}|${Math.round(ticket.patience)}|${mood}|${ticket.priorityNeed ? 1 : 0}|${prioritized ? 1 : 0}|${walkingOut ? 1 : 0}`;
+    const routeKey = ticket.preferredCounterId ?? '';
+    const sig = `${ticket.number}|${ticket.category}|${Math.round(ticket.patience)}|${mood}|${ticket.priorityNeed ? 1 : 0}|${prioritized ? 1 : 0}|${walkingOut ? 1 : 0}|${routeKey}|${needsAssist ? 'assist' : ''}`;
     if (sig !== chip.sig) {
       chip.sig = sig;
       this.drawMoodChip(chip, {
         number: ticket.number,
+        category: ticket.category,
         patience: ticket.patience,
         mood,
         priorityNeed: ticket.priorityNeed,
         prioritized,
         walkingOut,
+        preferredCounterId: ticket.preferredCounterId,
+        needsAssist,
       });
     }
     chip.sprite.visible = true;
-    (chip.sprite.material as THREE.SpriteMaterial).opacity = mood === 'calm' ? 0.84 : mood === 'restless' ? 0.95 : 1;
-    // Angry guests read louder: slightly bigger chip.
-    const targetScale = mood === 'angry' ? 1.12 : mood === 'restless' ? 0.98 : 0.84;
+    (chip.sprite.material as THREE.SpriteMaterial).opacity = needsAssist ? 1 : mood === 'calm' ? 0.86 : mood === 'restless' ? 0.95 : 1;
+    // Assist / angry guests read louder.
+    const targetScale = needsAssist ? 1.14 : mood === 'angry' ? 1.12 : mood === 'restless' ? 0.98 : 0.86;
     chip.sprite.scale.set(CHIP_WORLD_W * targetScale, CHIP_WORLD_H * targetScale, 1);
   }
 
@@ -712,8 +779,8 @@ export class CustomerSystem {
       const baseY = actor.seated || actor.seating ? CHIP_Y_SEATED : CHIP_Y_STANDING;
       const bob = Math.sin(now * 1.6 + chip.phase) * 0.022;
       chip.sprite.position.y += (baseY + bob - chip.sprite.position.y) * Math.min(1, dt * 6);
-      if (chip.sig.includes('|angry|')) {
-        const pulse = 1 + Math.sin(now * 6.5 + chip.phase) * 0.05;
+      if (chip.sig.includes('|angry|') || chip.sig.includes('|assist')) {
+        const pulse = 1 + Math.sin(now * 6.8 + chip.phase) * 0.06;
         chip.sprite.scale.set(CHIP_WORLD_W * 1.12 * pulse, CHIP_WORLD_H * 1.12 * pulse, 1);
       }
     }

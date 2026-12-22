@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#0a1a2e" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <meta
       name="description"
       content="PERKESO Keningau 3D Office Simulator — A fictional training prototype with synthetic staff, customers and data only."
@@ -95,6 +97,28 @@
             <button id="dsp-close" class="dsp-close" type="button" aria-label="Tutup">×</button>
           </div>
           <div id="dsp-list" class="dsp-list"></div>
+        </div>
+
+        <div id="dock-guest-popover" class="dock-swap-popover dock-guest-popover glass" role="dialog" aria-label="Arahkan pelanggan" hidden>
+          <div class="dsp-head">
+            <span id="dgp-title">A-003 · Faedah (F)</span>
+            <span id="dgp-patience" class="mono">85%</span>
+            <button id="dgp-close" class="dsp-close" type="button" aria-label="Tutup">×</button>
+          </div>
+          <div class="dgp-actions">
+            <button id="dgp-route-k1" class="dgp-btn" type="button">
+              <span class="dgp-btn-top"><span>→ K1</span><span class="dgp-badge" data-field="badge" hidden>✓ Pakar</span></span>
+              <span class="dgp-btn-sub" data-field="staff">Daniel</span>
+            </button>
+            <button id="dgp-route-k2" class="dgp-btn" type="button">
+              <span class="dgp-btn-top"><span>→ K2</span><span class="dgp-badge" data-field="badge" hidden>✓ Pakar</span></span>
+              <span class="dgp-btn-sub" data-field="staff">Farah</span>
+            </button>
+            <button id="dgp-prioritize" class="dgp-btn dgp-btn-prio" type="button">
+              <span class="dgp-btn-top"><span>⚡ Utamakan</span></span>
+              <span class="dgp-btn-sub mono" data-field="budget">3 baki</span>
+            </button>
+          </div>
         </div>
 
         <div id="dock-shift-brief" class="dock-pill dock-shift-brief glass" hidden>

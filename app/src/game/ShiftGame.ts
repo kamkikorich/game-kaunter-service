@@ -15,7 +15,13 @@ import {
   type ShiftMomentQuality,
 } from './shiftMoments';
 
-export type { ShiftDebriefItem, ShiftMoment, ShiftMomentOutcome, ShiftMomentQuality };
+import {
+  SHIFT_ASSIST_TEMPLATES,
+  SHIFT_ASSIST_TRIGGER_TIMES,
+  type ShiftAssistTask,
+} from './shiftAssists';
+
+export type { ShiftDebriefItem, ShiftMoment, ShiftMomentOutcome, ShiftMomentQuality, ShiftAssistTask };
 
 export interface ShiftEligibleStaff {
   id: string;
@@ -213,11 +219,14 @@ export interface ShiftResult {
 export interface ShiftWaitingView {
   ticketId: string;
   number: string;
+  category: string;
   categoryLabel: string;
   patience: number;
   mood: 'calm' | 'restless' | 'angry';
   prioritized: boolean;
   priorityNeed: boolean;
+  preferredCounterId: string | null;
+  needsAssist: boolean;
 }
 
 export interface ShiftState {
@@ -244,9 +253,28 @@ export interface ShiftState {
   counters: ShiftCounterView[];
   staff: ShiftStaffStatus[];
   activeMoment: ShiftMoment | null;
+  activeAssist: ShiftAssistTask | null;
+  triageMatches: number;
+  assistsCompleted: number;
   momentsAnswered: number;
   momentsBest: number;
   result: ShiftResult | null;
+}
+
+export interface ShiftRouteResult {
+  ok: boolean;
+  matched: boolean;
+  scoreDelta: number;
+  message: string;
+}
+
+export interface ShiftAssistResolution {
+  ok: boolean;
+  message: string;
+  scoreDelta?: number;
+  patienceDelta?: number;
+  label?: string;
+  ticketNumber?: string;
 }
 
 export interface ShiftMomentResolution {
@@ -286,6 +314,13 @@ export class ShiftGame {
   private activeMomentValue: ShiftMoment | null = null;
   private momentOutcomes: ShiftMomentOutcome[] = [];
   private momentBonusScore = 0;
+  private triageBonusScore = 0;
+  private assistBonusScore = 0;
+  private triageMatches = 0;
+  private assistsCompleted = 0;
+  private triageRewardedTickets = new Set<string>();
+  private triggeredAssistSlots = new Set<number>();
+  private activeAssistValue: ShiftAssistTask | null = null;
   private resultValue: ShiftResult | null = null;
 
   constructor(sim: QueueSimulation, eligible: EligibilityMap, config: ShiftGameConfig = SHIFT_GAME_CONFIG) {
@@ -383,6 +418,13 @@ export class ShiftGame {
     this.activeMomentValue = null;
     this.momentOutcomes = [];
     this.momentBonusScore = 0;
+    this.triageBonusScore = 0;
+    this.assistBonusScore = 0;
+    this.triageMatches = 0;
+    this.assistsCompleted = 0;
+    this.triageRewardedTickets.clear();
+    this.triggeredAssistSlots.clear();
+    this.activeAssistValue = null;
     this.resultValue = null;
     this.phaseValue = 'running';
     this.applyPaces();
@@ -420,6 +462,7 @@ export class ShiftGame {
     this.observeCounterEnergy(snap);
     this.applyPaces();
     this.updateMoments(snap, used);
+    this.updateAssists(snap, used);
     const everyoneGone = snap.stats.arrivalsComplete && snap.stats.active === 0;
     if (this.elapsed >= this.config.durationSeconds - 1e-6 || everyoneGone) this.finish(snap);
   }
@@ -460,6 +503,119 @@ export class ShiftGame {
       };
       break;
     }
+  }
+
+  private updateAssists(snap: QueueSnapshot, usedSeconds: number): void {
+    if (this.activeAssistValue) {
+      const target = snap.tickets.find((t) => t.id === this.activeAssistValue?.ticketId);
+      if (!target || (target.state !== 'checkin' && target.state !== 'waiting')) {
+        this.activeAssistValue = null;
+        return;
+      }
+      this.activeAssistValue = {
+        ...this.activeAssistValue,
+        remainingSeconds: Math.max(0, Math.round((this.activeAssistValue.remainingSeconds - usedSeconds) * 10) / 10),
+      };
+      if (this.activeAssistValue.remainingSeconds <= 0) this.activeAssistValue = null;
+      return;
+    }
+    if (this.activeMomentValue) return;
+    for (let i = 0; i < SHIFT_ASSIST_TRIGGER_TIMES.length; i += 1) {
+      if (this.triggeredAssistSlots.has(i)) continue;
+      if (this.elapsed + 1e-6 < SHIFT_ASSIST_TRIGGER_TIMES[i]) continue;
+      const checkinGuest = snap.tickets.find((t) => t.state === 'checkin');
+      const restlessGuest = snap.tickets
+        .filter((t) => t.state === 'waiting' && t.mood !== 'calm')
+        .sort((a, b) => a.patience - b.patience)[0];
+      const waitingGuest = snap.tickets
+        .filter((t) => t.state === 'waiting')
+        .sort((a, b) => a.patience - b.patience)[0];
+      const candidate = checkinGuest ?? restlessGuest ?? waitingGuest;
+      if (!candidate) continue;
+      const kind = checkinGuest
+        ? 'kiosk_help'
+        : restlessGuest
+          ? 'quick_calm'
+          : 'form_check';
+      const tpl = SHIFT_ASSIST_TEMPLATES[kind];
+      this.triggeredAssistSlots.add(i);
+      this.activeAssistValue = {
+        id: `assist_${i}_${candidate.id}`,
+        kind: tpl.kind,
+        ticketId: candidate.id,
+        ticketNumber: candidate.number,
+        label: tpl.label,
+        badge: tpl.badge,
+        remainingSeconds: tpl.durationSeconds,
+        durationSeconds: tpl.durationSeconds,
+        scoreDelta: tpl.scoreDelta,
+        patienceDelta: tpl.patienceDelta,
+        serviceBoost: tpl.serviceBoost,
+      };
+      break;
+    }
+  }
+
+  /** Complete the active timed Tap-to-Assist task for instant score, patience, and optional service boost. */
+  resolveAssist(ticketId?: string): ShiftAssistResolution {
+    if (this.phaseValue !== 'running' || !this.activeAssistValue) {
+      return { ok: false, message: 'Tiada bantuan aktif.' };
+    }
+    const task = this.activeAssistValue;
+    if (ticketId && task.ticketId !== ticketId) {
+      return { ok: false, message: 'Pelanggan tidak sepadan dengan bantuan aktif.' };
+    }
+    this.sim.adjustTicketPatience(task.ticketId, task.patienceDelta);
+    if (task.serviceBoost) this.sim.boostTicketService(task.ticketId, task.serviceBoost);
+    this.assistBonusScore += task.scoreDelta;
+    this.assistsCompleted += 1;
+    this.activeAssistValue = null;
+    return {
+      ok: true,
+      message: `${task.label} · ${task.ticketNumber} selesai!`,
+      scoreDelta: task.scoreDelta,
+      patienceDelta: task.patienceDelta,
+      label: task.label,
+      ticketNumber: task.ticketNumber,
+    };
+  }
+
+  /** Route a checkin/waiting guest to a preferred counter; awards +40 once on specialist match. */
+  routeGuest(ticketId: string, counterId: string): ShiftRouteResult {
+    if (this.phaseValue !== 'running') {
+      return { ok: false, matched: false, scoreDelta: 0, message: 'Syif tidak sedang berjalan.' };
+    }
+    const snap = this.sim.getSnapshot();
+    const ticket = snap.tickets.find((t) => t.id === ticketId);
+    const counter = snap.counters.find((c) => c.id === counterId);
+    if (!ticket || !counter) {
+      return { ok: false, matched: false, scoreDelta: 0, message: 'Pelanggan atau kaunter tidak dijumpai.' };
+    }
+    if (ticket.state !== 'checkin' && ticket.state !== 'waiting') {
+      return { ok: false, matched: false, scoreDelta: 0, message: 'Pelanggan sudah dipanggil.' };
+    }
+    const ok = this.sim.routeTicket(ticketId, counterId);
+    if (!ok) {
+      return { ok: false, matched: false, scoreDelta: 0, message: 'Gagal mengarahkan pelanggan.' };
+    }
+    const staff = this.findEligible(counter.role, counter.staffId);
+    const matched = Boolean(staff?.expertise.includes(ticket.category));
+    let scoreDelta = 0;
+    if (matched && !this.triageRewardedTickets.has(ticketId)) {
+      this.triageRewardedTickets.add(ticketId);
+      scoreDelta = 40;
+      this.triageBonusScore += scoreDelta;
+      this.triageMatches += 1;
+      this.sim.adjustTicketPatience(ticketId, 8);
+    }
+    return {
+      ok: true,
+      matched,
+      scoreDelta,
+      message: matched
+        ? `Padanan pakar! ${ticket.number} → ${counter.label}${scoreDelta ? ' (+40)' : ''}`
+        : `${ticket.number} diarahkan ke ${counter.label}.`,
+    };
   }
 
   /** Answer the active Hiver training moment (HEARD Hot Seat, Curveball, or Branch Point). */
@@ -505,7 +661,7 @@ export class ShiftGame {
     const priorityNeedAdjustment =
       snap.stats.priorityNeedServedWell * this.config.priorityNeedBonus -
       snap.stats.priorityNeedWalkouts * this.config.priorityNeedWalkoutPenalty;
-    const serviceSkillBonus = this.momentBonusScore;
+    const serviceSkillBonus = this.momentBonusScore + this.triageBonusScore + this.assistBonusScore;
     return {
       servePoints,
       moodBonus,
@@ -531,6 +687,7 @@ export class ShiftGame {
   private finish(snap: QueueSnapshot): void {
     this.phaseValue = 'ended';
     this.activeMomentValue = null;
+    this.activeAssistValue = null;
     this.observeCounterEnergy(snap);
     const counterEnergy = this.minCounterEnergy;
     const avgWait = snap.stats.avgWaitSeconds;
@@ -660,11 +817,14 @@ export class ShiftGame {
       .map((t) => ({
         ticketId: t.id,
         number: t.number,
+        category: t.category,
         categoryLabel: t.categoryLabel,
         patience: t.patience,
         mood: t.mood,
         prioritized: t.priorityRank > 0,
         priorityNeed: t.priorityNeed,
+        preferredCounterId: t.preferredCounterId,
+        needsAssist: this.activeAssistValue?.ticketId === t.id,
       }));
     return {
       phase: this.phaseValue,
@@ -692,6 +852,9 @@ export class ShiftGame {
         counterId: atCounter.get(s.id) ?? null,
       })),
       activeMoment: this.activeMomentValue ? { ...this.activeMomentValue, options: this.activeMomentValue.options.map((o) => ({ ...o })) } : null,
+      activeAssist: this.activeAssistValue ? { ...this.activeAssistValue } : null,
+      triageMatches: this.triageMatches,
+      assistsCompleted: this.assistsCompleted,
       momentsAnswered: this.momentOutcomes.length,
       momentsBest: this.momentOutcomes.filter((o) => o.quality === 'best').length,
       result: this.resultValue,

@@ -77,6 +77,8 @@ interface OfficeDebugApi {
   startShift: () => void;
   rotateShift: (counterId: string, staffId: string) => { ok: boolean; message: string };
   prioritizeShift: (ticketId: string) => { ok: boolean; message: string };
+  routeShift: (ticketId: string, counterId: string) => { ok: boolean; matched: boolean; scoreDelta: number; message: string };
+  resolveAssist: (ticketId?: string) => { ok: boolean; message: string; scoreDelta?: number };
   resolveShiftMoment: (optionId: string) => { ok: boolean; message: string; quality?: string; scoreDelta?: number; patienceDelta?: number };
   setShiftDifficulty: (id: string) => void;
   getEvents: (limit?: number) => SimEvent[];
@@ -125,6 +127,7 @@ let momentToastTimer: number | null = null;
 let shiftCombo = 0;
 let shiftXp = 0;
 let openSwapCounterId: string | null = null;
+let openGuestTicketId: string | null = null;
 let panelCollapsed = params.get('panel') !== '1';
 let queueDirty = true;
 let ready = false;
@@ -156,6 +159,16 @@ const $ = <T extends HTMLElement>(id: string): T => {
 };
 
 const maybe = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
+
+function haptic(pattern: number | number[]): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    /* ignore unsupported haptic engines */
+  }
+}
 
 function esc(value: unknown): string {
   return String(value)
@@ -401,7 +414,10 @@ function setPanelCollapsed(collapsed: boolean): void {
     menuBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     menuBtn.classList.toggle('is-active', !collapsed);
   }
-  if (!collapsed) closeSwapPopover();
+  if (!collapsed) {
+    closeSwapPopover();
+    closeGuestPopover();
+  }
 }
 
 function setSheetExpanded(_expanded: boolean): void {
@@ -414,12 +430,133 @@ function closeSwapPopover(): void {
   if (pop) pop.hidden = true;
 }
 
+function closeGuestPopover(): void {
+  openGuestTicketId = null;
+  const pop = maybe('dock-guest-popover');
+  if (pop) pop.hidden = true;
+}
+
+function openGuestPopover(ticketId: string): void {
+  if (!shiftGame || shiftGame.phase !== 'running') return;
+  if (openGuestTicketId === ticketId) {
+    closeGuestPopover();
+    return;
+  }
+  closeSwapPopover();
+  openGuestTicketId = ticketId;
+  renderGuestPopover();
+}
+
+function renderGuestPopover(): void {
+  const pop = maybe('dock-guest-popover');
+  if (!pop) return;
+  if (!openGuestTicketId || !shiftGame || !sim || shiftGame.phase !== 'running' || activeTab !== 'shift') {
+    pop.hidden = true;
+    return;
+  }
+  const snap = sim.getSnapshot();
+  const ticket = snap.tickets.find((t) => t.id === openGuestTicketId);
+  if (!ticket || (ticket.state !== 'checkin' && ticket.state !== 'waiting')) {
+    openGuestTicketId = null;
+    pop.hidden = true;
+    return;
+  }
+  const state = shiftGame.getState();
+  pop.hidden = false;
+  const letter = shiftCatLetter(ticket.categoryLabel);
+  const title = maybe('dgp-title');
+  if (title) title.textContent = `${ticket.number} · ${ticket.categoryLabel} (${letter})`;
+  const patience = maybe('dgp-patience');
+  if (patience) patience.textContent = `${Math.round(ticket.patience)}%`;
+
+  for (const [btnId, counterId] of [
+    ['dgp-route-k1', 'counter_1'],
+    ['dgp-route-k2', 'counter_2'],
+  ] as const) {
+    const btn = maybe<HTMLButtonElement>(btnId);
+    const cv = state.counters.find((c) => c.id === counterId);
+    if (!btn || !cv) continue;
+    const matched = cv.expertise.includes(ticket.category);
+    btn.classList.toggle('is-match', matched);
+    const badge = btn.querySelector<HTMLElement>('[data-field="badge"]');
+    if (badge) badge.hidden = !matched;
+    const shortName = cv.staffName.replace(/^(Encik|Puan)\s+/i, '').split(/\s+/)[0] ?? cv.staffName;
+    const sub = btn.querySelector<HTMLElement>('[data-field="staff"]');
+    if (sub) sub.textContent = ticket.preferredCounterId === counterId ? `${shortName} · Dipilih` : shortName;
+  }
+
+  const prioBtn = maybe<HTMLButtonElement>('dgp-prioritize');
+  if (prioBtn) {
+    const canPrio = ticket.state === 'waiting' && ticket.priorityRank === 0 && state.priorityLeft > 0 && !paused;
+    prioBtn.disabled = !canPrio;
+    const sub = prioBtn.querySelector<HTMLElement>('[data-field="budget"]');
+    if (sub) sub.textContent = ticket.priorityRank > 0 ? 'Diutamakan' : `${state.priorityLeft} baki`;
+  }
+}
+
+function handleResolveAssist(ticketId?: string): void {
+  if (!shiftGame || !sim || shiftGame.phase !== 'running') return;
+  const res = shiftGame.resolveAssist(ticketId);
+  if (!res.ok) return;
+  sounds.play('assist');
+  haptic([14, 24, 22]);
+  shiftCombo += 1;
+  shiftXp += 20;
+  shiftMessageText = res.message;
+  spawnGameFx({
+    text: `✨ +${res.scoreDelta ?? 50} PTS`,
+    subtext: `${res.label ?? 'BANTUAN'} · ${res.ticketNumber ?? ''}`,
+    tone: 'gold',
+    anchor: [0, 2.0, 4.0],
+    burst: true,
+  });
+  snapshot = sim.getSnapshot();
+  scene?.customerSystem?.setAssistTicketId(null);
+  scene?.syncCustomers(snapshot);
+  queueDirty = true;
+  renderShiftUI();
+}
+
+function handleRouteGuest(ticketId: string, counterId: string): void {
+  if (!shiftGame || !sim || shiftGame.phase !== 'running') return;
+  const res = shiftGame.routeGuest(ticketId, counterId);
+  if (!res.ok) return;
+  closeGuestPopover();
+  sounds.play('triage');
+  haptic(res.matched ? [12, 24, 16] : 10);
+  shiftMessageText = res.message;
+  const anchor: [number, number, number] = counterId === 'counter_2' ? [2.42, 2.0, 2.2] : [-2.42, 2.0, 2.2];
+  if (res.matched && res.scoreDelta > 0) {
+    shiftCombo += 1;
+    shiftXp += 15;
+    spawnGameFx({
+      text: `🎯 +${res.scoreDelta} PTS`,
+      subtext: 'PADANAN PAKAR!',
+      tone: 'gold',
+      anchor,
+      burst: true,
+    });
+  } else {
+    spawnGameFx({
+      text: counterId === 'counter_2' ? '→ K2' : '→ K1',
+      subtext: res.matched ? 'PAKAR' : 'DIARAHKAN',
+      tone: 'sky',
+      anchor,
+    });
+  }
+  snapshot = sim.getSnapshot();
+  scene?.syncCustomers(snapshot);
+  queueDirty = true;
+  renderShiftUI();
+}
+
 function openSwapPopover(counterId: string): void {
   if (!shiftGame || shiftGame.phase !== 'running') return;
   if (openSwapCounterId === counterId) {
     closeSwapPopover();
     return;
   }
+  closeGuestPopover();
   openSwapCounterId = counterId;
   renderSwapPopover();
 }
@@ -463,6 +600,27 @@ function bindMobilePanelControls(): void {
   maybe('drawer-backdrop')?.addEventListener('click', () => setPanelCollapsed(true));
   maybe('hud-btn-menu')?.addEventListener('click', () => setPanelCollapsed(!panelCollapsed));
   maybe('dsp-close')?.addEventListener('click', () => closeSwapPopover());
+  maybe('dgp-close')?.addEventListener('click', () => closeGuestPopover());
+  maybe('dgp-route-k1')?.addEventListener('click', () => {
+    if (openGuestTicketId) handleRouteGuest(openGuestTicketId, 'counter_1');
+  });
+  maybe('dgp-route-k2')?.addEventListener('click', () => {
+    if (openGuestTicketId) handleRouteGuest(openGuestTicketId, 'counter_2');
+  });
+  maybe('dgp-prioritize')?.addEventListener('click', () => {
+    if (!openGuestTicketId || !shiftGame) return;
+    const tid = openGuestTicketId;
+    closeGuestPopover();
+    const res = shiftGame.prioritize(tid);
+    shiftMessageText = res.message;
+    if (res.ok) {
+      sounds.play('prioritize');
+      spawnGameFx({ text: '⚡ UTAMAKAN!', subtext: 'DIPANGGIL DAHULU', tone: 'sky', anchor: [0, 1.9, 4.2] });
+      snapshot = sim?.getSnapshot() ?? snapshot;
+      if (snapshot) scene?.syncCustomers(snapshot);
+    }
+    renderShiftUI();
+  });
   maybe('dsp-list')?.addEventListener('click', (event) => {
     const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-swap-staff]');
     if (!btn || btn.disabled || !openSwapCounterId) return;
@@ -547,7 +705,7 @@ function cycleSpeed(): void {
 function cycleCameraView(): void {
   if (!scene) return;
   const list = activeTab === 'shift'
-    ? ['shift', 'lobby_flow', 'top']
+    ? ['shift', 'counters', 'lobby_flow', 'top']
     : CAMERA_VIEWS.filter((v) => !v.gameOnly).map((v) => v.id);
   const idx = list.indexOf(activeViewId);
   officeSetView(list[(idx + 1) % list.length]);
@@ -569,24 +727,55 @@ function buildExploreDockViews(): void {
 function triggerSmartPriority(): void {
   if (!shiftGame || shiftGame.phase !== 'running' || paused) return;
   const state = shiftGame.getState();
-  if (state.priorityLeft <= 0) {
-    showMomentToast('Keutamaan mesra sudah habis.', 'poor');
+  if (state.activeAssist) {
+    handleResolveAssist(state.activeAssist.ticketId);
     return;
   }
   const urgent = state.waitingGuests
+    .filter((g) => !g.prioritized && g.mood !== 'calm')
+    .sort((a, b) => a.patience - b.patience)[0];
+  if (urgent && state.priorityLeft > 0) {
+    const res = shiftGame.prioritize(urgent.ticketId);
+    shiftMessageText = res.message;
+    if (res.ok) {
+      sounds.play('prioritize');
+      haptic(12);
+      spawnGameFx({
+        text: `⚡ ${urgent.number}!`,
+        subtext: 'DIUTAMAKAN',
+        tone: 'sky',
+        anchor: [0, 1.9, 4.2],
+      });
+      snapshot = sim?.getSnapshot() ?? snapshot;
+      if (snapshot) scene?.syncCustomers(snapshot);
+    }
+    renderShiftUI();
+    return;
+  }
+  const unrouted = state.waitingGuests.find((g) => !g.preferredCounterId);
+  if (unrouted) {
+    openGuestPopover(unrouted.ticketId);
+    return;
+  }
+  const fallback = state.waitingGuests
     .filter((g) => !g.prioritized)
     .sort((a, b) => a.patience - b.patience)[0];
-  if (!urgent) return;
-  const res = shiftGame.prioritize(urgent.ticketId);
+  if (!fallback || state.priorityLeft <= 0) {
+    if (state.priorityLeft <= 0) showMomentToast('Keutamaan mesra sudah habis.', 'poor');
+    return;
+  }
+  const res = shiftGame.prioritize(fallback.ticketId);
   shiftMessageText = res.message;
   if (res.ok) {
     sounds.play('prioritize');
     spawnGameFx({
-      text: `⚡ ${urgent.number}!`,
+      text: `⚡ ${fallback.number}!`,
       subtext: 'DIUTAMAKAN',
       tone: 'sky',
       anchor: [0, 1.9, 4.2],
     });
+    snapshot = sim?.getSnapshot() ?? snapshot;
+    if (snapshot) scene?.syncCustomers(snapshot);
   }
   renderShiftUI();
 }
@@ -619,6 +808,7 @@ function bindCanvasTap(): void {
     const hit = scene.pickInteractiveTarget(e.clientX, e.clientY);
     if (!hit) {
       closeSwapPopover();
+      closeGuestPopover();
       return;
     }
     if (hit.kind === 'counter') {
@@ -627,20 +817,14 @@ function bindCanvasTap(): void {
     }
     if (hit.kind === 'customer') {
       const state = shiftGame.getState();
-      const guest = state.waitingGuests.find((g) => g.ticketId === hit.ticketId);
-      if (!guest || guest.prioritized) return;
-      const res = shiftGame.prioritize(hit.ticketId);
-      shiftMessageText = res.message;
-      if (res.ok) {
-        sounds.play('prioritize');
-        spawnGameFx({
-          text: `⚡ ${guest.number}!`,
-          subtext: 'DIUTAMAKAN',
-          tone: 'sky',
-          anchor: [0, 1.9, 4.2],
-        });
+      if (state.activeAssist?.ticketId === hit.ticketId) {
+        handleResolveAssist(hit.ticketId);
+        return;
       }
-      renderShiftUI();
+      const snap = sim?.getSnapshot();
+      const t = snap?.tickets.find((x) => x.id === hit.ticketId);
+      if (!t || (t.state !== 'checkin' && t.state !== 'waiting')) return;
+      openGuestPopover(hit.ticketId);
     }
   });
 }
@@ -673,7 +857,10 @@ function updateDockVisibility(): void {
   if (hudSpeed) hudSpeed.hidden = activeTab === 'explore' || activeTab === 'cast';
   const hudPause = maybe('hud-btn-pause');
   if (hudPause) hudPause.hidden = activeTab === 'explore' || activeTab === 'cast';
-  if (!(inShift && shiftPhase === 'running')) closeSwapPopover();
+  if (!(inShift && shiftPhase === 'running')) {
+    closeSwapPopover();
+    closeGuestPopover();
+  }
 }
 
 function updateShiftHud(): void {
@@ -1077,6 +1264,7 @@ function startShift(): void {
   if (!game || !sim) return;
   hideOverlay('shift-end-modal', false);
   closeSwapPopover();
+  closeGuestPopover();
   game.start();
   shiftRotating = false;
   shiftMessageText = '';
@@ -1128,6 +1316,7 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
       snapshot = simRef.getSnapshot();
       scene?.staffSystem?.applyCounters(snapshot.counters);
       sounds.play('rotate');
+      haptic(14);
       shiftXp += 15;
       spawnGameFx({
         text: '⚡ STAF SEGAR!',
@@ -1636,26 +1825,44 @@ function updateShiftObjectives(state: ShiftState, cfg: ShiftGameConfig): void {
   }
   const prioBtn = maybe<HTMLButtonElement>('dock-priority');
   if (prioBtn) {
+    const assist = state.activeAssist;
     const urgent = state.waitingGuests
-      .filter((g) => !g.prioritized)
+      .filter((g) => !g.prioritized && g.mood !== 'calm')
       .sort((a, b) => a.patience - b.patience)[0];
+    const unrouted = state.waitingGuests.find((g) => !g.preferredCounterId);
     const lbl = prioBtn.querySelector<HTMLElement>('[data-field="label"]');
     const bdg = prioBtn.querySelector<HTMLElement>('[data-field="budget"]');
     const fill = prioBtn.querySelector<HTMLElement>('[data-field="fill"]');
-    if (bdg) bdg.textContent = `⚡${state.priorityLeft}`;
-    if (urgent) {
+    if (assist && state.phase === 'running') {
+      prioBtn.dataset.state = 'assist';
+      prioBtn.disabled = paused;
+      if (lbl) lbl.textContent = `✨ ${assist.label}`;
+      if (bdg) bdg.textContent = `${Math.ceil(assist.remainingSeconds)}s`;
+      if (fill) fill.style.width = `${Math.max(0, Math.min(100, (assist.remainingSeconds / Math.max(1, assist.durationSeconds)) * 100))}%`;
+    } else if (urgent && state.priorityLeft > 0) {
       prioBtn.dataset.state = urgent.mood;
-      prioBtn.disabled = state.phase !== 'running' || state.priorityLeft <= 0 || paused;
+      prioBtn.disabled = state.phase !== 'running' || paused;
       if (lbl) lbl.textContent = `${urgent.number} · ${Math.round(urgent.patience)}%`;
+      if (bdg) bdg.textContent = `⚡${state.priorityLeft}`;
       if (fill) fill.style.width = `${Math.max(0, Math.min(100, urgent.patience))}%`;
+    } else if (unrouted && state.phase === 'running') {
+      const catLetter = shiftCatLetter(unrouted.categoryLabel);
+      prioBtn.dataset.state = 'triage';
+      prioBtn.disabled = paused;
+      if (lbl) lbl.textContent = `${unrouted.number} (${catLetter})`;
+      if (bdg) bdg.textContent = 'Arah';
+      if (fill) fill.style.width = `${Math.max(0, Math.min(100, unrouted.patience))}%`;
     } else {
       prioBtn.dataset.state = 'calm';
       prioBtn.disabled = true;
       if (lbl) lbl.textContent = state.waiting > 0 ? `Giliran ${state.waiting}` : 'Tenang';
+      if (bdg) bdg.textContent = `⚡${state.priorityLeft}`;
       if (fill) fill.style.width = '100%';
     }
   }
   if (openSwapCounterId) renderSwapPopover();
+  if (openGuestTicketId) renderGuestPopover();
+  scene?.customerSystem?.setAssistTicketId(state.phase === 'running' ? (state.activeAssist?.ticketId ?? null) : null);
   const hudServed = maybe('hud-stat-served');
   if (hudServed) {
     hudServed.dataset.status = state.served >= state.targetServed ? 'ok' : state.phase === 'ended' ? 'fail' : 'warn';
@@ -1972,6 +2179,7 @@ function hearShiftEvents(): void {
         case 'guest_angry': sounds.play('angry'); break;
         case 'walkout': {
           sounds.play('walkout');
+          haptic([35, 30, 35]);
           shiftCombo = 0;
           spawnGameFx({
             text: '−150 PTS',
@@ -2737,6 +2945,31 @@ function buildDebugApi(): OfficeDebugApi {
       }
       return result;
     },
+    routeShift: (ticketId, counterId) => {
+      if (!shiftGame || !sim || sim.scenario.id !== 'shift') {
+        return { ok: false, matched: false, scoreDelta: 0, message: 'Tiada syif aktif.' };
+      }
+      const result = shiftGame.routeGuest(ticketId, counterId);
+      if (result.ok) {
+        snapshot = sim.getSnapshot();
+        scene?.syncCustomers(snapshot);
+        queueDirty = true;
+        renderShiftUI();
+      }
+      return result;
+    },
+    resolveAssist: (ticketId) => {
+      if (!shiftGame || !sim || sim.scenario.id !== 'shift') return { ok: false, message: 'Tiada syif aktif.' };
+      const result = shiftGame.resolveAssist(ticketId);
+      if (result.ok) {
+        snapshot = sim.getSnapshot();
+        scene?.customerSystem?.setAssistTicketId(null);
+        scene?.syncCustomers(snapshot);
+        queueDirty = true;
+        renderShiftUI();
+      }
+      return result;
+    },
     resolveShiftMoment: (optionId) => {
       if (!shiftGame || !sim || sim.scenario.id !== 'shift') return { ok: false, message: 'Tiada syif aktif.' };
       const result = shiftGame.resolveMoment(optionId);
@@ -2795,6 +3028,11 @@ boot().catch((error) => {
 window.addEventListener('keydown', (event) => {
   const open = visibleOverlay();
   if (event.key === 'Escape') {
+    if (openGuestTicketId) {
+      event.preventDefault();
+      closeGuestPopover();
+      return;
+    }
     if (openSwapCounterId) {
       event.preventDefault();
       closeSwapPopover();
