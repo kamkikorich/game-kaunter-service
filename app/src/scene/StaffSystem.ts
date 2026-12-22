@@ -196,6 +196,16 @@ export class StaffSystem {
     }
   }
 
+  getCounterStaffWorldPosition(counterId: string): THREE.Vector3 | null {
+    for (const actor of this.actors) {
+      if (actor.location.kind === 'counter' && actor.location.counterId === counterId) {
+        const p = actor.container.position;
+        return new THREE.Vector3(p.x, 2.12, p.z);
+      }
+    }
+    return null;
+  }
+
   update(dtRaw: number, animationStride = 1): void {
     const dt = Math.min(Math.max(dtRaw, 0), 0.1);
     for (const actor of this.actors) {

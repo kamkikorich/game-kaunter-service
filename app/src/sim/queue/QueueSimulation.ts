@@ -102,6 +102,7 @@ export class QueueSimulation {
   private arrivalScheduleComplete = false;
   private counterServiceMultipliers = new Map<string, number>();
   private counterExpertise = new Map<string, ReadonlySet<string>>();
+  private patienceDrainMultiplier = 1;
   private prioritySeq = 0;
   private stats = {
     arrivedTotal: 0,
@@ -147,6 +148,7 @@ export class QueueSimulation {
     this.arrivalScheduleComplete = false;
     this.counterServiceMultipliers = new Map();
     this.counterExpertise = new Map();
+    this.patienceDrainMultiplier = 1;
     this.prioritySeq = 0;
     this.stats = { arrivedTotal: 0, completed: 0, totalWait: 0, maxWait: 0, waitSamples: 0, walkouts: 0, unservedDepartures: 0, patienceAtCallTotal: 0, priorityNeedServedWell: 0, priorityNeedWalkouts: 0 };
     this.counters = this.config.counters.map((c) => ({ ...c, phase: 'idle', ticketId: null, since: 0, served: 0 }));
@@ -382,7 +384,7 @@ export class QueueSimulation {
     if (!cfg) return;
     for (const ticket of this.orderedTickets()) {
       if (ticket.state !== 'waiting') continue;
-      ticket.patience = round2(Math.max(0, ticket.patience - ticket.patienceDrainPerSecond * SIM_STEP_SECONDS));
+      ticket.patience = round2(Math.max(0, ticket.patience - ticket.patienceDrainPerSecond * this.patienceDrainMultiplier * SIM_STEP_SECONDS));
       if (ticket.patience <= 0) {
         this.releaseWaitingLocation(ticket.location);
         ticket.state = 'leaving';
@@ -628,9 +630,14 @@ export class QueueSimulation {
     return count;
   }
 
+  /** Global multiplier on waiting guest patience drain (e.g. calm staff aura). Clamped to [0.5, 2]. */
+  setPatienceDrainMultiplier(multiplier: number): void {
+    this.patienceDrainMultiplier = Number.isFinite(multiplier) ? Math.min(2, Math.max(0.5, multiplier)) : 1;
+  }
+
   setCounterServiceMultiplier(counterId: string, multiplier: number): void {
     if (!this.counters.some((c) => c.id === counterId)) throw new Error(`Unknown counter: ${counterId}`);
-    const clamped = Number.isFinite(multiplier) ? Math.min(3, Math.max(1, multiplier)) : 1;
+    const clamped = Number.isFinite(multiplier) ? Math.min(3, Math.max(0.7, multiplier)) : 1;
     if (Math.abs(clamped - 1) < 1e-9) this.counterServiceMultipliers.delete(counterId);
     else this.counterServiceMultipliers.set(counterId, clamped);
   }

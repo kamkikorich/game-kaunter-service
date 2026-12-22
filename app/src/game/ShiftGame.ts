@@ -20,8 +20,9 @@ import {
   SHIFT_ASSIST_TRIGGER_TIMES,
   type ShiftAssistTask,
 } from './shiftAssists';
+import type { StaffTraitDef } from './staffTraits';
 
-export type { ShiftDebriefItem, ShiftMoment, ShiftMomentOutcome, ShiftMomentQuality, ShiftAssistTask };
+export type { ShiftDebriefItem, ShiftMoment, ShiftMomentOutcome, ShiftMomentQuality, ShiftAssistTask, StaffTraitDef };
 
 export interface ShiftEligibleStaff {
   id: string;
@@ -31,6 +32,8 @@ export interface ShiftEligibleStaff {
   badge: string;
   /** Synthetic category expertise for the referral mechanic; derived from the roster unit. */
   expertise: readonly string[];
+  /** Optional synthetic personality trait; undefined keeps neutral legacy balance. */
+  trait?: StaffTraitDef;
 }
 
 export interface ShiftGameConfig {
@@ -169,6 +172,8 @@ export interface ShiftCounterView {
   served: number;
   /** Synthetic expertise of the current occupant; empty for generalists. */
   expertise: readonly string[];
+  /** Optional synthetic personality trait of the current occupant. */
+  trait?: StaffTraitDef;
   /** Referral state of the service in progress at this counter. */
   consultKind: 'none' | 'check' | 'deep';
   /** Eligible relief staff for this counter, excluding its current occupant. */
@@ -320,6 +325,8 @@ export class ShiftGame {
   private momentBonusScore = 0;
   private triageBonusScore = 0;
   private assistBonusScore = 0;
+  private traitServeBonus = 0;
+  private lastCounterServed = new Map<string, number>();
   private triageMatches = 0;
   private assistsCompleted = 0;
   private triageRewardedTickets = new Set<string>();
@@ -405,9 +412,14 @@ export class ShiftGame {
 
   private applyPaces(): void {
     const snap = this.sim.getSnapshot();
+    let totalCalmAura = 0;
     for (const c of snap.counters) {
-      this.sim.setCounterServiceMultiplier(c.id, this.paceFor(this.currentStamina(c.staffId)));
+      const staff = this.findEligible(c.role, c.staffId);
+      const speedMult = staff?.trait?.serviceSpeedMult ?? 1;
+      totalCalmAura += staff?.trait?.calmAura ?? 0;
+      this.sim.setCounterServiceMultiplier(c.id, this.paceFor(this.currentStamina(c.staffId)) * speedMult);
     }
+    this.sim.setPatienceDrainMultiplier(1 - Math.min(0.3, Math.max(0, totalCalmAura)));
   }
 
   /** Start (or restart) a fresh shift. Resets the attached simulation to t=0. */
@@ -424,6 +436,9 @@ export class ShiftGame {
     this.momentBonusScore = 0;
     this.triageBonusScore = 0;
     this.assistBonusScore = 0;
+    this.traitServeBonus = 0;
+    this.lastCounterServed.clear();
+    for (const c of this.sim.getSnapshot().counters) this.lastCounterServed.set(c.id, c.served);
     this.triageMatches = 0;
     this.assistsCompleted = 0;
     this.triageRewardedTickets.clear();
@@ -457,10 +472,20 @@ export class ShiftGame {
     this.elapsed = Math.min(this.config.durationSeconds, this.elapsed + used);
     const snap = this.sim.getSnapshot();
     const atCounter = new Map<string, string>();
-    for (const c of snap.counters) atCounter.set(c.staffId, c.id);
+    for (const c of snap.counters) {
+      atCounter.set(c.staffId, c.id);
+      const prevServed = this.lastCounterServed.get(c.id) ?? 0;
+      if (c.served > prevServed) {
+        const staff = this.findEligible(c.role, c.staffId);
+        const bonus = staff?.trait?.serveBonus ?? 0;
+        if (bonus > 0) this.traitServeBonus += bonus * (c.served - prevServed);
+      }
+      this.lastCounterServed.set(c.id, c.served);
+    }
     for (const s of this.allEligible()) {
       const onCounter = atCounter.has(s.id);
-      const rate = onCounter ? -this.config.counterDrainPerSecond : this.config.offCounterRecoveryPerSecond;
+      const drainMult = onCounter ? (s.trait?.drainMult ?? 1) : 1;
+      const rate = onCounter ? -this.config.counterDrainPerSecond * drainMult : this.config.offCounterRecoveryPerSecond;
       this.stamina.set(s.id, clamp(this.currentStamina(s.id) + rate * used, 0, this.config.staminaMax));
     }
     this.observeCounterEnergy(snap);
@@ -667,7 +692,7 @@ export class ShiftGame {
     const priorityNeedAdjustment =
       snap.stats.priorityNeedServedWell * this.config.priorityNeedBonus -
       snap.stats.priorityNeedWalkouts * this.config.priorityNeedWalkoutPenalty;
-    const serviceSkillBonus = this.momentBonusScore + this.triageBonusScore + this.assistBonusScore;
+    const serviceSkillBonus = this.momentBonusScore + this.triageBonusScore + this.assistBonusScore + this.traitServeBonus;
     return {
       servePoints,
       moodBonus,
@@ -807,6 +832,7 @@ export class ShiftGame {
         ticketNumber: c.ticketNumber,
         served: c.served,
         expertise: current?.expertise ?? [],
+        trait: current?.trait,
         consultKind: c.ticketId ? (snap.tickets.find((t) => t.id === c.ticketId)?.consultKind ?? 'none') : 'none',
         options,
       };

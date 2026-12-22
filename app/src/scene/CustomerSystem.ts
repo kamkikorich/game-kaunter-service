@@ -100,6 +100,13 @@ export class CustomerSystem {
     return this.actors.size;
   }
 
+  getActorWorldPosition(ticketId: string): THREE.Vector3 | null {
+    const actor = this.actors.get(ticketId);
+    if (!actor) return null;
+    const p = actor.container.position;
+    return new THREE.Vector3(p.x, actor.seated || actor.seating ? 1.68 : 2.15, p.z);
+  }
+
   reset(): void {
     for (const actor of this.actors.values()) {
       this.blobShadows?.unregister(actor.container);

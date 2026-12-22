@@ -45,6 +45,8 @@ export class SoundSystem {
   private musicMode: MusicMode = 'off';
   private musicTimer: number | null = null;
   private musicStep = 0;
+  private unlockedSilent = false;
+  private backgroundSuspended = false;
   muted = false;
 
   constructor() {
@@ -59,6 +61,7 @@ export class SoundSystem {
   unlock(): void {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') void this.ctx.resume();
+      this.playSilentUnlockBuffer();
       this.restartMusicLoop();
       return;
     }
@@ -69,11 +72,44 @@ export class SoundSystem {
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.5;
       this.master.connect(this.ctx.destination);
+      this.playSilentUnlockBuffer();
       this.restartMusicLoop();
     } catch {
       this.ctx = null;
       this.master = null;
     }
+  }
+
+  /** Play a 1-sample silent buffer once so iOS Safari reliably unlocks the audio channel. */
+  private playSilentUnlockBuffer(): void {
+    if (this.unlockedSilent || !this.ctx) return;
+    try {
+      const buf = this.ctx.createBuffer(1, 1, 22050);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.ctx.destination);
+      src.start(0);
+      this.unlockedSilent = true;
+    } catch {
+      /* ignore */
+    }
+  }
+
+  suspendForBackground(): void {
+    this.backgroundSuspended = true;
+    this.stopMusicTimer();
+    if (this.ctx && this.ctx.state === 'running') {
+      void this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resumeFromBackground(): void {
+    this.backgroundSuspended = false;
+    if (this.muted) return;
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+    this.restartMusicLoop();
   }
 
   setMuted(muted: boolean): void {
@@ -106,7 +142,7 @@ export class SoundSystem {
 
   private restartMusicLoop(): void {
     this.stopMusicTimer();
-    if (this.muted || this.musicMode === 'off' || !this.ctx || typeof window === 'undefined') return;
+    if (this.muted || this.backgroundSuspended || this.musicMode === 'off' || !this.ctx || typeof window === 'undefined') return;
     const isRush = this.musicMode === 'rush';
     const intervalMs = Math.round(60000 / (isRush ? 132 : 104) / 2); // eighth-note pulse
     const pattern = isRush ? RUSH_PATTERN : CALM_PATTERN;

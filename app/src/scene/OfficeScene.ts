@@ -9,11 +9,21 @@ import type { CharacterLibrary, ResourceSharingStats } from './CharacterLibrary'
 import { StaffSystem } from './StaffSystem';
 import { CustomerSystem } from './CustomerSystem';
 import { BlobShadowSystem } from './BlobShadowSystem';
+import { OfficeUpgradesVisuals } from './OfficeUpgradesVisuals';
 import { createPublicNavPlan, type PublicNavPlan } from './publicNav';
 import { applyStylizedMaterial, forEachMaterial } from './stylizedMaterials';
 import { normalizeQuality, qualityPreset, QUALITY_LABELS, type QualityInput, type QualityLevel, type QualityPreset } from './quality';
 import { ALL_CHARACTER_ARCHETYPES } from '../data/roster';
+import type { UpgradeId } from '../game/campaign';
 import type { QueueSnapshot } from '../sim/queue/types';
+
+export interface OfficeSceneOptions {
+  antialias?: boolean;
+  allowAutoDowngrade?: boolean;
+  reducedMotion?: boolean;
+  onQualityAutoChanged?: (quality: QualityLevel) => void;
+  onContextLostChange?: (lost: boolean) => void;
+}
 
 export { normalizeQuality, QUALITY_LABELS };
 export type { QualityInput, QualityLevel };
@@ -101,6 +111,13 @@ export class OfficeScene {
   private readonly onViewportResize: () => void;
   private baseExposure = 1.0;
   private readonly blobShadows: BlobShadowSystem;
+  private readonly upgradeVisuals: OfficeUpgradesVisuals;
+  private readonly allowAutoDowngrade: boolean;
+  private readonly onQualityAutoChanged?: (quality: QualityLevel) => void;
+  private readonly onContextLostChange?: (lost: boolean) => void;
+  private reducedMotion: boolean;
+  private contextLost = false;
+  private sustainedSlowSince = 0;
   private resolutionScale = 1;
   private adaptiveFrameMs = 16.7;
   private lastAdaptiveChange = 0;
@@ -108,20 +125,35 @@ export class OfficeScene {
   private resourceEstimateCache: { at: number; geometryBytes: number; textureBytes: number } | null = null;
   private characterResourceSharing: ResourceSharingStats | null = null;
 
-  constructor(container: HTMLElement, inputQuality: QualityInput) {
+  constructor(container: HTMLElement, inputQuality: QualityInput, opts?: OfficeSceneOptions) {
     this.container = container;
     const quality = normalizeQuality(inputQuality) ?? 'high';
     const preset = qualityPreset(quality);
     this.quality = quality;
     this.gpu = detectGpu();
+    this.allowAutoDowngrade = opts?.allowAutoDowngrade ?? false;
+    this.reducedMotion = opts?.reducedMotion ?? false;
+    this.onQualityAutoChanged = opts?.onQualityAutoChanged;
+    this.onContextLostChange = opts?.onContextLostChange;
     this.navPlan = createPublicNavPlan();
     this.renderer = new THREE.WebGLRenderer({
       // MSAA is fixed when the WebGL context is created; adaptive quality changes below
       // control resolution, shadows, lights and materials after startup.
-      antialias: !this.gpu.software,
+      antialias: opts?.antialias ?? !this.gpu.software,
       powerPreference: 'high-performance',
       alpha: false,
       stencil: false,
+    });
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+      this.onContextLostChange?.(true);
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.applyQualitySettings(this.quality);
+      this.resize();
+      this.onContextLostChange?.(false);
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.AgXToneMapping;
@@ -133,6 +165,7 @@ export class OfficeScene {
     container.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.blobShadows = new BlobShadowSystem(this.scene, 96);
+    this.upgradeVisuals = new OfficeUpgradesVisuals(this.scene);
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 180);
     this.camera.position.set(0, 1.85, 8.85);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -430,22 +463,50 @@ export class OfficeScene {
     this.resize();
   }
 
-  /** Feed one real frame time into the adaptive-resolution controller. */
+  setReducedMotion(enabled: boolean): void {
+    this.reducedMotion = enabled;
+    if (enabled) {
+      this.punchDuration = 0;
+      this.punchIntensity = 0;
+    }
+  }
+
+  applyOfficeUpgrades(upgrades: Record<UpgradeId, number>): void {
+    this.upgradeVisuals.applyUpgrades(upgrades);
+  }
+
+  /** Feed one real frame time into the adaptive-resolution controller and thermal auto-downgrade. */
   noteFrameTime(frameMs: number): void {
     const preset = qualityPreset(this.quality);
     if (!preset.adaptiveResolution || frameMs <= 0 || !Number.isFinite(frameMs)) return;
     this.adaptiveFrameMs = this.adaptiveFrameMs * 0.9 + frameMs * 0.1;
     const now = performance.now();
-    if (now - this.lastAdaptiveChange < 1200) return;
     const floor = this.resolutionFloorScale(this.quality);
-    if (this.adaptiveFrameMs > preset.targetFrameMs * 1.25 && this.resolutionScale > floor + 0.01) {
-      this.resolutionScale = Math.max(floor, this.resolutionScale * 0.86);
-      this.lastAdaptiveChange = now;
-      this.resize();
-    } else if (this.adaptiveFrameMs < preset.targetFrameMs * 0.58 && this.resolutionScale < 0.995) {
-      this.resolutionScale = Math.min(1, this.resolutionScale * 1.08);
-      this.lastAdaptiveChange = now;
-      this.resize();
+    if (now - this.lastAdaptiveChange >= 1200) {
+      if (this.adaptiveFrameMs > preset.targetFrameMs * 1.25 && this.resolutionScale > floor + 0.01) {
+        this.resolutionScale = Math.max(floor, this.resolutionScale * 0.86);
+        this.lastAdaptiveChange = now;
+        this.resize();
+      } else if (this.adaptiveFrameMs < preset.targetFrameMs * 0.58 && this.resolutionScale < 0.995) {
+        this.resolutionScale = Math.min(1, this.resolutionScale * 1.08);
+        this.lastAdaptiveChange = now;
+        this.resize();
+      }
+    }
+    // Sustained thermal/load auto-downgrade when already at the floor resolution scale.
+    if (this.allowAutoDowngrade && !this.gpu.software && this.quality !== 'low' && this.resolutionScale <= floor + 0.02 && this.adaptiveFrameMs > preset.targetFrameMs * 1.55) {
+      if (this.sustainedSlowSince === 0) this.sustainedSlowSince = now;
+      else if (now - this.sustainedSlowSince >= 6000) {
+        const order: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
+        const next = order[Math.max(0, order.indexOf(this.quality) - 1)];
+        this.sustainedSlowSince = 0;
+        if (next !== this.quality) {
+          this.setQuality(next);
+          this.onQualityAutoChanged?.(next);
+        }
+      }
+    } else {
+      this.sustainedSlowSince = 0;
     }
   }
 
@@ -693,7 +754,7 @@ export class OfficeScene {
         this.controls.update();
       }
     } else if (this.titleIdleMode && !this.topMode && !this.manualOrbit) {
-      const sway = Math.sin(performance.now() * 0.00045) * 0.26;
+      const sway = this.reducedMotion ? 0 : Math.sin(performance.now() * 0.00045) * 0.26;
       this.camera.up.set(0, 1, 0);
       this.camera.position.set(this.titleIdleBasePos.x + sway, this.titleIdleBasePos.y, this.titleIdleBasePos.z);
       this.controls.target.set(this.titleIdleBaseTarget.x + sway * 0.3, this.titleIdleBaseTarget.y, this.titleIdleBaseTarget.z);
@@ -704,17 +765,20 @@ export class OfficeScene {
     const animationStride = qualityPreset(this.quality).animationStride;
     this.staffSystem?.update(dt, animationStride);
     this.customerSystem?.update(dt, animationStride, speedScale);
+    this.upgradeVisuals.update(dt, this.reducedMotion);
     this.blobShadows.update();
   }
 
   /** Trigger a brief damped camera micro-impulse (applied purely during render — zero drift). */
   punchCamera(intensity = 0.08, durationMs = 240): void {
+    if (this.reducedMotion) return;
     this.punchStart = performance.now();
     this.punchDuration = Math.max(80, durationMs);
     this.punchIntensity = Math.min(0.18, Math.max(0, intensity));
   }
 
   render(): void {
+    if (this.contextLost) return;
     this.frameIndex += 1;
     if (this.renderer.shadowMap.enabled) {
       const stride = qualityPreset(this.quality).shadowUpdateStride;
@@ -841,6 +905,8 @@ export class OfficeScene {
       renderer: this.gpu.renderer,
       webgl2: this.gpu.webgl2,
       software: this.gpu.software,
+      contextLost: this.contextLost,
+      activeUpgradeVisuals: this.upgradeVisuals.getActiveCount(),
     };
   }
 }

@@ -94,13 +94,16 @@ await page.waitForTimeout(250);
 const swapOpen = await page.evaluate(() => ({
   visible: !document.getElementById('dock-swap-popover').hidden,
   optionCount: document.querySelectorAll('[data-swap-staff]').length,
+  traitCount: document.querySelectorAll('#dsp-list .dsp-trait').length,
 }));
 await page.screenshot({ path: join(QA_DIR, 'mobile_swap.png') });
 
 await page.click('[data-swap-staff]');
 await page.waitForFunction(() => window.__OFFICE__.getShiftState()?.rotationsUsed === 1, null, { timeout: 15000 });
-await page.waitForTimeout(250);
+await page.waitForTimeout(350);
 const swapClosed = await page.evaluate(() => document.getElementById('dock-swap-popover').hidden);
+const speechAfterSwap = await page.evaluate(() => document.querySelectorAll('#speech-layer .speech-bubble').length);
+await page.screenshot({ path: join(QA_DIR, 'mobile_speech.png') });
 
 // Test Tap-to-Assist task (spawns around t=10s)
 await page.evaluate(() => {
@@ -234,6 +237,33 @@ await page.waitForTimeout(350);
 const rushActive = await page.evaluate(() => document.body.classList.contains('is-rush'));
 await page.screenshot({ path: join(QA_DIR, 'mobile_rush.png') });
 
+// Upgraded 3D office visuals check on mobile portrait
+const upgradePage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+upgradePage.on('pageerror', (e) => errors.push('upgrade pageerror: ' + String(e)));
+await upgradePage.addInitScript(() => {
+  localStorage.setItem('perkeso-keningau.campaign.v1', JSON.stringify({
+    coins: 1200,
+    unlockedDay: 5,
+    dayStars: { day_1: 3 },
+    upgrades: { coffee_bar: 3, comfy_seats: 3, fast_kiosk: 3, priority_pro: 2 },
+  }));
+});
+await upgradePage.goto(base + '?tab=shift', { waitUntil: 'domcontentloaded' });
+await upgradePage.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
+await upgradePage.evaluate(() => {
+  document.querySelectorAll('#loading').forEach((e) => e.remove());
+  window.__OFFICE__.startShift();
+  window.__OFFICE__.step(6);
+  window.__OFFICE__.settle(2);
+});
+await upgradePage.waitForTimeout(450);
+const upgradesCheck = await upgradePage.evaluate(() => ({
+  activeUpgradeVisuals: window.__OFFICE__.getStats().scene.activeUpgradeVisuals,
+  drawCalls: window.__OFFICE__.getStats().scene.drawCalls,
+}));
+await upgradePage.screenshot({ path: join(QA_DIR, 'mobile_upgrades_3d.png') });
+await upgradePage.close();
+
 // Desktop full-screen captures (1440x900)
 const deskPage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 deskPage.on('pageerror', (e) => errors.push('desk pageerror: ' + String(e)));
@@ -260,13 +290,13 @@ const desktopShift = await deskPage.evaluate(() => ({
 await deskPage.screenshot({ path: join(QA_DIR, 'desktop_shift.png') });
 await deskPage.close();
 
-console.log(JSON.stringify({ intro, shopCheck, shiftPortrait, swapOpen, swapClosed, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, rushActive, desktopShift, errors }, null, 2));
+console.log(JSON.stringify({ intro, shopCheck, shiftPortrait, swapOpen, swapClosed, speechAfterSwap, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, rushActive, upgradesCheck, desktopShift, errors }, null, 2));
 
 const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && intro.dayPills === 5 && shopCheck.visible && shopCheck.upgrades === 4 && !intro.overflowX && Math.abs(intro.camX) < 0.35 && intro.fov <= 68.5
   && !shiftPortrait.overflowX && shiftPortrait.panelCollapsed && shiftPortrait.dockVisible && shiftPortrait.hudVisible && !shiftPortrait.tutorialAutoOpened
   && Math.abs(shiftPortrait.camX) < 0.05 && shiftPortrait.fov <= 68.5
   && shiftPortrait.dockBottomHeight <= 90
-  && swapOpen.visible && swapOpen.optionCount > 0 && swapClosed
+  && swapOpen.visible && swapOpen.optionCount > 0 && swapOpen.traitCount === swapOpen.optionCount && swapClosed && speechAfterSwap >= 1
   && assistBefore.hasAssist && assistBefore.dockState === 'assist' && assistAfter.assistsCompleted === 1 && assistAfter.cleared
   && triageOpen.visible && triageRouted.ok && triageRouted.routedCount >= 1
   && drawerOpened && drawerClosed
@@ -274,6 +304,7 @@ const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && intro.da
   && !landscape.overflowX && landscape.panelCollapsed && Math.abs(landscape.camX) < 0.05 && landscape.fov <= 68.5
   && momentShown.visible && momentShown.optionCount === 3 && momentShown.withinWidth
   && momentResolved.ok && momentResolved.momentsBest === 1 && rushActive
+  && upgradesCheck.activeUpgradeVisuals === 4
   && desktopShift.panelCollapsed && Math.abs(desktopShift.camX) < 0.05 && desktopShift.hudVisible && desktopShift.dockVisible
   && errors.length === 0;
 

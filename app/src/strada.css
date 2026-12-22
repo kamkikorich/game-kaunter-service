@@ -4,6 +4,17 @@
  * ============================================================================ */
 
 /* Subtle edge vignette for crisp typographic legibility without boxy panels */
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+#scene,
+#scene canvas {
+  touch-action: none;
+}
+
 .app {
   user-select: none;
   -webkit-user-select: none;
@@ -706,6 +717,115 @@ body.is-final-ten .hud-clock {
   color: var(--gold-300);
   font-size: 9px;
   font-weight: 900;
+}
+
+.dsp-trait {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #b8e3cb;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roster-trait {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(123, 208, 165, 0.16);
+  color: #9ae0bc;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+/* 3D-projected comic speech bubbles */
+.speech-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  overflow: hidden;
+}
+
+body.is-intro .speech-layer {
+  opacity: 0;
+}
+
+.speech-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 175px;
+  padding: 5px 9px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  box-shadow: 0 8px 22px rgba(4, 12, 24, 0.42);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: rgba(249, 244, 232, 0.96);
+  color: #10243e;
+  white-space: normal;
+  text-align: center;
+  transform: translate3d(-999px, -999px, 0);
+  will-change: transform, opacity;
+  animation: speechPopIn 0.2s cubic-bezier(0.2, 0.9, 0.25, 1.2) forwards;
+}
+
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border-right: inherit;
+  border-bottom: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.speech-bubble[data-speaker='guest'] {
+  background: rgba(14, 34, 58, 0.94);
+  border-color: rgba(124, 196, 250, 0.65);
+  color: #eaf4ff;
+}
+
+.speech-bubble[data-speaker='guest'][data-tone='happy'] {
+  background: rgba(14, 42, 34, 0.95);
+  border-color: rgba(123, 208, 165, 0.75);
+  color: #e2fff0;
+}
+
+.speech-bubble[data-tone='angry'] {
+  background: rgba(62, 18, 22, 0.96);
+  border-color: rgba(240, 124, 108, 0.85);
+  color: #ffe8e3;
+}
+
+.speech-bubble.is-fading {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+@keyframes speechPopIn {
+  0% { opacity: 0; filter: brightness(1.1); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-rush .scene::after,
+  body.is-final-ten .hud-clock,
+  .call-banner,
+  .speech-bubble {
+    animation: none !important;
+  }
 }
 
 .dock-guest-popover {

@@ -3,6 +3,7 @@ import './styles.css';
 import './strada.css';
 import * as THREE from 'three';
 import { OfficeScene, detectGpu, normalizeQuality, QUALITY_LABELS, type QualityInput, type QualityLevel } from './scene/OfficeScene';
+import { classifyDeviceProfile, detectRuntimeSignals, readSavedQuality, saveQualityPreference } from './scene/deviceProfile';
 import { CAMERA_VIEWS, VIEW_BY_ID } from './scene/cameraViews';
 import { loadCharacterLibrary } from './scene/CharacterLibrary';
 import {
@@ -49,6 +50,7 @@ import {
   type CampaignProgress,
   type UpgradeId,
 } from './game/campaign';
+import { pickGuestLine, pickStaffLine, staffTraitFor } from './game/staffTraits';
 import { SoundSystem } from './audio';
 import {
   COUNTER_ROLE_LABEL,
@@ -152,6 +154,19 @@ let shiftCombo = 0;
 let shiftXp = 0;
 let rushAnnounced = false;
 let lastTickSecond = -1;
+let autoPausedByVisibility = false;
+let lastSpeechAt = 0;
+const lastSpeechByKey = new Map<string, number>();
+const tiredBubbleSent = new Set<string>();
+let completeSpeechFlip = 0;
+interface ActiveSpeechBubble {
+  el: HTMLDivElement;
+  key: string;
+  anchor: () => THREE.Vector3 | null;
+  expiresAt: number;
+  fading: boolean;
+}
+const activeSpeechBubbles: ActiveSpeechBubble[] = [];
 let openSwapCounterId: string | null = null;
 let openGuestTicketId: string | null = null;
 let panelCollapsed = params.get('panel') !== '1';
@@ -169,7 +184,7 @@ let debugApi: OfficeDebugApi | null = null;
 let overlayReturnFocus: HTMLElement | null = null;
 
 function withExpertise(members: typeof SHIFT_ELIGIBLE_OFFICERS) {
-  return members.map((m) => ({ ...m, expertise: shiftExpertiseFor(m) }));
+  return members.map((m) => ({ ...m, expertise: shiftExpertiseFor(m), trait: staffTraitFor(m.id) }));
 }
 
 const SHIFT_ELIGIBILITY = { officer: withExpertise(SHIFT_ELIGIBLE_OFFICERS), clerk: withExpertise(SHIFT_ELIGIBLE_CLERKS) };
@@ -360,12 +375,13 @@ function buildRosterList(): void {
     } else {
       roleTag = staffLocation(s).label;
     }
+    const trait = staffTraitFor(s.id);
     return `
       <div class="roster-row" style="--i:${i}">
         <div class="avatar" aria-hidden="true">${esc(initialsFor(s.name))}</div>
         <div class="roster-main">
           <div class="roster-name">${esc(s.name)} <span class="badge-code">${esc(s.badge)}</span></div>
-          <div class="roster-role">${esc(s.role)} · ${esc(s.unit)}</div>
+          <div class="roster-role">${esc(s.role)} · ${esc(s.unit)} <span class="roster-trait">${esc(trait.icon)} ${esc(trait.label)}</span></div>
         </div>
         <div class="roster-loc">${esc(roleTag)}</div>
       </div>`;
@@ -533,8 +549,90 @@ function showCallBanner(text: string): void {
   }, 2200);
 }
 
+function clearSpeechBubbles(): void {
+  while (activeSpeechBubbles.length > 0) {
+    activeSpeechBubbles.pop()?.el.remove();
+  }
+}
+
+function spawnSpeechBubble(opts: {
+  key: string;
+  speaker: 'staff' | 'guest';
+  tone?: 'normal' | 'happy' | 'angry';
+  text: string;
+  anchor: () => THREE.Vector3 | null;
+  durationMs?: number;
+  interactive?: boolean;
+}): void {
+  const layer = maybe('speech-layer');
+  if (!layer || !scene || activeTab !== 'shift' || visibleOverlay()) return;
+  const now = performance.now();
+  const minGlobal = opts.interactive ? 600 : 2200;
+  if (now - lastSpeechAt < minGlobal) return;
+  const lastKey = lastSpeechByKey.get(opts.key) ?? -Infinity;
+  if (now - lastKey < 5000) return;
+  const pos = opts.anchor();
+  if (!pos) return;
+  while (activeSpeechBubbles.length >= 2) {
+    activeSpeechBubbles.shift()?.el.remove();
+  }
+  const el = document.createElement('div');
+  el.className = 'speech-bubble';
+  el.dataset.speaker = opts.speaker;
+  el.dataset.tone = opts.tone ?? 'normal';
+  el.textContent = opts.text;
+  layer.appendChild(el);
+  lastSpeechAt = now;
+  lastSpeechByKey.set(opts.key, now);
+  activeSpeechBubbles.push({
+    el,
+    key: opts.key,
+    anchor: opts.anchor,
+    expiresAt: now + (opts.durationMs ?? 2400),
+    fading: false,
+  });
+}
+
+function updateSpeechBubbles(): void {
+  if (activeSpeechBubbles.length === 0) return;
+  if (!scene || activeTab !== 'shift' || visibleOverlay()) {
+    clearSpeechBubbles();
+    return;
+  }
+  const now = performance.now();
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  for (let i = activeSpeechBubbles.length - 1; i >= 0; i -= 1) {
+    const b = activeSpeechBubbles[i];
+    if (now >= b.expiresAt) {
+      b.el.remove();
+      activeSpeechBubbles.splice(i, 1);
+      continue;
+    }
+    if (!b.fading && b.expiresAt - now <= 360) {
+      b.fading = true;
+      b.el.classList.add('is-fading');
+    }
+    const worldPos = b.anchor();
+    if (!worldPos) {
+      b.el.style.opacity = '0';
+      continue;
+    }
+    const p = scene.project(worldPos);
+    if (!p.visible) {
+      b.el.style.opacity = '0';
+      continue;
+    }
+    const clampedX = Math.max(92, Math.min(w - 92, p.x));
+    const clampedY = Math.max(96, Math.min(h - 138, p.y));
+    b.el.style.opacity = '';
+    b.el.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+  }
+}
+
 function handleResolveAssist(ticketId?: string): void {
   if (!shiftGame || !sim || shiftGame.phase !== 'running') return;
+  const guestTicketId = ticketId ?? shiftGame.getState().activeAssist?.ticketId;
   const res = shiftGame.resolveAssist(ticketId);
   if (!res.ok) return;
   shiftCombo += 1;
@@ -554,6 +652,16 @@ function handleResolveAssist(ticketId?: string): void {
   snapshot = sim.getSnapshot();
   scene?.customerSystem?.setAssistTicketId(null);
   scene?.syncCustomers(snapshot);
+  if (guestTicketId) {
+    spawnSpeechBubble({
+      key: `assist:${guestTicketId}`,
+      speaker: 'guest',
+      tone: 'happy',
+      text: pickGuestLine('assist', shiftCombo),
+      anchor: () => scene?.customerSystem?.getActorWorldPosition(guestTicketId) ?? null,
+      interactive: true,
+    });
+  }
   queueDirty = true;
   renderShiftUI();
 }
@@ -588,6 +696,16 @@ function handleRouteGuest(ticketId: string, counterId: string): void {
   }
   snapshot = sim.getSnapshot();
   scene?.syncCustomers(snapshot);
+  if (res.matched) {
+    spawnSpeechBubble({
+      key: `triage:${ticketId}`,
+      speaker: 'guest',
+      tone: 'happy',
+      text: pickGuestLine('triage', shiftCombo),
+      anchor: () => scene?.customerSystem?.getActorWorldPosition(ticketId) ?? null,
+      interactive: true,
+    });
+  }
   queueDirty = true;
   renderShiftUI();
 }
@@ -629,8 +747,10 @@ function renderSwapPopover(): void {
     .map((o) => {
       const exp = o.expertise.length ? o.expertise.map((cat) => SHIFT_EXP_LETTER[cat] ?? '?').join('') : '–';
       const stam = staminaMap.get(o.id) ?? 100;
+      const traitHtml = o.trait ? `<span class="dsp-trait">${esc(o.trait.icon)} ${esc(o.trait.short)}</span>` : '';
       return `<button class="dsp-item" type="button" data-swap-staff="${esc(o.id)}"${canAct ? '' : ' disabled'}>
         <span class="dsp-item-top"><span>${esc(o.shortName)}</span><span class="dsp-exp">${esc(exp)}</span></span>
+        ${traitHtml}
         <span class="dsp-item-meta"><span>Tenaga</span><strong class="mono">${stam}%</strong></span>
       </button>`;
     })
@@ -1195,6 +1315,7 @@ function handleBuyUpgrade(upgradeId: UpgradeId): void {
   }
   campaignProgress = res.progress;
   saveCampaignProgress(campaignProgress, shiftStorage());
+  scene?.applyOfficeUpgrades(campaignProgress.upgrades);
   sounds.play('medal');
   haptic([12, 24, 18]);
   showMomentToast(`✅ ${res.message}`, 'best');
@@ -1451,6 +1572,9 @@ function startShift(): void {
   shiftXp = 0;
   rushAnnounced = false;
   lastTickSecond = -1;
+  autoPausedByVisibility = false;
+  tiredBubbleSent.clear();
+  clearSpeechBubbles();
   paused = false;
   document.body.classList.remove('is-rush', 'is-final-ten');
   scene?.setTitleIdleMode(false);
@@ -1496,6 +1620,15 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
     sounds.play('rotate');
     haptic(14);
     shiftXp += 15;
+    const trait = staffTraitFor(staffId);
+    spawnSpeechBubble({
+      key: `swap:${counterId}`,
+      speaker: 'staff',
+      tone: 'normal',
+      text: pickStaffLine('swap_in', trait.id, counterId === 'counter_2' ? 'K2' : 'K1', shiftXp),
+      anchor: () => scene?.staffSystem?.getCounterStaffWorldPosition(counterId) ?? null,
+      interactive: true,
+    });
     spawnGameFx({
       text: '⚡ STAF SEGAR!',
       subtext: '+15 XP',
@@ -1514,6 +1647,7 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
 
 // Audio can only start inside a user gesture; the first one anywhere unlocks the synth.
 window.addEventListener('pointerdown', () => sounds.unlock(), { passive: true });
+window.addEventListener('touchend', () => sounds.unlock(), { passive: true });
 window.addEventListener('keydown', () => sounds.unlock());
 
 function bindShiftControls(): void {
@@ -1993,7 +2127,17 @@ function updateShiftObjectives(state: ShiftState, cfg: ShiftGameConfig): void {
       dockBtn.dataset.warn = below ? 'below' : near ? 'near' : 'none';
       const shortName = cv.staffName.replace(/^(Encik|Puan)\s+/i, '').split(/\s+/)[0] ?? cv.staffName;
       const nEl = dockBtn.querySelector<HTMLElement>('[data-field="name"]');
-      if (nEl) nEl.textContent = shortName;
+      if (nEl) nEl.textContent = cv.trait ? `${cv.trait.icon} ${shortName}` : shortName;
+      if (state.phase === 'running' && cv.stamina < 42 && !tiredBubbleSent.has(cv.staffId)) {
+        tiredBubbleSent.add(cv.staffId);
+        spawnSpeechBubble({
+          key: `tired:${cv.id}`,
+          speaker: 'staff',
+          tone: 'angry',
+          text: pickStaffLine('tired', cv.trait?.id ?? 'tenang', cv.id === 'counter_2' ? 'K2' : 'K1', Math.round(cv.stamina)),
+          anchor: () => scene?.staffSystem?.getCounterStaffWorldPosition(cv.id) ?? null,
+        });
+      }
       const fEl = dockBtn.querySelector<HTMLElement>('[data-field="fill"]');
       if (fEl) fEl.style.width = `${Math.max(0, Math.min(100, cv.stamina))}%`;
       const mEl = dockBtn.querySelector<HTMLElement>('[data-field="mark"]');
@@ -2358,10 +2502,43 @@ function hearShiftEvents(): void {
           sounds.play('call');
           const cShort = e.counterId === 'counter_2' ? 'K2' : 'K1';
           if (e.ticketNumber) showCallBanner(`🔔 ${e.ticketNumber} → ${cShort}`);
+          if (e.counterId) {
+            const cSnap = snapshot?.counters.find((c) => c.id === e.counterId);
+            const trait = staffTraitFor(cSnap?.staffId ?? '');
+            spawnSpeechBubble({
+              key: `call:${e.counterId}`,
+              speaker: 'staff',
+              tone: 'normal',
+              text: pickStaffLine('call', trait.id, cShort, e.id),
+              anchor: () => scene?.staffSystem?.getCounterStaffWorldPosition(e.counterId!) ?? null,
+            });
+          }
           break;
         }
-        case 'guest_restless': sounds.play('restless'); break;
-        case 'guest_angry': sounds.play('angry'); break;
+        case 'guest_restless':
+          sounds.play('restless');
+          if (e.ticketId) {
+            spawnSpeechBubble({
+              key: `restless:${e.ticketId}`,
+              speaker: 'guest',
+              tone: 'normal',
+              text: pickGuestLine('restless', e.id),
+              anchor: () => scene?.customerSystem?.getActorWorldPosition(e.ticketId!) ?? null,
+            });
+          }
+          break;
+        case 'guest_angry':
+          sounds.play('angry');
+          if (e.ticketId) {
+            spawnSpeechBubble({
+              key: `angry:${e.ticketId}`,
+              speaker: 'guest',
+              tone: 'angry',
+              text: pickGuestLine('angry', e.id),
+              anchor: () => scene?.customerSystem?.getActorWorldPosition(e.ticketId!) ?? null,
+            });
+          }
+          break;
         case 'walkout': {
           sounds.play('walkout');
           scene?.punchCamera(0.09, 260);
@@ -2396,6 +2573,26 @@ function hearShiftEvents(): void {
               tone: 'emerald',
               anchor,
               offsetY: -36,
+            });
+          }
+          completeSpeechFlip += 1;
+          if (completeSpeechFlip % 2 === 1 && e.counterId) {
+            const cSnap = snapshot?.counters.find((c) => c.id === e.counterId);
+            const trait = staffTraitFor(cSnap?.staffId ?? '');
+            spawnSpeechBubble({
+              key: `done:${e.counterId}`,
+              speaker: 'staff',
+              tone: 'normal',
+              text: pickStaffLine('complete', trait.id, e.counterId === 'counter_2' ? 'K2' : 'K1', completeSpeechFlip),
+              anchor: () => scene?.staffSystem?.getCounterStaffWorldPosition(e.counterId!) ?? null,
+            });
+          } else if (e.ticketId) {
+            spawnSpeechBubble({
+              key: `happy:${e.ticketId}`,
+              speaker: 'guest',
+              tone: 'happy',
+              text: pickGuestLine('happy', completeSpeechFlip),
+              anchor: () => scene?.customerSystem?.getActorWorldPosition(e.ticketId!) ?? null,
             });
           }
           break;
@@ -2717,7 +2914,11 @@ function bindExploreControls(): void {
   });
   const q = $<HTMLSelectElement>('quality-select');
   q.addEventListener('change', () => {
-    setQuality(q.value as QualityLevel);
+    const picked = normalizeQuality(q.value);
+    if (picked) {
+      saveQualityPreference(picked, shiftStorage());
+      setQuality(picked);
+    }
   });
 }
 
@@ -2917,14 +3118,29 @@ async function boot(): Promise<void> {
   setTab(initialTab);
 
   const probe = detectGpu();
+  const signals = detectRuntimeSignals(probe);
+  const profile = classifyDeviceProfile(signals);
   const qParam = normalizeQuality(params.get('quality'));
-  const mobileLike = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-    || (navigator.maxTouchPoints > 0 && Math.min(window.screen.width, window.screen.height) < 900);
-  const initialQuality: QualityLevel = qParam ?? (probe.software ? 'low' : mobileLike ? 'medium' : 'high');
-  updateLoading(probe.software ? 'Software WebGL detected — using LOW quality…' : mobileLike ? 'Mobile WebGL detected — using crisp MEDIUM quality…' : 'Hardware WebGL detected — preparing HIGH quality…', 0.04);
+  const savedQuality = qParam ? null : readSavedQuality(shiftStorage());
+  const initialQuality: QualityLevel = qParam ?? savedQuality ?? profile.quality;
+  updateLoading(`Device profile: ${profile.tier} — preparing ${QUALITY_LABELS[initialQuality]} quality…`, 0.04);
 
   const sceneEl = $('scene');
-  scene = new OfficeScene(sceneEl, initialQuality);
+  scene = new OfficeScene(sceneEl, initialQuality, {
+    antialias: profile.antialias,
+    allowAutoDowngrade: !qParam,
+    reducedMotion: signals.reducedMotion,
+    onQualityAutoChanged: (nextQ) => {
+      const qSel = maybe<HTMLSelectElement>('quality-select');
+      if (qSel) qSel.value = nextQ;
+      showMomentToast(`⚡ Kualiti dilaraskan ke ${QUALITY_LABELS[nextQ]} untuk kelancaran`, 'ok');
+      refreshPerfLabels(true);
+    },
+    onContextLostChange: (lost) => {
+      if (lost) showMomentToast('⚠ Grafik tergendala — memulihkan WebGL…', 'poor');
+      else showMomentToast('✅ Grafik WebGL pulih', 'best');
+    },
+  });
   $<HTMLSelectElement>('quality-select').value = initialQuality;
   scene.onViewChanged = (id, cutaway) => applyViewUi(id, cutaway);
   scene.onOrbitStart = () => {
@@ -2939,6 +3155,7 @@ async function boot(): Promise<void> {
     updateLoading(`Loading character prototypes ${loaded} / ${total}…`, 0.5 + 0.45 * (loaded / total));
   });
   scene.initActors(library);
+  scene.applyOfficeUpgrades(campaignProgress.upgrades);
   updateLoading('Placing staff, opening counters and preparing the floor…', 0.97);
 
   scene.setView(activeViewId, { instant: true, silent: true });
@@ -2968,7 +3185,34 @@ async function boot(): Promise<void> {
   ready = true;
   if (debugApi) debugApi.ready = true;
   let lastTime = performance.now();
+  const handleVisibilityHidden = (): void => {
+    sounds.suspendForBackground();
+    if (activeTab === 'shift' && shiftGame?.phase === 'running' && !paused) {
+      paused = true;
+      autoPausedByVisibility = true;
+      updatePlayUi();
+      renderShiftUI();
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      handleVisibilityHidden();
+    } else {
+      lastTime = performance.now();
+      sounds.resumeFromBackground();
+      if (autoPausedByVisibility) {
+        autoPausedByVisibility = false;
+        showMomentToast('⏸ Syif dijeda sebentar — tekan ▶ untuk sambung', 'ok');
+      }
+    }
+  });
+  window.addEventListener('pagehide', handleVisibilityHidden);
   const loop = (now: number): void => {
+    if (document.hidden) {
+      lastTime = now;
+      window.requestAnimationFrame(loop);
+      return;
+    }
     const realDt = (now - lastTime) / 1000;
     lastTime = now;
     const dt = Math.min(0.1, Math.max(0, realDt));
@@ -3013,6 +3257,7 @@ async function boot(): Promise<void> {
     scene?.render();
     updateLabels();
     updateShiftHud();
+    updateSpeechBubbles();
     frameCounter += 1;
     fpsWindowTime += realDt;
     uiRefreshTimer += realDt;
