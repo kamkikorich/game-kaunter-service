@@ -208,6 +208,19 @@ if (momentShown.visible) {
   }));
 }
 
+// Advance to Rush Hour (t >= 95s -> <= 25s remaining) and capture mobile_rush.png
+await page.evaluate(() => {
+  window.__OFFICE__.setPaused(false);
+  let guard = 0;
+  while ((window.__OFFICE__.getShiftState()?.elapsedSeconds ?? 0) < 95 && guard < 40) {
+    window.__OFFICE__.step(2);
+    guard += 1;
+  }
+});
+await page.waitForTimeout(350);
+const rushActive = await page.evaluate(() => document.body.classList.contains('is-rush'));
+await page.screenshot({ path: join(QA_DIR, 'mobile_rush.png') });
+
 // Desktop full-screen captures (1440x900)
 const deskPage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 deskPage.on('pageerror', (e) => errors.push('desk pageerror: ' + String(e)));
@@ -234,7 +247,7 @@ const desktopShift = await deskPage.evaluate(() => ({
 await deskPage.screenshot({ path: join(QA_DIR, 'desktop_shift.png') });
 await deskPage.close();
 
-console.log(JSON.stringify({ intro, shiftPortrait, swapOpen, swapClosed, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, desktopShift, errors }, null, 2));
+console.log(JSON.stringify({ intro, shiftPortrait, swapOpen, swapClosed, assistBefore, assistAfter, triageOpen, triageRouted, drawerOpened, drawerClosed, explorePortrait, landscape, momentShown, momentResolved, rushActive, desktopShift, errors }, null, 2));
 
 const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && !intro.overflowX && Math.abs(intro.camX) < 0.35 && intro.fov <= 68.5
   && !shiftPortrait.overflowX && shiftPortrait.panelCollapsed && shiftPortrait.dockVisible && shiftPortrait.hudVisible && !shiftPortrait.tutorialAutoOpened
@@ -247,7 +260,7 @@ const ok = intro.visible && intro.panelCollapsed && intro.canvasFull && !intro.o
   && explorePortrait.dockVisible && !explorePortrait.overflowX
   && !landscape.overflowX && landscape.panelCollapsed && Math.abs(landscape.camX) < 0.05 && landscape.fov <= 68.5
   && momentShown.visible && momentShown.optionCount === 3 && momentShown.withinWidth
-  && momentResolved.ok && momentResolved.momentsBest === 1
+  && momentResolved.ok && momentResolved.momentsBest === 1 && rushActive
   && desktopShift.panelCollapsed && Math.abs(desktopShift.camX) < 0.05 && desktopShift.hudVisible && desktopShift.dockVisible
   && errors.length === 0;
 

@@ -90,6 +90,9 @@ export class OfficeScene {
   private titleIdleMode = false;
   private titleIdleBasePos = new THREE.Vector3();
   private titleIdleBaseTarget = new THREE.Vector3();
+  private punchStart = 0;
+  private punchDuration = 0;
+  private punchIntensity = 0;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pickNdc = new THREE.Vector2();
   private readonly counterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.05);
@@ -704,13 +707,40 @@ export class OfficeScene {
     this.blobShadows.update();
   }
 
+  /** Trigger a brief damped camera micro-impulse (applied purely during render — zero drift). */
+  punchCamera(intensity = 0.08, durationMs = 240): void {
+    this.punchStart = performance.now();
+    this.punchDuration = Math.max(80, durationMs);
+    this.punchIntensity = Math.min(0.18, Math.max(0, intensity));
+  }
+
   render(): void {
     this.frameIndex += 1;
     if (this.renderer.shadowMap.enabled) {
       const stride = qualityPreset(this.quality).shadowUpdateStride;
       if (stride <= 1 || this.frameIndex % stride === 0) this.renderer.shadowMap.needsUpdate = true;
     }
+    let ox = 0;
+    let oy = 0;
+    if (this.punchDuration > 0 && this.punchIntensity > 0) {
+      const elapsed = performance.now() - this.punchStart;
+      if (elapsed >= this.punchDuration) {
+        this.punchDuration = 0;
+        this.punchIntensity = 0;
+      } else {
+        const t = elapsed / this.punchDuration;
+        const damp = (1 - t) * (1 - t);
+        ox = Math.sin(elapsed * 0.075) * this.punchIntensity * damp;
+        oy = Math.cos(elapsed * 0.095) * this.punchIntensity * 0.65 * damp;
+        this.camera.position.x += ox;
+        this.camera.position.y += oy;
+      }
+    }
     this.renderer.render(this.scene, this.camera);
+    if (ox !== 0 || oy !== 0) {
+      this.camera.position.x -= ox;
+      this.camera.position.y -= oy;
+    }
   }
 
   project(point: THREE.Vector3): { x: number; y: number; visible: boolean } {

@@ -124,8 +124,11 @@ let shiftMessageText = '';
 const sounds = new SoundSystem();
 let lastHeardEventId = 0;
 let momentToastTimer: number | null = null;
+let callBannerTimer: number | null = null;
 let shiftCombo = 0;
 let shiftXp = 0;
+let rushAnnounced = false;
+let lastTickSecond = -1;
 let openSwapCounterId: string | null = null;
 let openGuestTicketId: string | null = null;
 let panelCollapsed = params.get('panel') !== '1';
@@ -494,13 +497,28 @@ function renderGuestPopover(): void {
   }
 }
 
+function showCallBanner(text: string): void {
+  const el = maybe('call-banner');
+  const toast = maybe('shift-moment-toast');
+  if (!el || activeTab !== 'shift' || visibleOverlay() || (toast && !toast.hidden)) return;
+  el.textContent = text;
+  el.hidden = false;
+  if (callBannerTimer !== null) window.clearTimeout(callBannerTimer);
+  callBannerTimer = window.setTimeout(() => {
+    el.hidden = true;
+    callBannerTimer = null;
+  }, 2200);
+}
+
 function handleResolveAssist(ticketId?: string): void {
   if (!shiftGame || !sim || shiftGame.phase !== 'running') return;
   const res = shiftGame.resolveAssist(ticketId);
   if (!res.ok) return;
-  sounds.play('assist');
-  haptic([14, 24, 22]);
   shiftCombo += 1;
+  sounds.play('assist');
+  if (shiftCombo >= 2) sounds.playCombo(shiftCombo);
+  if (shiftCombo >= 3) scene?.punchCamera(0.035, 170);
+  haptic([14, 24, 22]);
   shiftXp += 20;
   shiftMessageText = res.message;
   spawnGameFx({
@@ -528,6 +546,7 @@ function handleRouteGuest(ticketId: string, counterId: string): void {
   const anchor: [number, number, number] = counterId === 'counter_2' ? [2.42, 2.0, 2.2] : [-2.42, 2.0, 2.2];
   if (res.matched && res.scoreDelta > 0) {
     shiftCombo += 1;
+    if (shiftCombo >= 2) sounds.playCombo(shiftCombo);
     shiftXp += 15;
     spawnGameFx({
       text: `🎯 +${res.scoreDelta} PTS`,
@@ -915,10 +934,17 @@ function setTab(tab: TabId): void {
     renderShiftUI();
     queueDirty = false;
   } else if (tab === 'queue') {
+    document.body.classList.remove('is-rush', 'is-final-ten');
+    sounds.setMusicState('off');
     renderQueueUI();
     queueDirty = false;
   } else if (tab === 'cast') {
+    document.body.classList.remove('is-rush', 'is-final-ten');
+    sounds.setMusicState('off');
     buildRosterList();
+  } else {
+    document.body.classList.remove('is-rush', 'is-final-ten');
+    sounds.setMusicState('off');
   }
   updateDockVisibility();
 }
@@ -1270,7 +1296,10 @@ function startShift(): void {
   shiftMessageText = '';
   shiftCombo = 0;
   shiftXp = 0;
+  rushAnnounced = false;
+  lastTickSecond = -1;
   paused = false;
+  document.body.classList.remove('is-rush', 'is-final-ten');
   scene?.setTitleIdleMode(false);
   if (scene && activeViewId !== SHIFT_VIEW_ID) {
     viewBeforeShift = activeViewId;
@@ -1280,6 +1309,7 @@ function startShift(): void {
   snapshot = sim.getSnapshot();
   syncSceneToSim(true);
   queueDirty = true;
+  sounds.setMusicState('calm');
   updateDockVisibility();
   updatePlayUi();
   renderQueueUI();
@@ -1304,33 +1334,27 @@ async function rotateShiftStaff(counterId: string, staffId: string): Promise<voi
   const gameRef = shiftGame;
   const simRef = sim;
   shiftRotating = true;
-  setShiftMessage('Menukar staf…');
-  renderShiftUI();
-  document.getElementById('scene-wipe')?.classList.add('is-on');
-  await delay(160);
-  let message = '';
-  if (shiftGame === gameRef && sim === simRef && gameRef.phase === 'running') {
-    const result = gameRef.rotate(counterId, staffId);
-    message = result.message;
-    if (result.ok) {
-      snapshot = simRef.getSnapshot();
-      scene?.staffSystem?.applyCounters(snapshot.counters);
-      sounds.play('rotate');
-      haptic(14);
-      shiftXp += 15;
-      spawnGameFx({
-        text: '⚡ STAF SEGAR!',
-        subtext: '+15 XP',
-        tone: 'emerald',
-        anchor: counterId === 'counter_2' ? [2.42, 2.08, 1.95] : [-2.42, 2.08, 1.95],
-      });
-    }
+  const result = gameRef.rotate(counterId, staffId);
+  let message = result.message;
+  if (result.ok) {
+    snapshot = simRef.getSnapshot();
+    // Live 3D walk-swap: staff visibly stand up and walk via the corridor instead of teleporting.
+    scene?.staffSystem?.applyCounters(snapshot.counters, true);
+    sounds.play('rotate');
+    haptic(14);
+    shiftXp += 15;
+    spawnGameFx({
+      text: '⚡ STAF SEGAR!',
+      subtext: '+15 XP',
+      tone: 'emerald',
+      anchor: counterId === 'counter_2' ? [2.42, 2.08, 1.95] : [-2.42, 2.08, 1.95],
+    });
   }
-  await delay(90);
-  document.getElementById('scene-wipe')?.classList.remove('is-on');
+  shiftMessageText = message;
+  renderShiftUI();
+  await delay(180);
   if (shiftGame === gameRef) {
     shiftRotating = false;
-    shiftMessageText = message;
     renderShiftUI();
   }
 }
@@ -1395,6 +1419,8 @@ function bindShiftControls(): void {
 function showMomentToast(text: string, quality: 'best' | 'ok' | 'poor'): void {
   const toast = document.getElementById('shift-moment-toast');
   if (!toast) return;
+  const cb = maybe('call-banner');
+  if (cb) cb.hidden = true;
   toast.textContent = text;
   toast.dataset.quality = quality;
   toast.hidden = false;
@@ -1893,7 +1919,8 @@ function updateShiftObjectives(state: ShiftState, cfg: ShiftGameConfig): void {
   const hudCombo = maybe('hud-combo');
   if (hudCombo) {
     hudCombo.hidden = shiftCombo < 2;
-    if (shiftCombo >= 2) hudCombo.textContent = `${shiftCombo}× COMBO`;
+    hudCombo.classList.toggle('is-hot', shiftCombo >= 4);
+    if (shiftCombo >= 2) hudCombo.textContent = shiftCombo >= 4 ? `🔥 ${shiftCombo}× COMBO` : `${shiftCombo}× COMBO`;
   }
   const pctServed = Math.min(100, Math.round((state.served / Math.max(1, state.targetServed)) * 100));
   const msbFill = document.getElementById('msb-progress-fill');
@@ -2174,11 +2201,17 @@ function hearShiftEvents(): void {
     else if (e.type === 'exit') updateFlowTicker(`↙ Keluar pintu: ${e.ticketNumber ?? 'Tetamu'}`);
     if (isShift) {
       switch (e.type) {
-        case 'called': sounds.play('call'); break;
+        case 'called': {
+          sounds.play('call');
+          const cShort = e.counterId === 'counter_2' ? 'K2' : 'K1';
+          if (e.ticketNumber) showCallBanner(`🔔 ${e.ticketNumber} → ${cShort}`);
+          break;
+        }
         case 'guest_restless': sounds.play('restless'); break;
         case 'guest_angry': sounds.play('angry'); break;
         case 'walkout': {
           sounds.play('walkout');
+          scene?.punchCamera(0.09, 260);
           haptic([35, 30, 35]);
           shiftCombo = 0;
           spawnGameFx({
@@ -2191,8 +2224,10 @@ function hearShiftEvents(): void {
         }
         case 'prioritized': sounds.play('prioritize'); break;
         case 'service_complete': {
-          sounds.play('complete');
           shiftCombo += 1;
+          sounds.play('complete');
+          if (shiftCombo >= 2) sounds.playCombo(shiftCombo);
+          if (shiftCombo >= 3) scene?.punchCamera(0.035, 180);
           shiftXp += 25;
           const anchor: [number, number, number] = e.counterId === 'counter_2' ? [2.42, 2.08, 1.95] : [-2.42, 2.08, 1.95];
           spawnGameFx({
@@ -2257,6 +2292,28 @@ function renderShiftUI(): void {
   const difficulty = currentShiftDifficulty();
   const result = state.result;
   const isRunning = state.phase === 'running';
+  const isRush = isRunning && state.remainingSeconds <= 30 && state.remainingSeconds > 0;
+  const isFinalTen = isRunning && state.remainingSeconds <= 10 && state.remainingSeconds > 0;
+  document.body.classList.toggle('is-rush', isRush);
+  document.body.classList.toggle('is-final-ten', isFinalTen);
+  if (activeTab === 'shift' && isRunning && !paused) {
+    sounds.setMusicState(isRush ? 'rush' : 'calm');
+    if (isRush && !rushAnnounced) {
+      rushAnnounced = true;
+      sounds.play('rush');
+      haptic([18, 35, 18]);
+      showCallBanner('🔥 30 SAAT TERAKHIR!');
+    }
+    if (isFinalTen) {
+      const sec = Math.ceil(state.remainingSeconds);
+      if (sec !== lastTickSecond) {
+        lastTickSecond = sec;
+        sounds.play('tick');
+      }
+    }
+  } else {
+    sounds.setMusicState('off');
+  }
   const clockSeconds = state.phase === 'briefing' ? state.durationSeconds : state.phase === 'ended' ? 0 : Math.ceil(state.remainingSeconds);
   $('shift-clock').textContent = formatClock(clockSeconds);
   const hudClock = maybe('hud-clock');
