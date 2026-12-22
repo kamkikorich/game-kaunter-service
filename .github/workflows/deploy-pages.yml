@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - master
-      - remaster/stylized-3d-optimization
-      - feat/strada-fullscreen-ux
   workflow_dispatch:
 
 permissions:
