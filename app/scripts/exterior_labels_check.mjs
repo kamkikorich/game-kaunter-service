@@ -43,7 +43,7 @@ const check = (cond, msg) => { if (!cond) problems.push(msg); };
   check(data.visibleLabels === 17, `expected all 17 labels visible, got ${data.visibleLabels}`);
   check(data.overlaps === 0, `staff labels overlap: ${data.overlaps}`);
   check(data.sample.every((s) => /G\d+/.test(s) && /\|/.test(s)), `label text missing grade/role: ${data.sample.join(' ; ')}`);
-  check(data.ambient.length >= 3, `expected at least 3 outside walkers, got ${data.ambient.length}`);
+  check(data.ambient.length >= 5, `expected at least 5 outside walkers (flow routes), got ${data.ambient.length}`);
   check(data.ambient.every((w) => w.z > 10), `walkers should be outside the entrance: ${JSON.stringify(data.ambient)}`);
   check(errors.length === 0, `page errors: ${errors.slice(0, 3).join(' | ')}`);
   console.log('labels', JSON.stringify({ visible: data.visibleLabels, overlaps: data.overlaps, ambient: data.ambient }));

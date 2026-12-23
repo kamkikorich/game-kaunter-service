@@ -29,6 +29,9 @@ interface AmbientWalker {
   wait: number;
   speed: number;
   pauseAtEnds: number;
+  /** reverse: turn back at the far end; recycle: leave view, wait, re-enter at the route start. */
+  loop: 'reverse' | 'recycle';
+  hiddenWait: number;
 }
 
 /** Floating mood chip geometry (world units) and canvas resolution. */
@@ -864,14 +867,39 @@ export class CustomerSystem {
     });
   }
 
-  /** A few fictional passers-by stroll outside the office so the exterior feels alive. */
+  /**
+   * Outdoor pedestrian flow inspired by open pedestrian-dynamics projects (JuPedSim, pedsim_ros,
+   * PySocialForce, Menge, SUMO): sources/sinks off view, distinct routes and speeds, a walking
+   * pair, pauses at the door, walkers leaving the frame and re-entering later.
+   */
   private ensureAmbientWalkers(): void {
     if (this.ambientReady) return;
     this.ambientReady = true;
-    const routes: { points: Vec2[]; speed: number; pause: number }[] = [
-      { points: [{ x: -0.62, z: 10.25 }, { x: -0.72, z: 12.4 }, { x: -0.48, z: 15.2 }], speed: 1.18, pause: 1.4 },
-      { points: [{ x: -1.65, z: 10.28 }, { x: 1.65, z: 10.28 }], speed: 1.02, pause: 0.9 },
-      { points: [{ x: 0.72, z: 15.9 }, { x: 0.5, z: 13.2 }, { x: 0.9, z: 11.0 }], speed: 1.1, pause: 1.8 },
+    const routes: Array<{ points: Vec2[]; speed: number; pause: number; loop: 'reverse' | 'recycle'; hiddenWait: number; delay: number }> = [
+      // 1. Frontage west → east pass-by along the lawn edge.
+      {
+        points: [{ x: -13.5, z: 11.2 }, { x: -6.5, z: 11.0 }, { x: 0, z: 11.15 }, { x: 6.5, z: 11.0 }, { x: 13.5, z: 11.2 }],
+        speed: 1.16, pause: 0, loop: 'recycle', hiddenWait: 4.5, delay: 0,
+      },
+      // 2 + 3. A walking pair heading east → west on the outer lane.
+      {
+        points: [{ x: 13.5, z: 12.25 }, { x: 6.5, z: 12.1 }, { x: 0, z: 12.2 }, { x: -6.5, z: 12.1 }, { x: -13.5, z: 12.25 }],
+        speed: 1.08, pause: 0, loop: 'recycle', hiddenWait: 5.0, delay: 0.6,
+      },
+      {
+        points: [{ x: 13.7, z: 12.62 }, { x: 6.7, z: 12.48 }, { x: 0.2, z: 12.58 }, { x: -6.3, z: 12.48 }, { x: -13.3, z: 12.62 }],
+        speed: 1.08, pause: 0, loop: 'recycle', hiddenWait: 5.4, delay: 1.4,
+      },
+      // 4. Visitor comes up the path to the entrance, looks in, pauses, then walks back out.
+      {
+        points: [{ x: -0.35, z: 18.2 }, { x: -0.55, z: 15.5 }, { x: -0.62, z: 13.2 }, { x: -0.62, z: 11.3 }, { x: -0.5, z: 10.32 }],
+        speed: 1.12, pause: 2.3, loop: 'reverse', hiddenWait: 0, delay: 0,
+      },
+      // 5. Another visitor with a slightly different pace; passes the porch and returns out.
+      {
+        points: [{ x: 0.65, z: 18.4 }, { x: 0.52, z: 15.0 }, { x: 0.45, z: 12.6 }, { x: 0.6, z: 11.1 }, { x: 0.65, z: 10.42 }],
+        speed: 1.0, pause: 1.8, loop: 'reverse', hiddenWait: 0, delay: 3.2,
+      },
     ];
     for (let i = 0; i < routes.length; i += 1) {
       const prototype = this.library.get(CUSTOMER_ARCHETYPES[(i + 1) % CUSTOMER_ARCHETYPES.length]);
@@ -881,6 +909,8 @@ export class CustomerSystem {
       container.userData.ambient = true;
       const start = routes[i].points[0];
       container.position.set(start.x, 0, start.z);
+      const next = routes[i].points[1] ?? start;
+      container.rotation.y = Math.atan2(next.x - start.x, next.z - start.z);
       this.scene.add(container);
       this.blobShadows?.register(container, 0.42);
       animator.play('Walk', { fade: 0, timeScale: WALK_CLIP_SPEED });
@@ -890,16 +920,35 @@ export class CustomerSystem {
         route: routes[i].points,
         targetIndex: 1,
         direction: 1,
-        wait: 0,
+        wait: routes[i].delay,
         speed: routes[i].speed,
         pauseAtEnds: routes[i].pause,
+        loop: routes[i].loop,
+        hiddenWait: routes[i].hiddenWait,
       });
     }
+  }
+
+  private respawnAmbient(w: AmbientWalker): void {
+    const start = w.route[0];
+    const next = w.route[1] ?? start;
+    w.container.position.set(start.x, 0, start.z);
+    w.container.rotation.y = Math.atan2(next.x - start.x, next.z - start.z);
+    w.container.visible = true;
+    w.targetIndex = 1;
+    w.direction = 1;
+    w.wait = 0;
+    w.animator.play('Walk', { fade: 0, timeScale: WALK_CLIP_SPEED });
   }
 
   private updateAmbient(moveDt: number, animationStride: number): void {
     this.ensureAmbientWalkers();
     for (const w of this.ambientWalkers) {
+      if (!w.container.visible) {
+        w.wait -= moveDt;
+        if (w.wait <= 0) this.respawnAmbient(w);
+        continue;
+      }
       if (w.wait > 0) {
         w.wait -= moveDt;
         w.animator.update(moveDt, animationStride);
@@ -912,7 +961,13 @@ export class CustomerSystem {
       const dz = target.z - p.z;
       const dist = Math.hypot(dx, dz);
       if (dist < 0.06) {
-        if (w.targetIndex <= 0 || w.targetIndex >= w.route.length - 1) {
+        const atEnd = w.direction === 1 ? w.targetIndex >= w.route.length - 1 : w.targetIndex <= 0;
+        if (atEnd) {
+          if (w.loop === 'recycle') {
+            w.container.visible = false;
+            w.wait = w.hiddenWait;
+            continue;
+          }
           w.direction = w.direction === 1 ? -1 : 1;
           w.targetIndex = w.direction === 1 ? 1 : w.route.length - 2;
           w.wait = w.pauseAtEnds;

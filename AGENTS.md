@@ -138,7 +138,7 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/src/scene/cameraViews.ts` — camera presets and descriptions.
 - `app/src/scene/CharacterLibrary.ts` — character loading/cloning, animator, blob shadows.
 - `app/src/scene/StaffSystem.ts` — placement of 17 staff with `Serve`/`SitType`/`SitIdle`.
-- `app/src/scene/CustomerSystem.ts` — simulation-driven guest actors, path following, seating slides, kiosk spot reservations, exit/orphan cleanup, light separation. Guests spawn along the outdoor path and walk out past the porch; three ambient walkers stroll outside.
+- `app/src/scene/CustomerSystem.ts` — simulation-driven guest actors, path following, seating slides, kiosk spot reservations, exit/orphan cleanup, light separation. Guests spawn along the outdoor path and walk out past the porch to z≈15.4. Five ambient walkers follow external flow routes: frontage pass-by (recycled off-screen), a walking pair, and two path visitors pausing at the door then walking back out (`loop: reverse` / `recycle`). See `docs/EXTERIOR_FLOW_RESEARCH.md`.
 - Staff labels are never hidden: overlapping labels stack upward with a leader line (`updateLabels` in main.ts); Hub › Pasukan shows role · unit · grade.
 - `app/src/scene/navGrid.ts`, `publicNav.ts` — generic A* grid + public-zone walkability/obstacles/waypoints.
 - `app/src/sim/queue/*` — isolated domain (never import Three.js here). Includes game-only `shift` scenario and live counter staffing/pace hooks.
