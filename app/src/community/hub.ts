@@ -96,7 +96,7 @@ export function launch(dialog:HTMLDialogElement, opts:Options) {
       members.map(id=>{
         const w=s.staff[id];
         const meta=STAFF_ROSTER.find(m=>m.id===id);
-        return `<div class="pc-chapter"><b>${nameOf(id)}</b> · ${meta?.unit ?? units[team(id)][l]}${meta?.grade ? ` · ${meta.grade}` : ''}<p>⚡ ${w.energy} · ${t('Moral','Morale')} ${w.morale} · XP ${w.xp} · ${t('Beban','Load')} ${w.load}</p>
+        return `<div class="pc-chapter"><b>${nameOf(id)}</b> · ${meta?.role ? `${meta.role} · ` : ''}${meta?.unit ?? units[team(id)][l]}${meta?.grade ? ` · ${meta.grade}` : ''}<p>⚡ ${w.energy} · ${t('Moral','Morale')} ${w.morale} · XP ${w.xp} · ${t('Beban','Load')} ${w.load}</p>
           <small>${Object.entries(w.bonds).map(([k,v])=>nameOf(k)+' ×'+v).join(' · ')||t('Belum berpasangan','No partner yet')}</small>${(()=>{const m=staffMomentFor(id,w);return m?`<blockquote class="staff-moment">${m[lang]}</blockquote>`:''})()}</div>`;
       }).join('')+'</div>');
   }

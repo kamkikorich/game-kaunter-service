@@ -17,6 +17,19 @@ const ARRIVE_EPS = 0.075;
 const SEAT_SLIDE_SECONDS = 0.55;
 const YAW_SMOOTH = 10;
 const MAX_DT = 0.1;
+/** Guests appear along the outdoor path, not at the doorway, and walk out the same way. */
+const OUTSIDE_EXIT_POINT: Vec2 = { x: 0.65, z: 15.4 };
+
+interface AmbientWalker {
+  container: THREE.Group;
+  animator: CharacterAnimator;
+  route: Vec2[];
+  targetIndex: number;
+  direction: 1 | -1;
+  wait: number;
+  speed: number;
+  pauseAtEnds: number;
+}
 
 /** Floating mood chip geometry (world units) and canvas resolution. */
 const CHIP_WORLD_W = 0.42;
@@ -90,6 +103,8 @@ export class CustomerSystem {
   readonly phone = new WitnessPhone();
   private gesture: CounterGesture | null = null;
   private assistTicketId: string | null = null;
+  private readonly ambientWalkers: AmbientWalker[] = [];
+  private ambientReady = false;
 
   constructor(library: CharacterLibrary, scene: THREE.Scene, nav: PublicNavPlan, blobShadows: BlobShadowSystem | null = null) {
     this.library = library;
@@ -137,6 +152,14 @@ export class CustomerSystem {
     this.assistTicketId = null;
   }
 
+  /** Deterministic point along the outside path so guests visibly approach from outdoors. */
+  private spawnPoint(ticket: TicketSnapshot): Vec2 {
+    const seq = Math.max(0, Math.floor(ticket.sequence));
+    const x = THREE.MathUtils.clamp((((seq * 37) % 100) / 100 - 0.5) * 1.5, -0.8, 0.8);
+    const z = 11.9 + ((seq * 17) % 5) * 0.9;
+    return { x, z };
+  }
+
   private createActor(ticket: TicketSnapshot): CustomerActor | null {
     const pool = CUSTOMER_ARCHETYPES;
     let prototype = undefined;
@@ -154,7 +177,8 @@ export class CustomerSystem {
     const { container, animator } = instantiateCharacter(prototype, { shadowBlob: true, blobRadius: 0.46 });
     container.name = `customer_${ticket.id}`;
     container.userData.ticketId = ticket.id;
-    container.position.set(this.nav.entry.x, 0, this.nav.entry.z);
+    const spawn = this.spawnPoint(ticket);
+    container.position.set(spawn.x, 0, spawn.z);
     container.scale.setScalar(0.97 + ((ticket.sequence * 7) % 5) * 0.012);
     this.scene.add(container);
     const actor: CustomerActor = {
@@ -344,8 +368,15 @@ export class CustomerSystem {
 
   private planToGoal(actor: CustomerActor, desired: DesiredGoal, fromSeat: WaitSeatPlan | null): void {
     const cur = this.position(actor);
+    const isExit = desired.key === 'exit' || desired.key === '__orphan_exit__';
     let start = cur;
     let waypoints: Vec2[] = [];
+    const appendExitTail = () => {
+      const mid = { x: this.nav.exit.x, z: 12.1 };
+      const last = waypoints[waypoints.length - 1];
+      if (!last || Math.hypot(last.x - mid.x, last.z - mid.z) > 0.05) waypoints.push(mid);
+      waypoints.push({ ...OUTSIDE_EXIT_POINT });
+    };
     if (fromSeat) {
       // Standing up from a chair: step to the row's approach point first, then path-find.
       start = fromSeat.approach;
@@ -353,6 +384,17 @@ export class CustomerSystem {
       waypoints = path.map((p) => ({ ...p }));
       // If the actor is still at the chair or mid-slide, walk back to the approach point first.
       if (Math.hypot(cur.x - start.x, cur.z - start.z) > 0.035) waypoints.unshift({ ...start });
+      if (isExit) appendExitTail();
+    } else if (cur.z > 10.72) {
+      if (isExit) {
+        waypoints = [{ ...OUTSIDE_EXIT_POINT }];
+      } else {
+        // Approaching from outside: walk to the path gate, the porch entry, then path-find inside.
+        const entry = this.nav.entry;
+        const gate = { x: THREE.MathUtils.clamp(cur.x, -1.15, 1.15), z: 10.85 };
+        const path = this.nav.grid.findPath(entry, desired.target) ?? [entry, desired.target];
+        waypoints = [gate, { ...entry }, ...path.map((p) => ({ ...p }))];
+      }
     } else {
       // If the current point is in a blocked cell (rare), step to the nearest walkable cell centre.
       if (!this.nav.grid.isWalkablePoint(cur)) {
@@ -364,6 +406,7 @@ export class CustomerSystem {
       }
       const path = this.nav.grid.findPath(start, desired.target) ?? [start, desired.target];
       waypoints.push(...path.map((p) => ({ ...p })));
+      if (isExit) appendExitTail();
     }
     // Drop a duplicated first waypoint very close to the current position.
     if (waypoints.length > 1 && Math.hypot(waypoints[0].x - cur.x, waypoints[0].z - cur.z) < 0.03) {
@@ -782,7 +825,7 @@ export class CustomerSystem {
   private isAtExit(actor: CustomerActor): boolean {
     if (actor.atExit) return true;
     const p = actor.container.position;
-    return Math.hypot(p.x - this.nav.exit.x, p.z - this.nav.exit.z) < 0.2 && actor.waypoints.length === 0;
+    return Math.hypot(p.x - OUTSIDE_EXIT_POINT.x, p.z - OUTSIDE_EXIT_POINT.z) < 0.3 && actor.waypoints.length === 0;
   }
 
   private finishPath(actor: CustomerActor): void {
@@ -821,6 +864,74 @@ export class CustomerSystem {
     });
   }
 
+  /** A few fictional passers-by stroll outside the office so the exterior feels alive. */
+  private ensureAmbientWalkers(): void {
+    if (this.ambientReady) return;
+    this.ambientReady = true;
+    const routes: { points: Vec2[]; speed: number; pause: number }[] = [
+      { points: [{ x: -0.62, z: 10.25 }, { x: -0.72, z: 12.4 }, { x: -0.48, z: 15.2 }], speed: 1.18, pause: 1.4 },
+      { points: [{ x: -1.65, z: 10.28 }, { x: 1.65, z: 10.28 }], speed: 1.02, pause: 0.9 },
+      { points: [{ x: 0.72, z: 15.9 }, { x: 0.5, z: 13.2 }, { x: 0.9, z: 11.0 }], speed: 1.1, pause: 1.8 },
+    ];
+    for (let i = 0; i < routes.length; i += 1) {
+      const prototype = this.library.get(CUSTOMER_ARCHETYPES[(i + 1) % CUSTOMER_ARCHETYPES.length]);
+      if (!prototype) continue;
+      const { container, animator } = instantiateCharacter(prototype, { shadowBlob: true, blobRadius: 0.42 });
+      container.name = `ambient_walker_${i}`;
+      container.userData.ambient = true;
+      const start = routes[i].points[0];
+      container.position.set(start.x, 0, start.z);
+      this.scene.add(container);
+      this.blobShadows?.register(container, 0.42);
+      animator.play('Walk', { fade: 0, timeScale: WALK_CLIP_SPEED });
+      this.ambientWalkers.push({
+        container,
+        animator,
+        route: routes[i].points,
+        targetIndex: 1,
+        direction: 1,
+        wait: 0,
+        speed: routes[i].speed,
+        pauseAtEnds: routes[i].pause,
+      });
+    }
+  }
+
+  private updateAmbient(moveDt: number, animationStride: number): void {
+    this.ensureAmbientWalkers();
+    for (const w of this.ambientWalkers) {
+      if (w.wait > 0) {
+        w.wait -= moveDt;
+        w.animator.update(moveDt, animationStride);
+        if (w.wait <= 0) w.animator.play('Walk', { fade: 0.25, timeScale: WALK_CLIP_SPEED });
+        continue;
+      }
+      const target = w.route[w.targetIndex];
+      const p = w.container.position;
+      const dx = target.x - p.x;
+      const dz = target.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.06) {
+        if (w.targetIndex <= 0 || w.targetIndex >= w.route.length - 1) {
+          w.direction = w.direction === 1 ? -1 : 1;
+          w.targetIndex = w.direction === 1 ? 1 : w.route.length - 2;
+          w.wait = w.pauseAtEnds;
+          w.animator.play('Idle', { fade: 0.2 });
+        } else {
+          w.targetIndex += w.direction;
+        }
+        w.animator.update(moveDt, animationStride);
+        continue;
+      }
+      const step = Math.min(dist, w.speed * moveDt);
+      p.x += (dx / dist) * step;
+      p.z += (dz / dist) * step;
+      const yaw = Math.atan2(dx, dz);
+      w.container.rotation.y += angleDelta(w.container.rotation.y, yaw) * (1 - Math.exp(-8 * moveDt));
+      w.animator.update(moveDt, animationStride);
+    }
+  }
+
   update(dtRaw: number, animationStride = 1, speedScale = 1): void {
     const dt = Math.min(Math.max(dtRaw, 0), MAX_DT);
     if (dt <= 0) return;
@@ -832,6 +943,7 @@ export class CustomerSystem {
       const isWalking = !actor.seated && !actor.seating && actor.waypoints.length > 0 && actor.wpIndex < actor.waypoints.length;
       actor.animator.update(isWalking ? moveDt * actor.strideScale : dt, animationStride);
     }
+    this.updateAmbient(moveDt, animationStride);
     if (this.gesture) {
       const guest = this.actors.get(this.gesture.actor.userData.ticketId);
       if (guest?.arrived) this.gesture.update(moveDt);

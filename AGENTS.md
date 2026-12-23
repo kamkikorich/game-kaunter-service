@@ -73,6 +73,7 @@ node scripts/rotation_check.mjs     # grades/units in Cast + fair morning/aftern
 node scripts/staff_composure_check.mjs # newbie hint, next goal, auto tutorial, Had Sabar Staf card
 node scripts/journal_check.mjs       # Kisah Keningau journal cards + staff moments
 node scripts/offline_check.mjs      # service worker precache + offline reload (production build)
+node scripts/exterior_labels_check.mjs # all 17 staff labels visible (no overlap) + exterior walkers + Hub jawatan/grade
 node scripts/mobile_qa_check.mjs    # 320×568 / 390×844 / 568×320: overflow + 44 px targets
 node scripts/staff_rounds_check.mjs # manager rounds, breaks, field-trip route
 node scripts/e2e_check.mjs  # requires dev/preview server at 127.0.0.1:4173
@@ -137,7 +138,8 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/src/scene/cameraViews.ts` — camera presets and descriptions.
 - `app/src/scene/CharacterLibrary.ts` — character loading/cloning, animator, blob shadows.
 - `app/src/scene/StaffSystem.ts` — placement of 17 staff with `Serve`/`SitType`/`SitIdle`.
-- `app/src/scene/CustomerSystem.ts` — simulation-driven guest actors, path following, seating slides, kiosk spot reservations, exit/orphan cleanup, light separation.
+- `app/src/scene/CustomerSystem.ts` — simulation-driven guest actors, path following, seating slides, kiosk spot reservations, exit/orphan cleanup, light separation. Guests spawn along the outdoor path and walk out past the porch; three ambient walkers stroll outside.
+- Staff labels are never hidden: overlapping labels stack upward with a leader line (`updateLabels` in main.ts); Hub › Pasukan shows role · unit · grade.
 - `app/src/scene/navGrid.ts`, `publicNav.ts` — generic A* grid + public-zone walkability/obstacles/waypoints.
 - `app/src/sim/queue/*` — isolated domain (never import Three.js here). Includes game-only `shift` scenario and live counter staffing/pace hooks.
 - `app/src/game/ShiftGame.ts` — Shift Challenge rules, difficulty presets, whole-shift minimum energy, rotation/result state machine; pure logic over `QueueSimulation` (no DOM/Three.js imports). While a shift is running, `ShiftGame.tick` owns advancing its attached simulation; do not also `sim.tick` in the same frame.

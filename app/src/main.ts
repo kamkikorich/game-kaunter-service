@@ -506,7 +506,7 @@ function buildLabels(): void {
     const el = document.createElement('div');
     el.className = 'scene-label scene-label-staff';
     el.dataset.staffId = member.id;
-    el.innerHTML = `<b>${esc(member.shortName)}<em>${esc(member.grade)}</em></b><small>${esc(member.role)}</small>`;
+    el.innerHTML = `<b>${esc(member.shortName)}<em>${esc(member.grade)}</em></b><small>${esc(member.role)}</small><span class="scene-label-lead" aria-hidden="true"></span>`;
     layer.appendChild(el);
   }
 }
@@ -517,14 +517,12 @@ function updateLabels(): void {
   if (!labelsEnabled || !scene) return;
   const actors = scene.staffSystem ? new Map(scene.staffSystem.actors.map((a) => [a.member.id, a])) : null;
   const els = layer.children;
-  const shiftView = activeTab === 'shift';
   const pendingStaff: Array<{ el: HTMLElement; x: number; y: number; w: number; h: number; dist: number }> = [];
   for (let i = 0; i < els.length; i += 1) {
     const el = els[i] as HTMLElement;
     if (el.dataset.staffId) {
       const actor = actors?.get(el.dataset.staffId);
-      // In the Shift view only the serving counter pair needs a floating profile.
-      if (!actor || (shiftView && actor.location.kind !== 'counter')) {
+      if (!actor) {
         el.style.opacity = '0';
         continue;
       }
@@ -558,21 +556,28 @@ function updateLabels(): void {
     el.style.opacity = '1';
     el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
   }
-  // Hide overlapping staff profiles: nearest staff keep their label, far duplicates fade out.
+  // Keep every staff profile visible: when labels overlap, stack them upward with a leader line
+  // instead of deleting any of them. Nearest staff keep the lowest slot.
   pendingStaff.sort((a, b) => a.dist - b.dist);
   const placed: Array<{ x0: number; y0: number; x1: number; y1: number }> = [];
   for (const s of pendingStaff) {
     const x0 = s.x - s.w / 2 - 2;
     const x1 = s.x + s.w / 2 + 2;
-    const y0 = s.y - s.h - 2;
-    const y1 = s.y + 2;
-    if (placed.some((r) => x0 < r.x1 && x1 > r.x0 && y0 < r.y1 && y1 > r.y0)) {
-      s.el.style.opacity = '0';
-      continue;
+    const step = s.h + 3;
+    let offset = 0;
+    for (let attempt = 0; attempt < 9; attempt++) {
+      const y0 = s.y - offset - s.h - 2;
+      const y1 = s.y - offset + 2;
+      const hit = placed.some((r) => x0 < r.x1 && x1 > r.x0 && y0 < r.y1 && y1 > r.y0);
+      if (!hit || y0 < 4) break;
+      offset += step;
     }
+    const y0 = s.y - offset - s.h - 2;
+    const y1 = s.y - offset + 2;
     placed.push({ x0, y0, x1, y1 });
     s.el.style.opacity = '1';
-    s.el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    s.el.style.setProperty('--lead', `${offset}px`);
+    s.el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${(s.y - offset).toFixed(1)}px, 0) translate(-50%, -100%)`;
   }
 }
 

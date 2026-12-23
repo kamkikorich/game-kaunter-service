@@ -395,3 +395,9 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - Added a procedural freestanding wall board in `OfficeUpgradesVisuals` (`upgrade_kisah_board`) on the left public wall beside the kiosks: dark navy frame + gold posts + five coloured panels; hidden at 0 cards and lights one panel per journal milestone (heard cards 1/5/9/14/20). Wired via `OfficeScene.applyCommunityProgress()` from `main.ts` on boot and whenever a story card is collected.
   - `journal_check.mjs` now also asserts `upgradeVisuals.communityLevel` 0 before collecting and 1 after day 6. Reviewed `renders/qa/board_public_left.png` (Kiosks view) with all five panels lit.
   - 151 tests / 28 files pass; build passes; refreshed `FINAL_RELEASE_REPORT.md` §7 and `docs/ENGAGEMENT_RESEARCH.md` status.
+
+- [x] **Step 39 — Fix staff labels hidden by declutter, Hub jawatan, outdoor customers & passers-by (2026-12-23).**
+  - Labels above heads: removed the overlap-deletion (which hid 10 of 17 labels). All 17 staff labels are always visible; overlapping labels stack upward with a teal leader line to the head (`--lead`), no overlaps in the entrance view; works in Shift view too.
+  - Hub › Pasukan now shows **jawatan · unit · grade** per staff (e.g. "Diana · Pengurus · Pengurusan · G22").
+  - Exterior: ticketed guests spawn along the outdoor path (z 11.9–15.5) and walk through the porch/door instead of appearing at the doorway; after leaving they walk out past the porch to z≈15.4 before removal. Added 3 low-cost ambient walkers (cloned existing customer prototypes + blob shadows) strolling on the path and across the porch, pausing at ends.
+  - New `app/scripts/exterior_labels_check.mjs` passes; `e2e_check`, `shift_check`, 151 tests / 28 files pass; screenshots `renders/qa/labels_stacked_1440.png` and `exterior_walkers.png` reviewed.
