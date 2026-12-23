@@ -2,6 +2,7 @@ import { knowledge } from './knowledge';
 import { answer, atDay, begin, inspectionDay, returnVisits, type Dialogue, type Pair } from './stories';
 import { complete, members, nameOf, nextDay, readiness, team, units, weekKey, type Office, type Unit } from './progression';
 import { startInspection } from './inspection';
+import { STAFF_ROSTER } from '../data/roster';
 import './hub.css';
 
 interface Options {
@@ -70,7 +71,8 @@ export function launch(dialog:HTMLDialogElement, opts:Options) {
     show(`<h2>${t('Pasukan Diana','Diana’s team')}</h2><p>${t('Yang bertugas menggunakan tenaga. Ahli lain berehat. Pasangan tetap membina kerjasama.','Duty uses energy. Others rest. Repeat partners build rapport.')}</p><div class="pc-grid">`+
       members.map(id=>{
         const w=s.staff[id];
-        return `<div class="pc-chapter"><b>${nameOf(id)}</b> · ${units[team(id)][l]}<p>⚡ ${w.energy} · ${t('Moral','Morale')} ${w.morale} · XP ${w.xp} · ${t('Beban','Load')} ${w.load}</p>
+        const meta=STAFF_ROSTER.find(m=>m.id===id);
+        return `<div class="pc-chapter"><b>${nameOf(id)}</b> · ${meta?.unit ?? units[team(id)][l]}${meta?.grade ? ` · ${meta.grade}` : ''}<p>⚡ ${w.energy} · ${t('Moral','Morale')} ${w.morale} · XP ${w.xp} · ${t('Beban','Load')} ${w.load}</p>
           <small>${Object.entries(w.bonds).map(([k,v])=>nameOf(k)+' ×'+v).join(' · ')||t('Belum berpasangan','No partner yet')}</small></div>`;
       }).join('')+'</div>');
   }

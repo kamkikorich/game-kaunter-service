@@ -76,6 +76,20 @@ import {
 } from './i18n';
 import { pickGuestLine, pickStaffLine, staffTraitFor } from './game/staffTraits';
 import { SoundSystem } from './audio';
+import {
+  advanceDutyPair,
+  dutyCount,
+  dutyMood,
+  DUTY_SESSION_LABEL,
+  emptyRotation,
+  peekDutyPair,
+  readRotation,
+  saveRotation,
+  upcomingSessions,
+  type DutyPair,
+  type DutyPoolItem,
+  type RotationState,
+} from './game/counterRotation';
 import { launch as launchCommunity } from './community/hub';
 import { afterShift, readOffice, saveOffice, type Office as CommunityOffice } from './community/progression';
 import { createMobileRuntime } from './community/mobileRuntime';
@@ -188,6 +202,11 @@ let shiftMessageText = '';
 const sounds = new SoundSystem();
 let communityOffice: CommunityOffice | null = null;
 let communityRuntime: ReturnType<typeof createMobileRuntime> | null = null;
+let rotationState: RotationState = emptyRotation();
+let activeDutyPair: DutyPair | null = null;
+let dutyCommitted = false;
+const DUTY_OFFICERS: readonly DutyPoolItem[] = SHIFT_ELIGIBLE_OFFICERS;
+const DUTY_CLERKS: readonly DutyPoolItem[] = SHIFT_ELIGIBLE_CLERKS;
 let lastHeardEventId = 0;
 let momentToastTimer: number | null = null;
 let callBannerTimer: number | null = null;
@@ -418,16 +437,22 @@ function buildRosterList(): void {
     }
     const trait = staffTraitFor(s.id);
     const trTxt = traitText(trait.id, activeLang);
+    const pool = dutyPoolFor(s.id);
+    const mood = pool.length ? dutyMood(rotationState, s.id, pool) : 'ready';
+    const duty = pool.length
+      ? `<span class="roster-duty roster-duty--${mood}">${activeLang === 'ms' ? 'giliran' : 'turns'} ${dutyCount(rotationState, s.id)} · ${esc(dutyMoodLabel(mood))}</span>`
+      : '';
     return `
       <div class="roster-row" style="--i:${i}">
         <div class="avatar" aria-hidden="true">${esc(initialsFor(s.name))}</div>
         <div class="roster-main">
-          <div class="roster-name">${esc(s.name)} <span class="badge-code">${esc(s.badge)}</span></div>
-          <div class="roster-role">${esc(s.role)} · ${esc(s.unit)} <span class="roster-trait">${esc(trait.icon)} ${esc(trTxt.label)}</span></div>
+          <div class="roster-name">${esc(s.name)} <span class="badge-code">${esc(s.badge)}</span> <span class="badge-code badge-grade">${esc(s.grade)}</span></div>
+          <div class="roster-role">${esc(s.role)} · ${esc(s.unit)}${duty} <span class="roster-trait">${esc(trait.icon)} ${esc(trTxt.label)}</span></div>
         </div>
         <div class="roster-loc">${esc(roleTag)}</div>
       </div>`;
   }).join('');
+  renderCastDuty();
 }
 
 function buildLabels(): void {
@@ -1499,7 +1524,79 @@ function applyLanguageUi(): void {
   if (dockStart) dockStart.textContent = t(activeLang, 'startShift');
   renderCampaignUi();
   buildRosterList();
+  renderDutyNote();
   if (shiftGame) renderShiftUI();
+}
+
+function ensureDutyPair(): DutyPair {
+  if (!activeDutyPair) activeDutyPair = peekDutyPair(rotationState, DUTY_OFFICERS, DUTY_CLERKS);
+  return activeDutyPair;
+}
+
+function dutyPoolFor(id: string): readonly DutyPoolItem[] {
+  if (DUTY_OFFICERS.some((o) => o.id === id)) return DUTY_OFFICERS;
+  if (DUTY_CLERKS.some((c) => c.id === id)) return DUTY_CLERKS;
+  return [];
+}
+
+function dutySessionLabel(session: DutyPair['session']): string {
+  return DUTY_SESSION_LABEL[session][activeLang === 'ms' ? 'ms' : 'en'];
+}
+
+function dutyMoodLabel(mood: 'leave' | 'tired' | 'ready'): string {
+  if (mood === 'leave') return activeLang === 'ms' ? 'Cuti hari ini' : 'On leave today';
+  if (mood === 'tired') return activeLang === 'ms' ? 'Penat' : 'Tired';
+  return activeLang === 'ms' ? 'Cergas' : 'Ready';
+}
+
+function renderDutyNote(): void {
+  const note = maybe('shift-duty-note');
+  if (!note) return;
+  const pair = ensureDutyPair();
+  const o = STAFF_BY_ID.get(pair.officerId);
+  const c = STAFF_BY_ID.get(pair.clerkId);
+  const lo = STAFF_BY_ID.get(pair.leaveOfficerId);
+  const lc = STAFF_BY_ID.get(pair.leaveClerkId);
+  const session = dutySessionLabel(pair.session);
+  note.textContent = activeLang === 'ms'
+    ? `Penggilan kaunter adil · ${session}: Kaunter 1 ${o?.shortName} (${o?.grade}) · Kaunter 2 ${c?.shortName} (${c?.grade}) · Cuti hari ini: ${lo?.shortName}, ${lc?.shortName}`
+    : `Fair counter rotation · ${session}: Counter 1 ${o?.shortName} (${o?.grade}) · Counter 2 ${c?.shortName} (${c?.grade}) · On leave today: ${lo?.shortName}, ${lc?.shortName}`;
+}
+
+function renderCastDuty(): void {
+  const host = maybe('cast-duty');
+  if (!host) return;
+  const sessions = upcomingSessions(rotationState, DUTY_OFFICERS, DUTY_CLERKS, 2);
+  const describe = (pair: DutyPair) => {
+    const o = STAFF_BY_ID.get(pair.officerId);
+    const c = STAFF_BY_ID.get(pair.clerkId);
+    return `${dutySessionLabel(pair.session)}: ${o?.shortName} (${o?.grade}) + ${c?.shortName} (${c?.grade})`;
+  };
+  const leave = sessions[0];
+  const lo = STAFF_BY_ID.get(leave.leaveOfficerId);
+  const lc = STAFF_BY_ID.get(leave.leaveClerkId);
+  host.textContent = activeLang === 'ms'
+    ? `Penggilan kaunter adil (2 sesi sehari) · ${sessions.map(describe).join(' · ')} · Cuti: ${lo?.shortName}, ${lc?.shortName}`
+    : `Fair counter rotation (2 sessions a day) · ${sessions.map(describe).join(' · ')} · On leave: ${lo?.shortName}, ${lc?.shortName}`;
+}
+
+function commitDutySession(): void {
+  if (dutyCommitted || !activeDutyPair) return;
+  rotationState = advanceDutyPair(rotationState, activeDutyPair);
+  saveRotation(shiftStorage(), rotationState);
+  dutyCommitted = true;
+}
+
+/** Shift config: counters come from the fair rotation, one officer + one clerk. */
+function shiftSimConfig(): QueueSimConfig {
+  const pair = ensureDutyPair();
+  return {
+    ...simConfig,
+    counters: [
+      { id: 'counter_1', label: 'Kaunter 1', role: 'officer', staffId: pair.officerId },
+      { id: 'counter_2', label: 'Kaunter 2', role: 'clerk', staffId: pair.clerkId },
+    ],
+  };
 }
 
 function buildShiftScenario() {
@@ -1904,7 +2001,9 @@ function spawnGameFx(opts: {
 
 function initializeShiftSimulation(): void {
   scenarioId = 'shift';
-  sim = new QueueSimulation(buildShiftScenario(), simConfig);
+  activeDutyPair = null;
+  dutyCommitted = false;
+  sim = new QueueSimulation(buildShiftScenario(), shiftSimConfig());
   snapshot = sim.getSnapshot();
   shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
   shiftRotating = false;
@@ -1916,6 +2015,7 @@ function initializeShiftSimulation(): void {
   const sel = document.getElementById('scenario-select') as HTMLSelectElement | null;
   if (sel) sel.value = 'shift';
   syncSceneToSim(true);
+  renderDutyNote();
 }
 
 function ensureShiftSetup(): ShiftGame | null {
@@ -1950,7 +2050,9 @@ function selectShiftDifficulty(id: string): void {
   if (sim.scenario.id !== 'shift') {
     initializeShiftSimulation();
   } else {
-    sim = new QueueSimulation(buildShiftScenario(), simConfig);
+    activeDutyPair = null;
+    dutyCommitted = false;
+    sim = new QueueSimulation(buildShiftScenario(), shiftSimConfig());
     shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
     shiftRotating = false;
     shiftMessageText = '';
@@ -1958,6 +2060,7 @@ function selectShiftDifficulty(id: string): void {
     document.getElementById('scene-wipe')?.classList.remove('is-on');
     snapshot = sim.getSnapshot();
     syncSceneToSim(true);
+    renderDutyNote();
   }
   queueDirty = true;
   applyShiftConfigTexts(def);
@@ -1977,6 +2080,9 @@ function startShift(): void {
   if (shiftGame?.phase === 'ended' || (dailyMode && shiftDate !== dailyDateKey())) initializeShiftSimulation();
   const game = ensureShiftSetup();
   if (!game || !sim) return;
+  commitDutySession();
+  renderDutyNote();
+  buildRosterList();
   hideOverlay('shift-end-modal', false);
   closeSwapPopover();
   closeGuestPopover();
@@ -3288,7 +3394,7 @@ function updatePlayUi(): void {
 function selectScenario(id: string): void {
   const sc = scenarioById(id);
   scenarioId = sc.id;
-  sim = new QueueSimulation(sc, simConfig);
+  sim = new QueueSimulation(sc, sc.id === 'shift' ? shiftSimConfig() : simConfig);
   shiftGame = null;
   shiftRotating = false;
   shiftMessageText = '';
@@ -3565,6 +3671,7 @@ function showFatal(error: unknown): void {
 // ----------------------------------------------------------------------------- boot
 async function boot(): Promise<void> {
   validateConfigAgainstRoster();
+  rotationState = readRotation(shiftStorage());
   buildViewButtons();
   buildExploreDockViews();
   buildScenarioSelect();
@@ -3593,7 +3700,7 @@ async function boot(): Promise<void> {
   communityRuntime = createMobileRuntime(() => activeLang, openCommunity);
   applyShiftConfigTexts(currentShiftDifficulty());
 
-  sim = new QueueSimulation(scenarioId === 'shift' ? buildShiftScenario() : scenarioById(scenarioId), simConfig);
+  sim = new QueueSimulation(scenarioId === 'shift' ? buildShiftScenario() : scenarioById(scenarioId), scenarioId === 'shift' ? shiftSimConfig() : simConfig);
   snapshot = sim.getSnapshot();
   if (sim.scenario.id === 'shift') {
     shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());

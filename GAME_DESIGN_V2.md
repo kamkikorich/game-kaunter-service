@@ -67,6 +67,19 @@ management (Diana), enforcement (Adrian, Farhan, Johan, Rizal), care/benefits (D
 Nadia, Amira, Farah, Azlan), employment services (Natasha, Alicia, Hakim), accounts &
 administration (Linda, Marina, Rahman). Each has energy, morale, XP, load and pairwise bonds.
 
+Each fictional member now carries a public-service grade (G22, G20KUP, G19, G16KUP, G14,
+G10KUP) and their unit in the Cast roster, matching the real office structure while names stay
+fictional. The Hub team screen shows the same unit + grade.
+
+**Fair counter duty rotation (`app/src/game/counterRotation.ts`).** A shift attempt is one
+counter session; sessions alternate **morning (pagi)** and **afternoon (petang)**, always one
+officer (Kaunter 1) and one clerk (Kaunter 2). The next pair is chosen from the eligible pools
+by fewest completed sessions, then longest since last duty. Each day one officer and one clerk
+are on **leave** (rotating fairly through the pool) and skip that day before returning to the
+counter pool. Staff who served recently show a **tired** mood chip; others are ready or on leave.
+The ledger is stored locally (`perkeso-keningau.counter-rotation.v1`). Relief choices stay
+player-driven inside the shift; the scheduled pair is the fair starting point.
+
 Invariant preserved: while a shift runs, the two counters are always staffed by two distinct
 people, one officer (`Pegawai`) and one clerk (`Kerani`).
 
