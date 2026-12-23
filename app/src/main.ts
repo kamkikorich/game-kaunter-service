@@ -497,15 +497,50 @@ function buildLabels(): void {
     if (def.topOnly) el.dataset.topOnly = '1';
     layer.appendChild(el);
   }
+  // Floating staff profiles: position (jawatan) + grade above each head; updated per frame.
+  for (const member of STAFF_ROSTER) {
+    const el = document.createElement('div');
+    el.className = 'scene-label scene-label-staff';
+    el.dataset.staffId = member.id;
+    el.innerHTML = `<b>${esc(member.shortName)}<em>${esc(member.grade)}</em></b><small>${esc(member.role)}</small>`;
+    layer.appendChild(el);
+  }
 }
 
 function updateLabels(): void {
   const layer = $('labels');
   layer.classList.toggle('is-off', !labelsEnabled);
   if (!labelsEnabled || !scene) return;
+  const actors = scene.staffSystem ? new Map(scene.staffSystem.actors.map((a) => [a.member.id, a])) : null;
   const els = layer.children;
+  const shiftView = activeTab === 'shift';
+  const pendingStaff: Array<{ el: HTMLElement; x: number; y: number; w: number; h: number; dist: number }> = [];
   for (let i = 0; i < els.length; i += 1) {
     const el = els[i] as HTMLElement;
+    if (el.dataset.staffId) {
+      const actor = actors?.get(el.dataset.staffId);
+      // In the Shift view only the serving counter pair needs a floating profile.
+      if (!actor || (shiftView && actor.location.kind !== 'counter')) {
+        el.style.opacity = '0';
+        continue;
+      }
+      const clip = actor.animator.current;
+      const seated = clip === 'SitIdle' || clip === 'SitType';
+      const pos = actor.container.position;
+      const p = scene.project(new THREE.Vector3(pos.x, pos.y + (seated ? 1.5 : 1.95), pos.z));
+      if (!p.visible) {
+        el.style.opacity = '0';
+        continue;
+      }
+      const w = Number(el.dataset.w || el.offsetWidth || 84);
+      const h = Number(el.dataset.h || el.offsetHeight || 26);
+      if (!el.dataset.w) {
+        el.dataset.w = String(w);
+        el.dataset.h = String(h);
+      }
+      pendingStaff.push({ el, x: p.x, y: p.y, w, h, dist: pos.distanceTo(scene.camera.position) });
+      continue;
+    }
     if (el.dataset.topOnly === '1' && activeViewId !== 'top') {
       el.style.opacity = '0';
       continue;
@@ -518,6 +553,22 @@ function updateLabels(): void {
     }
     el.style.opacity = '1';
     el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  }
+  // Hide overlapping staff profiles: nearest staff keep their label, far duplicates fade out.
+  pendingStaff.sort((a, b) => a.dist - b.dist);
+  const placed: Array<{ x0: number; y0: number; x1: number; y1: number }> = [];
+  for (const s of pendingStaff) {
+    const x0 = s.x - s.w / 2 - 2;
+    const x1 = s.x + s.w / 2 + 2;
+    const y0 = s.y - s.h - 2;
+    const y1 = s.y + 2;
+    if (placed.some((r) => x0 < r.x1 && x1 > r.x0 && y0 < r.y1 && y1 > r.y0)) {
+      s.el.style.opacity = '0';
+      continue;
+    }
+    placed.push({ x0, y0, x1, y1 });
+    s.el.style.opacity = '1';
+    s.el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
   }
 }
 

@@ -776,6 +776,39 @@ body[data-tab='shift'] .shift-cam-bar {
   border-left-color: var(--blue-300);
 }
 
+.scene-label-staff {
+  display: grid;
+  gap: 1px;
+  padding: 4px 7px;
+  border-left-color: #5adab9;
+  border-color: rgba(90, 218, 185, 0.32);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.scene-label-staff b {
+  color: #fff9ed;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.scene-label-staff b em {
+  margin-left: 4px;
+  color: #8ff3d8;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.scene-label-staff small {
+  color: #cfe2f3;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
 /* ------------------------------------------------------------------ glass surfaces */
 .glass {
   background: linear-gradient(155deg, rgba(15, 34, 57, 0.9) 0%, rgba(8, 22, 39, 0.82) 100%);
