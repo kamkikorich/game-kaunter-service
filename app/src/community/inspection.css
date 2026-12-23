@@ -1,0 +1,103 @@
+.insp { container-type:inline-size; width:100%; }
+.insp-content {
+  display:grid;
+  gap:10px;
+  max-width:480px;
+  color:#f9f5e8;
+  font-size:15px;
+  line-height:1.42;
+  margin:0 auto;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.insp h3 { margin:0; font-size:clamp(19px,5.5vw,23px); line-height:1.2; color:#fff9ed; }
+.insp p { margin:0; color:#deebf4; }
+.insp small { color:#b3cadd; font-size:12px; text-align:center; }
+.insp blockquote { margin:0; padding:14px; background:#f5edd7; color:#182f45; border-radius:15px 15px 15px 3px; }
+.insp blockquote b { display:block; color:#0d6659; font-size:13px; margin-bottom:5px; }
+.insp .insp-kicker { color:#ffdb90; font-size:12px; letter-spacing:.06em; text-transform:uppercase; font-weight:800; }
+.insp-progress { background:#233e56; border-radius:6px; overflow:hidden; }
+.insp-progress i { display:block; height:4px; background:#5adab9; }
+.insp-file { padding:12px; display:grid; gap:5px; background:#142d46; border:1px solid #33536f; border-radius:14px; }
+.insp-file strong { font-size:18px; }
+.insp-file .insp-row { margin-top:4px; }
+.insp-pair { display:flex; justify-content:space-between; gap:6px; align-items:baseline; }
+.insp-pair b { flex-shrink:0; }
+.insp-pair span:last-child { text-align:end; }
+.insp .insp-note { padding:10px; border-left:3px solid #ffdb90; background:#3b3331; color:#ffe7be; }
+.insp-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.insp button {
+  font:inherit;
+  font-size:14px;
+  font-weight:750;
+  line-height:1.4;
+  padding:10px;
+  min-height:46px;
+  color:#eef7ff;
+  background:#203f5d;
+  border:1px solid #557494;
+  border-radius:12px;
+  touch-action:manipulation;
+  cursor:pointer;
+}
+.insp button:focus-visible { outline:3px solid #ffcf78; outline-offset:2px; }
+.insp button:enabled:active { filter:brightness(1.2); }
+.insp-row button[aria-pressed="true"] { background:#105544; border-color:#68f2cd; color:#d3fff2; box-shadow:inset 0 0 0 1px #68f2cd; }
+.insp .insp-action { text-align:start; padding:12px 14px; }
+.insp button.is-primary { background:linear-gradient(#ffdfa0,#ebb45c); border-color:#f2ca84; color:#10243e; text-align:center; font-size:16px; font-weight:850; }
+.insp button.is-primary:disabled { opacity:.52; cursor:default; }
+.insp-valley { position:relative; border-radius:15px; overflow:hidden; box-shadow:0 3px 9px #0812246b; }
+.insp-valley svg { display:block; width:100%; }
+.insp .insp-pin {
+  position:absolute; width:44px; height:44px; min-height:44px;
+  display:grid; place-items:center; transform:translate(-50%,-50%);
+  padding:0; background:transparent; border:0;
+}
+.insp-pin span {
+  display:grid;
+  place-items:center;
+  width:31px;
+  height:31px;
+  border-radius:50%;
+  font-size:15px;
+  font-weight:850;
+  color:white;
+  background:#12385a;
+  border:2px solid white;
+  box-shadow:0 3px 4px #09384c63;
+}
+.insp-pin[aria-pressed="true"] span { background:#ffcf65; border-color:#163654; color:#163654; box-shadow:0 0 0 3px white,0 3px 6px 2px #10384e8c; }
+.insp .insp-pin:focus-visible { outline-color:#12385a; }
+@media (max-height:640px) {
+  .insp-content { gap:7px; }
+  .insp-file { padding:9px; gap:3px; }
+  .insp-valley { width:min(100%,328px); margin:auto; }
+}
+
+
+/* Keep the map and controls in view together on landscape phones. */
+@container (min-width:570px) {
+  .insp:is([data-stage="map"],[data-stage="meet"],[data-stage="compare"]) .insp-content {
+    max-width:750px;
+    grid-template-columns:1fr 1fr;
+    align-items:start;
+    gap:7px 14px;
+  }
+  .insp-content > :is(.insp-kicker,.insp-progress,h3,p,small,.is-primary) { grid-column:1/-1; }
+  .insp-content > .insp-valley { grid-column:1; grid-row:4/span 4; width:100%; align-self:center; }
+  .insp[data-stage="map"] .insp-content > .is-primary { grid-column:2; }
+}
+@media (max-height:460px) {
+  @container (min-width:570px) {
+    .insp:is([data-stage="map"],[data-stage="meet"],[data-stage="compare"]) .insp-content {
+      font-size:14px;
+      gap:5px 14px;
+    }
+    .insp-content > .insp-progress { display:none; }
+    .insp-content > .insp-valley { grid-row:3/span 4; }
+    .insp-content > .insp-file { gap:2px; padding:8px; }
+    .insp-content > .insp-file strong { font-size:16px; }
+    .insp-content > .insp-row button,.insp-content > .insp-action { padding:7px 11px; }
+    .insp-content > blockquote { padding:10px 12px; }
+  }
+}
