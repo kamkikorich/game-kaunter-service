@@ -76,9 +76,33 @@ assert(trip.activity === 'inspection', `inspector not travelling (activity=${tri
 assert(trip.heading.length > 0, 'inspection meeting heading missing');
 
 await page.click('#community [data-close]');
+assert(await page.evaluate(() => document.querySelector('#community').open) === false, 'dialog did not close');
+
+// Reopen: day 16 is a public outreach day with the extra routing stage.
+await page.click('#intro-community-btn');
+await page.waitForSelector('#community[open]');
+await page.click('#community [data-day="16"]');
+await page.click('#community [data-go]');
+await page.click('#community [data-answer="listen"]');
+await page.waitForTimeout(120);
+const route = await page.evaluate(() => ({
+  heading: document.querySelector('#community h3')?.textContent ?? '',
+  choices: document.querySelectorAll('#community [data-answer]').length,
+}));
+assert(route.heading.includes('Topik') || route.heading.includes('topic'), `route stage missing: ${route.heading}`);
+assert(route.choices >= 3, `expected topic choices, got ${route.choices}`);
+for (let i = 0; i < 4; i++) {
+  if (!(await page.locator('#community [data-answer]').count())) break;
+  await page.click('#community [data-answer]');
+  await page.waitForTimeout(100);
+}
+const outreach = await page.evaluate(() => document.querySelector('#community h2')?.textContent ?? '');
+assert(/Misi selesai|Cuba lagi/.test(outreach), `unexpected outreach result: ${outreach}`);
+await page.click('#community [data-close]');
+await page.waitForFunction(() => { const d = document.querySelector('#community'); return d && !d.open && d.children.length === 0; }, null, { timeout: 5000 }).catch(() => {});
 const closed = await page.evaluate(() => ({ open: document.querySelector('#community').open, children: document.querySelector('#community').children.length }));
 assert(!closed.open && closed.children === 0, 'dialog did not close cleanly');
 assert(errors.length === 0, `console/page errors: ${errors.slice(0, 3).join(' | ')}`);
 
-console.log(JSON.stringify({ ok: true, days: home.days, chapters: home.chapters, result: result.heading, inspector: trip.activity, errors: 0 }));
+console.log(JSON.stringify({ ok: true, days: home.days, chapters: home.chapters, result: result.heading, outreach: outreach, inspector: trip.activity, errors: 0 }));
 await browser.close();

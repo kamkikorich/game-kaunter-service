@@ -321,3 +321,9 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - Added `app/scripts/community_check.mjs`: opens the hub from the title screen, checks 26 day buttons / 6 chapters / zero horizontal overflow, roster 17, field guide 16, a practice dialogue day 6 to "Misi selesai · 100/100", and day-11 inspection where sending Johan sets his 3D activity to `inspection`. Reviewed home/result/inspection screenshots at 390 × 844 and the desktop dialog at 1440 × 900.
   - `npm run build`, 129 unit tests, `e2e_check.mjs`, `ui_check.mjs` and `community_check.mjs` all passed with zero console errors.
   - Open items unchanged: `skbbk-local` stays flagged; physical-device validation pending; campaign unlock still requires passing Day 5 at the counter.
+
+- [x] **Step 25 — Milestone D: human stories and outreach locked in (2026-12-23).**
+  - Audited `app/src/community/stories.ts`: 20 bilingual cases already cover all 11 hub topics and the requested archetypes (workplace accident, personal accident under LINDUNG 24 JAM, e-hailing driver, homemaker, job loss, invalidity, new employer, small trader, foreign worker, survivor, rehabilitation). Days 6–25 map to cases and 26–30 are return visits to 21/19/20/16/17.
+  - Added `app/tests/stories.test.ts` (4 tests): complete bilingual fields, valid units/topics, every hub topic covered, days 6–30 resolve, inspection days 11–15 and 28 only, return visits in range, and the listen → route → action → done state machine including internal-office routing and score bounds.
+  - Extended `app/scripts/community_check.mjs` with a public outreach day 16 run that asserts the routing stage ("Topik mana perlu dijelaskan?" with 3 choices) finishes at a result screen. Browser run: `{"ok":true,"outreach":"Misi selesai · 76/100","errors":0}`.
+  - No story text or scoring rules changed. `npm test` 133 passed / 23 files; production build passed.
