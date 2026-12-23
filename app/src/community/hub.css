@@ -1,0 +1,364 @@
+/* Protect the Community hub dialog — same navy/cream/gold language as the office UI. */
+
+#community.pc-dialog {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  background: linear-gradient(180deg, #14304b 0%, #0c2137 100%);
+  color: #f9f5e8;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+#community.pc-dialog::backdrop {
+  background: rgba(3, 10, 20, 0.74);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+#community.pc-dialog[open] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+@media (min-width: 720px) and (min-height: 560px) {
+  #community.pc-dialog[open] {
+    width: min(600px, 96vw);
+    height: min(840px, calc(100dvh - 32px));
+    margin: auto;
+    border: 1px solid #33536f;
+    border-radius: 24px;
+    box-shadow: 0 24px 60px #020812cc;
+  }
+}
+
+.pc-bar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  background: #0b1f33cc;
+  border-bottom: 1px solid #2b4a66;
+}
+
+.pc-bar strong {
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.pc-bar strong span {
+  color: #ffdb90;
+}
+
+.pc-bar button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid #557494;
+  background: #203f5d;
+  color: #eef7ff;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pc-bar button:focus-visible,
+.pc-sheet button:focus-visible {
+  outline: 3px solid #ffcf78;
+  outline-offset: 2px;
+}
+
+.pc-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 14px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+
+.pc-sheet {
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 auto;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.pc-sheet h2 {
+  margin: 0;
+  font-size: clamp(21px, 6vw, 27px);
+  line-height: 1.15;
+  color: #fff9ed;
+}
+
+.pc-sheet h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.pc-sheet p {
+  margin: 0;
+  color: #deebf4;
+}
+
+.pc-sheet small {
+  color: #b3cadd;
+  font-size: 12px;
+  text-align: center;
+}
+
+.pc-sheet blockquote {
+  margin: 0;
+  padding: 14px;
+  background: #f5edd7;
+  color: #182f45;
+  border-radius: 15px 15px 15px 3px;
+}
+
+.pc-sheet blockquote b {
+  display: block;
+  color: #0d6659;
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+
+.pc-sub {
+  color: #ffdb90;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+.pc-sheet button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.4;
+  min-height: 46px;
+  padding: 10px 12px;
+  color: #eef7ff;
+  background: #203f5d;
+  border: 1px solid #557494;
+  border-radius: 12px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.pc-sheet button:enabled:active {
+  filter: brightness(1.18);
+}
+
+.pc-gold,
+.pc-days button.pc-gold {
+  background: linear-gradient(#ffdfa0, #ebb45c) !important;
+  border-color: #f2ca84 !important;
+  color: #10243e !important;
+  font-weight: 850 !important;
+}
+
+.pc-gold:disabled,
+.pc-days button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pc-valley {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 18px 16px 16px;
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(280px 140px at 82% 12%, #ffcf78 0%, rgba(255, 207, 120, 0) 70%),
+    linear-gradient(160deg, #1c4a6e 0%, #16405f 42%, #0d2c45 100%);
+  border: 1px solid #33536f;
+  box-shadow: 0 3px 9px #0812246b;
+}
+
+.pc-valley h2 {
+  font-size: clamp(28px, 8vw, 38px);
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 0 #0b2135;
+}
+
+.pc-valley .pc-gold {
+  justify-self: start;
+  padding: 11px 18px;
+  font-size: 15px;
+}
+
+.pc-valley::after {
+  content: '';
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -46px;
+  height: 96px;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(180deg, #1a5a52 0%, #0e3b3a 100%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.pc-valley > * {
+  position: relative;
+  z-index: 1;
+}
+
+.pc-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.pc-row.pc-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: #cfe2f3;
+  padding: 0 2px;
+}
+
+.pc-row.pc-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 4px;
+}
+
+.pc-row.pc-section small {
+  text-align: end;
+}
+
+.pc-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.pc-chapter {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: #142d46;
+  border: 1px solid #33536f;
+  border-radius: 14px;
+}
+
+.pc-chapter > b {
+  color: #ffdb90;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+
+.pc-chapter p {
+  font-size: 14px;
+}
+
+.pc-days {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.pc-days button {
+  min-height: 48px;
+  padding: 4px 2px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0;
+  border-radius: 12px;
+  background: #1a3650;
+  border: 1px solid #3f607e;
+  color: #eaf4ff;
+  font-weight: 800;
+}
+
+.pc-days button small {
+  font-size: 10px;
+  line-height: 1.2;
+  color: #ffdb90;
+  text-align: center;
+}
+
+.pc-days button.pc-earned {
+  background: #105544;
+  border-color: #68f2cd;
+  color: #d3fff2;
+}
+
+.pc-hint {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border-left: 3px solid #ffdb90;
+  background: #3b3331;
+  color: #ffe7be;
+  border-radius: 0 10px 10px 0;
+}
+
+.pc-hint b {
+  color: #ffe7be;
+}
+
+.pc-choices {
+  display: grid;
+  gap: 8px;
+}
+
+.pc-choices button {
+  min-height: 48px;
+  text-align: start;
+  padding: 11px 13px;
+}
+
+.pc-sheet a {
+  color: #ffdb90;
+}
+
+/* Title-screen entry button for the community mode. */
+.btn-community {
+  width: 100%;
+  margin-top: 8px;
+  background: linear-gradient(#1c5c52, #0f3c37);
+  border: 1px solid #68f2cd;
+  color: #eafff9;
+  font-weight: 800;
+}
+
+.btn-community:hover {
+  filter: brightness(1.08);
+}
+
+@media (max-height: 640px) {
+  .pc-scroll {
+    padding-top: 10px;
+  }
+  .pc-sheet {
+    gap: 9px;
+  }
+  .pc-valley {
+    padding: 12px 14px;
+  }
+  .pc-valley h2 {
+    font-size: clamp(24px, 7vw, 30px);
+  }
+}

@@ -76,6 +76,9 @@ import {
 } from './i18n';
 import { pickGuestLine, pickStaffLine, staffTraitFor } from './game/staffTraits';
 import { SoundSystem } from './audio';
+import { launch as launchCommunity } from './community/hub';
+import { afterShift, readOffice, saveOffice, type Office as CommunityOffice } from './community/progression';
+import { createMobileRuntime } from './community/mobileRuntime';
 import {
   COUNTER_ROLE_LABEL,
   COUNTER_STAFF_CONFIG,
@@ -183,6 +186,8 @@ let shiftRecords: ShiftRecordTable = {};
 let shiftRotating = false;
 let shiftMessageText = '';
 const sounds = new SoundSystem();
+let communityOffice: CommunityOffice | null = null;
+let communityRuntime: ReturnType<typeof createMobileRuntime> | null = null;
 let lastHeardEventId = 0;
 let momentToastTimer: number | null = null;
 let callBannerTimer: number | null = null;
@@ -1240,7 +1245,7 @@ function bindTabs(): void {
 // ----------------------------------------------------------------------------- onboarding & help
 function visibleOverlay(): HTMLElement | null {
   // A shop or career sheet can be opened above the title or results.
-  return document.querySelector<HTMLElement>('#career-modal:not([hidden]), #shop-modal:not([hidden]), #help:not([hidden])')
+  return document.querySelector<HTMLElement>('#career-modal:not([hidden]), #shop-modal:not([hidden]), #help:not([hidden]), #community[open]')
     ?? document.querySelector<HTMLElement>('.overlay:not([hidden])');
 }
 
@@ -1309,6 +1314,25 @@ function startShiftFromIntro(): void {
   startShift();
 }
 
+function openCommunity(): void {
+  const dialog = maybe<HTMLDialogElement>('community');
+  if (!dialog || dialog.open) return;
+  communityOffice ??= readOffice(shiftStorage());
+  launchCommunity(dialog, {
+    lang: activeLang,
+    office: communityOffice,
+    passedFive: (campaignProgress.dayStars.day_5 ?? 0) > 0,
+    travel: (id, away) => {
+      scene?.staffSystem?.setFieldTrip(id, away);
+    },
+    save: (state) => {
+      communityOffice = state;
+      return saveOffice(shiftStorage(), state);
+    },
+    sound: (clip) => sounds.play(clip),
+  });
+}
+
 function bindOnboarding(): void {
   $('btn-help').addEventListener('click', () => openOverlay('help'));
   const soundBtn = document.getElementById('btn-sound') as HTMLButtonElement | null;
@@ -1357,6 +1381,7 @@ function bindOnboarding(): void {
   $('intro-shift-choice').addEventListener('click', () => startShiftFromIntro());
   $('intro-queue-choice').addEventListener('click', () => dismissIntro('queue'));
   $('intro-explore-choice').addEventListener('click', () => dismissIntro('explore'));
+  maybe('intro-community-btn')?.addEventListener('click', openCommunity);
 }
 
 // ----------------------------------------------------------------------------- shift challenge
@@ -1428,6 +1453,8 @@ function applyLanguageUi(): void {
   setText('intro-shift-choice', 'playNow');
   setText('intro-explore-choice', 'explore3d');
   setText('intro-queue-choice', 'queueDemo');
+  const communityBtn = maybe('intro-community-btn');
+  if (communityBtn) communityBtn.textContent = 'Protect the Community →';
   const introLegal = document.querySelector<HTMLElement>('.intro-legal');
   if (introLegal) introLegal.textContent = t(activeLang, 'legal');
   setText('end-shop', 'upgradesBtn');
@@ -1736,6 +1763,9 @@ function recordShiftCompletion(): void {
   campaignProgress = camp.progress;
   lastShiftReward = { coinsEarned: camp.coinsEarned, unlockedNewDay: camp.unlockedNewDay, dailyBonus: camp.dailyBonus };
   saveCampaignProgress(campaignProgress, shiftStorage());
+  communityOffice ??= readOffice(shiftStorage());
+  communityOffice = afterShift(communityOffice, result.passed, result.walkouts, dailyMode);
+  saveOffice(shiftStorage(), communityOffice);
   renderCampaignUi();
   if (!result.passed) return;
   const def = currentShiftDifficulty();
@@ -3554,6 +3584,7 @@ async function boot(): Promise<void> {
   setSpeed(initialSpeed);
   loadShiftRecords();
   applyLanguageUi();
+  communityRuntime = createMobileRuntime(() => activeLang, openCommunity);
   applyShiftConfigTexts(currentShiftDifficulty());
 
   sim = new QueueSimulation(scenarioId === 'shift' ? buildShiftScenario() : scenarioById(scenarioId), simConfig);
@@ -3569,6 +3600,10 @@ async function boot(): Promise<void> {
   setTab(initialTab);
 
   const probe = detectGpu();
+  if (!probe.webgl2) {
+    communityRuntime?.fallback();
+    return;
+  }
   const signals = detectRuntimeSignals(probe);
   const profile = classifyDeviceProfile(signals);
   const qParam = normalizeQuality(params.get('quality'));
@@ -3589,6 +3624,7 @@ async function boot(): Promise<void> {
       refreshPerfLabels(true);
     },
     onContextLostChange: (lost) => {
+      communityRuntime?.contextChanged(lost);
       if (lost) showMomentToast('⚠ Grafik tergendala — memulihkan WebGL…', 'poor');
       else showMomentToast('✅ Grafik WebGL pulih', 'best');
     },
