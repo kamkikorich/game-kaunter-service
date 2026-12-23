@@ -14,6 +14,7 @@ import { BlobShadowSystem } from './BlobShadowSystem';
 import { OfficeUpgradesVisuals } from './OfficeUpgradesVisuals';
 import { createPublicNavPlan, type PublicNavPlan } from './publicNav';
 import { applyStylizedMaterial, forEachMaterial } from './stylizedMaterials';
+import { detectRuntimeSignals, frameCap, MobileFramePacer, resolutionAdjustment } from './deviceProfile';
 import { normalizeQuality, qualityPreset, QUALITY_LABELS, type QualityInput, type QualityLevel, type QualityPreset } from './quality';
 import { ALL_CHARACTER_ARCHETYPES } from '../data/roster';
 import type { UpgradeId } from '../game/campaign';
@@ -128,6 +129,8 @@ export class OfficeScene {
   private contextLost = false;
   private sustainedSlowSince = 0;
   private resolutionScale = 1;
+  private readonly mobileLike: boolean;
+  private readonly framePacer = new MobileFramePacer();
   private adaptiveFrameMs = 16.7;
   private lastAdaptiveChange = 0;
   private frameIndex = 0;
@@ -140,6 +143,7 @@ export class OfficeScene {
     const preset = qualityPreset(quality);
     this.quality = quality;
     this.gpu = opts?.gpu ?? detectGpu();
+    this.mobileLike = detectRuntimeSignals(this.gpu).mobileLike;
     this.allowAutoDowngrade = opts?.allowAutoDowngrade ?? false;
     this.reducedMotion = opts?.reducedMotion ?? false;
     this.onQualityAutoChanged = opts?.onQualityAutoChanged;
@@ -456,6 +460,7 @@ export class OfficeScene {
     const preset = qualityPreset(q);
     this.resolutionScale = 1;
     this.adaptiveFrameMs = preset.targetFrameMs;
+    this.sustainedSlowSince = 0;
     this.lastAdaptiveChange = performance.now();
     const shadows = preset.shadowMode !== 'off';
     // Three defaults to autoUpdate, which would bypass our preset shadow stride.
@@ -504,6 +509,10 @@ export class OfficeScene {
     this.upgradeVisuals.applyUpgrades(upgrades);
   }
 
+  shouldRenderFrame(nowMs: number, idle = false): boolean {
+    return this.framePacer.shouldRender(nowMs, frameCap(this.mobileLike, this.quality, idle));
+  }
+
   /** Feed one real frame time into the adaptive-resolution controller and thermal auto-downgrade. */
   noteFrameTime(frameMs: number): void {
     const preset = qualityPreset(this.quality);
@@ -512,11 +521,12 @@ export class OfficeScene {
     const now = performance.now();
     const floor = this.resolutionFloorScale(this.quality);
     if (now - this.lastAdaptiveChange >= 1200) {
-      if (this.adaptiveFrameMs > preset.targetFrameMs * 1.25 && this.resolutionScale > floor + 0.01) {
+      const adjustment = resolutionAdjustment(this.adaptiveFrameMs, preset.targetFrameMs, frameCap(this.mobileLike, this.quality));
+      if (adjustment < 0 && this.resolutionScale > floor + 0.01) {
         this.resolutionScale = Math.max(floor, this.resolutionScale * 0.86);
         this.lastAdaptiveChange = now;
         this.resize();
-      } else if (this.adaptiveFrameMs < preset.targetFrameMs * 0.58 && this.resolutionScale < 0.995) {
+      } else if (adjustment > 0 && this.resolutionScale < 0.995) {
         this.resolutionScale = Math.min(1, this.resolutionScale * 1.08);
         this.lastAdaptiveChange = now;
         this.resize();
@@ -834,7 +844,8 @@ export class OfficeScene {
     } else if (this.controls.enabled) {
       this.controls.update();
     }
-    const animationStride = qualityPreset(this.quality).animationStride;
+    // Low mobile already renders at 30 Hz. Skipping another pose would halve walking to 15 Hz.
+    const animationStride = this.mobileLike ? 1 : qualityPreset(this.quality).animationStride;
     this.staffSystem?.update(dt, animationStride);
     this.customerSystem?.update(dt, animationStride, speedScale);
     this.upgradeVisuals.update(dt, this.reducedMotion);
@@ -968,7 +979,8 @@ export class OfficeScene {
       shadowMapSize: preset.shadowMapSize,
       shadowUpdateStride: preset.shadowUpdateStride,
       rectLightsActive: this.rectLights.filter((light) => light.visible).length,
-      animationStride: preset.animationStride,
+      frameCap: frameCap(this.mobileLike, this.quality),
+      animationStride: this.mobileLike ? 1 : preset.animationStride,
       blobShadowInstances: this.blobShadows.mesh.count,
       characterTexturesBeforeSharing: this.characterResourceSharing?.texturesBefore ?? 0,
       characterTexturesAfterSharing: this.characterResourceSharing?.texturesAfter ?? 0,

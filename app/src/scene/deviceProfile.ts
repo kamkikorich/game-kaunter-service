@@ -108,3 +108,39 @@ export function saveQualityPreference(quality: QualityLevel, storage: StorageLik
     return false;
   }
 }
+
+type FrameCap = 0 | 30 | 60;
+
+export function frameCap(mobile: boolean, quality: QualityLevel, idle = false): FrameCap {
+  if (!mobile) return 0;
+  return idle || quality === 'low' ? 30 : 60;
+}
+
+/** Retain fractional deadlines across RAF ticks, including on 90 Hz and 144 Hz displays. */
+export class MobileFramePacer {
+  private deadline = 0;
+  private cap: FrameCap = 0;
+
+  shouldRender(nowMs: number, cap: FrameCap): boolean {
+    const changed = cap !== this.cap;
+    this.cap = cap;
+    if (!cap) return true;
+    const interval = 1000 / cap;
+    if (changed || nowMs >= this.deadline + interval) {
+      // Start a fresh interval after a stall, never replay frames from a hidden tab.
+      this.deadline = nowMs + interval;
+      return true;
+    }
+    if (nowMs + 0.5 < this.deadline) return false;
+    this.deadline += interval;
+    return true;
+  }
+}
+
+/** A capped mobile frame includes the wait for the next display tick. */
+export function resolutionAdjustment(frameMs: number, presetMs: number, cap: FrameCap): -1 | 0 | 1 {
+  const interval = cap ? 1000 / cap : 0;
+  if (frameMs > Math.max(presetMs, interval) * 1.25) return -1;
+  if (frameMs < Math.max(presetMs * 0.58, interval * 1.05)) return 1;
+  return 0;
+}
