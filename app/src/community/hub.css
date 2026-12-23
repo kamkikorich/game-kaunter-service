@@ -363,3 +363,65 @@
     font-size: clamp(24px, 7vw, 30px);
   }
 }
+
+/* Kisah Keningau journal + staff moments */
+.pc-wide {
+  width: 100%;
+  min-height: 46px;
+  font-weight: 800;
+}
+
+.jr-group .jr-grid {
+  gap: 8px;
+}
+
+.jr-card {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #10263c;
+  border: 1px solid #3f607e;
+  color: #f9f5e8;
+}
+
+.jr-card b {
+  font-size: 13px;
+  color: #fff9ed;
+}
+
+.jr-card small {
+  text-align: start;
+  font-size: 10.5px;
+  color: #9fc6d8;
+}
+
+.jr-card p {
+  font-size: 12.5px;
+  color: #deebf4;
+}
+
+.jr-card blockquote {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.jr-locked {
+  opacity: 0.62;
+  border-style: dashed;
+  text-align: center;
+}
+
+.jr-locked b {
+  color: #b3cadd;
+  font-size: 12px;
+}
+
+.pc-sheet blockquote.staff-moment {
+  margin-top: 4px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #182f45;
+}

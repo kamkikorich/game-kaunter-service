@@ -43,6 +43,13 @@ Community hub (dialog, opened from title screen or Help)
   └─ Day 26–30 Return visits & leadership (some days revisit premises too)
 ```
 
+**Kisah Keningau journal (P1).** Every completed story in the campaign (days 6–10 and 16–30)
+collects a card in a local 20-card journal grouped by the five protection pillars; locked cards
+show the day they unlock. Dialogue-day mapping was fixed so all 20 cases are reachable (previously
+5 were skipped). Storage: `perkeso-keningau.journal.v1`, safe when blocked. Staff moments
+(`staffMoments.ts`, 17 bilingual lines) unlock on the Hub team page when a worker reaches XP 80
+or a repeated-duty bond of 2.
+
 **Had Sabar Staf (P1).** Under sustained low energy and no relief, a counter staff member moves
 from tired → stressed → breaking point. A 10-second card opens (`#staff-event`) with four human
 responses: take over & let them breathe (+15, +12 energy), listen (+10, +6), push on (safe only

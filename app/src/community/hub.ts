@@ -1,5 +1,8 @@
 import { knowledge } from './knowledge';
 import { answer, atDay, begin, inspectionDay, returnVisits, type Dialogue, type Pair } from './stories';
+import { cases } from './stories';
+import { caseIndexForDay, JOURNAL_PILLARS } from './journal';
+import { staffMomentFor } from './staffMoments';
 import { complete, members, nameOf, nextDay, readiness, team, units, weekKey, type Office, type Unit } from './progression';
 import { startInspection } from './inspection';
 import { STAFF_ROSTER } from '../data/roster';
@@ -9,11 +12,14 @@ interface Options {
   lang:'ms'|'en'; office:Office; passedFive:boolean;
   travel:(id:string,away:boolean)=>void; save:(s:Office)=>boolean;
   sound:(clip:'click'|'pass'|'complete'|'assist')=>void;
+  journal?: number[];
+  collect?: (index:number)=>boolean;
 }
 const topics=['kasih','kendiri','lindung24','kerjaya','employer','pekerja','invalidity','domestic','survivors','rehabilitation','foreign'];
 const lookup=(key:string)=>knowledge.find(r=>r.id===key)!;
 export function launch(dialog:HTMLDialogElement, opts:Options) {
   const {lang,passedFive,travel,sound}=opts;
+  let journalHeard:number[]=[...(opts.journal ?? [])];
   const l=lang==='ms'?0:1;
   const t=(ms:string,en:string)=>l?en:ms;
   const phases:Pair[]=[['Operasi pejabat','Office operations'],['Pemeriksaan majikan','Employer inspections'],['Turun padang','Outreach'],['Kisah di kaunter','Personal stories'],['Terajui Keningau','Lead Keningau']];
@@ -50,6 +56,7 @@ export function launch(dialog:HTMLDialogElement, opts:Options) {
       <button class="pc-gold" data-day="${focus}">${current()?t('Sambung','Continue')+' · '+label(focus):t('Cuba misi di tamu','Try the market mission')} →</button></section>
       ${stats()}
       <div class="pc-row"><button data-team>${t('Pasukan','Team')} · 17</button><button data-guide>${t('Panduan skim','Field guide')} ↗</button></div>
+      <button class="pc-wide" data-journal>📖 ${t('Kisah Keningau','Kisah Keningau')} · ${journalHeard.length} / ${cases.length}</button>
       <div class="pc-row pc-section"><h3>${t('Perjalanan anda','Your journey')}</h3><small>${s.scores.length} / 25</small></div>
       <p>${!passedFive?t('Lulus Hari 5 di kaunter untuk membuka kempen. Cuba mana-mana misi sebagai latihan.','Pass Day 5 at the counter to unlock the campaign. Try any mission as practice.'):current()?t('Pilih hari lain untuk latihan. Markah kempen kekal.','Other days are for practice. Your campaign scores stay intact.'):t('Tamat 30 hari! Main semula dalam mod latihan.','30 days complete! Replay in practice mode.')}</p>
       <div class="pc-grid">${phases.map((phase,i)=>`<div class="pc-chapter"><b>${phase[l]}</b><div class="pc-days">${Array.from({length:5},(_,j)=>{
@@ -59,7 +66,7 @@ export function launch(dialog:HTMLDialogElement, opts:Options) {
       <div class="pc-chapter"><b>${t('Misi minggu ini','Weekly mission')} · ${Math.min(3,count)}/3</b>
       <p>${count>=3?t('★ Rakan komuniti','★ Community ally'):t('Selesaikan tiga hari kempen baharu. Tiada penalti jika terlepas.','Finish three new campaign days. No missed-week penalty.')}</p></div></div>
       <small>${t('Simulasi fiksyen untuk pembelajaran. Tiada keputusan rasmi.','Fictional learning simulation. No official decisions.')}</small>`,close);
-    bind('day',v=>start(Number(v)));bind('team',roster);bind('guide',guide);
+    bind('day',v=>start(Number(v)));bind('team',roster);bind('guide',guide);bind('journal',journalScreen);
   }
   function guide(){
     show(`<h2>${t('Panduan skim','Field guide')}</h2><p>${t('Rujuk PERKESO untuk pengesahan kes individu. Pautan membuka laman rasmi.','Refer individual cases to PERKESO. Links open official pages.')}</p>`+
@@ -67,13 +74,30 @@ export function launch(dialog:HTMLDialogElement, opts:Options) {
         <small>${k.law} · ${t('Semakan','Reviewed')} ${k.reviewed} ${k.effective?' · '+t('Berkuat kuasa','Effective')+' '+k.effective:''} · ${k.status}</small>
         <a href="${k.source}" target="_blank" rel="noopener noreferrer">${t('Sumber rasmi','Official source')} ↗</a></details>`).join(''));
   }
+  function journalScreen(){
+    const dayForIndex=(i:number)=>i<5?i+6:i+11;
+    const groups=JOURNAL_PILLARS.map(p=>{
+      const items=cases.map((c,i)=>({c,i})).filter(({c})=>p.topics.includes(c.topic));
+      const got=items.filter(({i})=>journalHeard.includes(i)).length;
+      return `<div class="pc-chapter jr-group"><b>${p.label[lang]} · ${got}/${items.length}</b>
+        <div class="pc-grid jr-grid">${items.map(({c,i})=>{
+          if(!journalHeard.includes(i)) return `<article class="jr-card jr-locked"><b>${t('Cerita belum didengar','Story not heard yet')}</b><small>${t('Hari','Day')} ${dayForIndex(i)}</small></article>`;
+          const k=lookup(c.topic);
+          return `<article class="jr-card"><b>${c.title[l]}</b><small>${c.name} · ${k?.name[lang] ?? c.topic}</small><p>${c.need[l]}</p><blockquote>“${c.reply[l]}”</blockquote></article>`;
+        }).join('')}</div></div>`;
+    }).join('');
+    show(`<h2>📖 ${t('Kisah Keningau','Kisah Keningau')}</h2>
+      <p>${t('Setiap pelanggan ada cerita. Dengar dan fahami untuk mengumpul kad — tiada hadiah wang, hanya memori.','Every guest has a story. Listen and understand to collect cards — no money rewards, only memory.')}</p>
+      <div class="pc-row pc-stats"><span>${journalHeard.length} / ${cases.length} ${t('kad dikumpul','cards collected')}</span></div>
+      ${groups}`,home);
+  }
   function roster(){
     show(`<h2>${t('Pasukan Diana','Diana’s team')}</h2><p>${t('Yang bertugas menggunakan tenaga. Ahli lain berehat. Pasangan tetap membina kerjasama.','Duty uses energy. Others rest. Repeat partners build rapport.')}</p><div class="pc-grid">`+
       members.map(id=>{
         const w=s.staff[id];
         const meta=STAFF_ROSTER.find(m=>m.id===id);
         return `<div class="pc-chapter"><b>${nameOf(id)}</b> · ${meta?.unit ?? units[team(id)][l]}${meta?.grade ? ` · ${meta.grade}` : ''}<p>⚡ ${w.energy} · ${t('Moral','Morale')} ${w.morale} · XP ${w.xp} · ${t('Beban','Load')} ${w.load}</p>
-          <small>${Object.entries(w.bonds).map(([k,v])=>nameOf(k)+' ×'+v).join(' · ')||t('Belum berpasangan','No partner yet')}</small></div>`;
+          <small>${Object.entries(w.bonds).map(([k,v])=>nameOf(k)+' ×'+v).join(' · ')||t('Belum berpasangan','No partner yet')}</small>${(()=>{const m=staffMomentFor(id,w);return m?`<blockquote class="staff-moment">${m[lang]}</blockquote>`:''})()}</div>`;
       }).join('')+'</div>');
   }
   function start(n:number){
@@ -148,11 +172,20 @@ export function launch(dialog:HTMLDialogElement, opts:Options) {
     const {score,bonus,practice}=earned, pass=score>=60;
     const saved=earned.state===s||opts.save(earned.state);
     s=earned.state;
+    let newCard=false;
+    if(d && pass){
+      const idx=caseIndexForDay(day);
+      if(idx>=0 && !journalHeard.includes(idx)){
+        const added=opts.collect ? opts.collect(idx) : false;
+        if(added){ journalHeard=[...journalHeard, idx].sort((a,b)=>a-b); newCard=true; }
+      }
+    }
     sound(pass?'pass':'assist');
     const follow=Object.entries(returnVisits).find(([,v])=>v===day)?.[0];
     const next=pass&&!practice&&day<30?day+1:day;
     show(`<div class="pc-sub">${label(day)} · ${practice?t('Latihan','Practice'):t('Kempen','Campaign')}</div>
       <h2>${pass?(day===30&&!practice?t('30 hari bersama Keningau','30 days with Keningau'):t('Misi selesai','Mission complete')):t('Cuba lagi','Try again')} · ${score}/100</h2>
+      ${newCard?`<p class="pc-hint">📖 ${t('Kad kisah baharu dikumpul','New story card collected')} · ${journalHeard.length} / ${cases.length}</p>`:''}
       <blockquote>${reply}</blockquote>
       <p>${nameOf(primary)} + ${nameOf(partner)} · ${t('Kesediaan','Readiness')} ${bonus>=0?'+':''}${bonus} · ${t('Sasaran','Target')} 60</p>
       ${d?`<p>${d.heard?'✓':'○'} ${t('Empati','Empathy')} · ${day>10?(d.understood?'✓':'○')+t(' Penerangan · ',' Guidance · '):''}${d.corrected?'✓':'○'} ${t('Susulan','Follow-up')}</p>`:''}

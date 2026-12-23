@@ -133,7 +133,7 @@ export const cases = [
 ];
 export const returnVisits:Record<number,number>={26:21,27:19,28:20,29:16,30:17};
 export const inspectionDay=(day:number)=>day>=11&&day<=15||day===28;
-export const atDay=(day:number)=>cases[day<11?day-6:day-11];
+export const atDay=(day:number)=>day>=6&&day<=10?cases[day-6]:day>=16&&day<=30?cases[day-11]:cases[0];
 const byCategory={faedah:[10,11,14,5,7],majikan:[9,13,17],penguatkuasaan:[3,9,17]};
 export function ticketStory(cat:TicketCategory,sequence:number,lang:'ms'|'en'){
   const pool=byCategory[cat];

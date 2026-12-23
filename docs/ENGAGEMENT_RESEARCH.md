@@ -283,4 +283,5 @@ a dev "health" screen or exported by the player:
   QMS missed reason. **Live.**
 - **Had Sabar Staf**: pure `app/src/game/staffComposure.ts` + ShiftGame integration + `#staff-event`
   card + moods in counter cards; 5 unit tests and `app/scripts/staff_composure_check.mjs`. **Live.**
-- Remaining P1: Kisah Keningau journal, staff bond snippets, juice pass, offline PWA.
+- **Kisah Keningau journal + staff moments**: 20-card collectible journal grouped by five protection pillars + 17 bilingual staff moments unlocked by XP/bonds; story→day mapping fixed so all 20 stories are reachable. **Live.**
+- Remaining P1/P2: juice pass, offline PWA, festive days, weekly community mission.

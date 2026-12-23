@@ -96,6 +96,7 @@ import {
 import { launch as launchCommunity } from './community/hub';
 import { afterShift, readOffice, saveOffice, type Office as CommunityOffice } from './community/progression';
 import { createMobileRuntime } from './community/mobileRuntime';
+import { collectStory, emptyJournal, readJournal, saveJournal, type JournalState } from './community/journal';
 import {
   COUNTER_ROLE_LABEL,
   COUNTER_STAFF_CONFIG,
@@ -206,6 +207,7 @@ let shiftMessageText = '';
 const sounds = new SoundSystem();
 let communityOffice: CommunityOffice | null = null;
 let communityRuntime: ReturnType<typeof createMobileRuntime> | null = null;
+let journalState: JournalState = emptyJournal();
 let rotationState: RotationState = emptyRotation();
 let activeDutyPair: DutyPair | null = null;
 let dutyCommitted = false;
@@ -1432,6 +1434,14 @@ function openCommunity(): void {
       return saveOffice(shiftStorage(), state);
     },
     sound: (clip) => sounds.play(clip),
+    journal: journalState.heard,
+    collect: (index) => {
+      const next = collectStory(journalState, index);
+      if (!next.added) return false;
+      journalState = next.state;
+      saveJournal(shiftStorage(), journalState);
+      return true;
+    },
   });
 }
 
@@ -3866,6 +3876,7 @@ function showFatal(error: unknown): void {
 async function boot(): Promise<void> {
   validateConfigAgainstRoster();
   rotationState = readRotation(shiftStorage());
+  journalState = readJournal(shiftStorage());
   buildViewButtons();
   buildExploreDockViews();
   buildScenarioSelect();

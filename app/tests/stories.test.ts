@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { answer, atDay, begin, cases, inspectionDay, returnVisits } from '../src/community/stories';
 import { knowledge } from '../src/community/knowledge';
 import { units } from '../src/community/progression';
+import { caseIndexForDay } from '../src/community/journal';
 
 const validTopics = new Set(knowledge.map((k) => k.id));
 const hubTopics = ['kasih', 'kendiri', 'lindung24', 'kerjaya', 'employer', 'pekerja', 'invalidity', 'domestic', 'survivors', 'rehabilitation', 'foreign'];
@@ -31,6 +32,10 @@ describe('Human stories engine', () => {
       const story = atDay(source);
       expect(story, `day ${day} has no story`).toBeTruthy();
       expect(story.name.length).toBeGreaterThan(1);
+    }
+    for (let day = 6; day <= 30; day++) {
+      const idx = caseIndexForDay(day);
+      if (idx >= 0) expect(atDay(day)).toBe(cases[idx]);
     }
   });
 
