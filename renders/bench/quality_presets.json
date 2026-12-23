@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T01:53:23.443Z",
+  "generatedAt": "2026-12-23T02:15:55.872Z",
   "rows": [
     {
       "quality": "low",
@@ -15,7 +15,7 @@
       "height": 413,
       "pixelRatio": 0.645,
       "resolutionScale": 0.86,
-      "adaptiveFrameMs": 212.594,
+      "adaptiveFrameMs": 215.934,
       "shadowMapSize": 0,
       "shadowUpdateStride": 0,
       "rectLightsActive": 0,
@@ -45,7 +45,7 @@
       "height": 640,
       "pixelRatio": 1,
       "resolutionScale": 1,
-      "adaptiveFrameMs": 81.85300000000004,
+      "adaptiveFrameMs": 83.50299999999996,
       "shadowMapSize": 512,
       "shadowUpdateStride": 2,
       "rectLightsActive": 3,
@@ -75,7 +75,7 @@
       "height": 640,
       "pixelRatio": 1,
       "resolutionScale": 1,
-      "adaptiveFrameMs": 153.321,
+      "adaptiveFrameMs": 157.969,
       "shadowMapSize": 1024,
       "shadowUpdateStride": 1,
       "rectLightsActive": 6,
