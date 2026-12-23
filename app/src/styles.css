@@ -477,6 +477,27 @@ body[data-tab='shift'] .shift-cam-bar {
   display: none !important;
 }
 
+.staff-event.glass {
+  border-color: rgba(90, 218, 185, 0.4);
+}
+
+.staff-event .moment-badge {
+  color: #8ff3d8;
+}
+
+.shift-counter[data-mood='stressed'] .shift-fatigue-label,
+.shift-counter[data-mood='breaking'] .shift-fatigue-label {
+  color: #ffd894;
+}
+
+.shift-counter[data-mood='breaking'] {
+  box-shadow: inset 0 0 0 1px rgba(255, 190, 110, 0.55);
+}
+
+.shift-counter[data-mood='recovered'] .shift-fatigue-label {
+  color: #8ff3d8;
+}
+
 .moment-head {
   display: flex;
   align-items: center;
@@ -3288,6 +3309,33 @@ body[data-tab='shift'] .shift-cam-bar {
 .badge-grade {
   background: rgba(90, 218, 185, 0.14);
   color: #8ff3d8;
+}
+
+.intro-next-goal {
+  margin: 4px 0 0;
+  color: #cfe2f3;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.intro-practice-btn {
+  margin-top: 6px;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 182, 101, 0.55);
+  background: rgba(226, 182, 101, 0.14);
+  color: #ffe7be;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.intro-practice-btn:hover {
+  background: rgba(226, 182, 101, 0.24);
 }
 
 .roster-duty {

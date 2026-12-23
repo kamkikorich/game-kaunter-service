@@ -18,7 +18,7 @@ const messages = {
     need: 'Masih tiada nombor. Bantu di kios.', blocked: 'QMS menolak pintasan. Catat permintaan.',
     thanks: '“Oh, ambil nombor dulu. Terima kasih!”',
     noted: '“Baik, saya ambil nombor dan tunggu giliran.”',
-    missed: 'Staf tunjukkan kios. Pelanggan lain kecewa.',
+    missed: 'Staf tunjukkan kios. Pelanggan lain kecewa — tetamu perlu ambil nombor dahulu.',
     ticket: 'Nombor saya', called: 'Giliran saya!', note: 'Minta pegawai', kiosk: 'Belum ambil nombor',
   },
   en: {
@@ -31,7 +31,7 @@ const messages = {
     need: 'Still no ticket. Show the kiosk.', blocked: 'Skip refused. Note the request first.',
     thanks: '“Oh, a ticket first. Thanks for showing me!”',
     noted: '“All right. I’ll take a number and wait.”',
-    missed: 'Staff stepped in. The queue is upset.',
+    missed: 'Staff stepped in. The queue is upset — guests need a ticket first.',
     ticket: 'My ticket', called: 'My turn!', note: 'Officer requested', kiosk: 'No ticket yet',
   },
 };

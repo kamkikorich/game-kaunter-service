@@ -274,3 +274,13 @@ a dev "health" screen or exported by the player:
 - "Beyond Predatory Practices: Ethical Game Design and Player Retention" (2024) — dl.acm.org/doi/fullHtml/10.1145/3673805.3673836
 - Darkest Dungeon stress / affliction mechanic — darkestdungeon.wiki.gg/wiki/Stress_(Darkest_Dungeon)
 - Context7 docs checked: `/vite-pwa/vite-plugin-pwa` (autoUpdate, `registerSW`, offline-ready), `/jakearchibald/idb` (openDB keyval store)
+
+
+## 7. Implementation status (updated 2026-12-23)
+
+- **P0 clarity**: new-player hint (`#intro-practice-btn`), next-goal strip (`#intro-next-goal`),
+  auto tutorial on first intro start (6 steps including quick tasks & ticketless guests), clearer
+  QMS missed reason. **Live.**
+- **Had Sabar Staf**: pure `app/src/game/staffComposure.ts` + ShiftGame integration + `#staff-event`
+  card + moods in counter cards; 5 unit tests and `app/scripts/staff_composure_check.mjs`. **Live.**
+- Remaining P1: Kisah Keningau journal, staff bond snippets, juice pass, offline PWA.

@@ -43,6 +43,13 @@ Community hub (dialog, opened from title screen or Help)
   └─ Day 26–30 Return visits & leadership (some days revisit premises too)
 ```
 
+**Had Sabar Staf (P1).** Under sustained low energy and no relief, a counter staff member moves
+from tired → stressed → breaking point. A 10-second card opens (`#staff-event`) with four human
+responses: take over & let them breathe (+15, +12 energy), listen (+10, +6), push on (safe only
+above the edge, otherwise a poor outcome) or blame (−20). Supportive responses mark the staff
+member recovered for the shift; a timeout auto-relieves with no penalty. Thresholds come from
+`composureThresholds()` per difficulty; no new assets or AI calls.
+
 Each non-inspection day: morning briefing (choose lead + partner, readiness score, energy cost
 −24/−12, others recover +15) → conversation FSM `listen → route → action → done` → score out of
 100 with empathy/guidance/follow-up ticks → save + reputation/XP/morale/bonds/load.

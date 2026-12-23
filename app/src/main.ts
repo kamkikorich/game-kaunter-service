@@ -142,6 +142,7 @@ interface OfficeDebugApi {
   routeShift: (ticketId: string, counterId: string) => { ok: boolean; matched: boolean; scoreDelta: number; message: string };
   resolveAssist: (ticketId?: string) => { ok: boolean; message: string; scoreDelta?: number };
   resolveShiftMoment: (optionId: string) => { ok: boolean; message: string; quality?: string; scoreDelta?: number; patienceDelta?: number };
+  resolveStaffEvent: (optionId: string) => { ok: boolean; message: string; quality?: string; scoreDelta?: number; timedOut?: boolean };
   setShiftDifficulty: (id: string) => void;
   getCampaignState: () => { dayId: CampaignDayId; dailyMode: boolean; progress: CampaignProgress };
   setCampaignDay: (id: string) => void;
@@ -1407,6 +1408,12 @@ function startShiftFromIntro(): void {
   setPanelCollapsed(true);
   setTab('shift');
   startShift();
+  if (!tutorialSeen()) {
+    paused = true;
+    updatePlayUi();
+    renderShiftUI();
+    startTutorial();
+  }
 }
 
 function openCommunity(): void {
@@ -1481,6 +1488,10 @@ function bindOnboarding(): void {
   $('intro-queue-choice').addEventListener('click', () => dismissIntro('queue'));
   $('intro-explore-choice').addEventListener('click', () => dismissIntro('explore'));
   maybe('intro-community-btn')?.addEventListener('click', openCommunity);
+  maybe('intro-practice-btn')?.addEventListener('click', () => {
+    selectShiftDifficulty('practice');
+    startShiftFromIntro();
+  });
 }
 
 // ----------------------------------------------------------------------------- shift challenge
@@ -2002,6 +2013,21 @@ function updateMissionPreview(): void {
   $('intro-goals').textContent = t(activeLang, 'goalsPreview', {
     served: cfg.targetServed, energy: cfg.minEnergyToPass, max: cfg.maxWalkouts,
   });
+  const goal = maybe('intro-next-goal');
+  if (goal) {
+    const day = campaignDayById(activeCampaignDayId);
+    const dayTxt = campaignDayText(day.id, activeLang);
+    const rec = shiftRecords[activeShiftDifficultyId];
+    goal.textContent = activeLang === 'ms'
+      ? `Matlamat seterusnya · ${dayTxt.short} ${dayTxt.title} — ${cfg.targetServed} pelanggan · tenaga ≥${cfg.minEnergyToPass}%${rec ? ` · rekod ${rec.score}` : ''}`
+      : `Next goal · ${dayTxt.short} ${dayTxt.title} — ${cfg.targetServed} guests · energy ≥${cfg.minEnergyToPass}%${rec ? ` · record ${rec.score}` : ''}`;
+  }
+  const newbie = maybe('intro-practice-btn');
+  if (newbie) {
+    const fresh = campaignProgress.totalShiftsPlayed === 0 && Object.keys(shiftRecords).length === 0;
+    newbie.hidden = !fresh;
+    newbie.textContent = activeLang === 'ms' ? 'Baru di sini? Cuba Latihan 2 minit →' : 'New here? Try the 2-minute practice →';
+  }
 }
 
 function applyShiftConfigTexts(def: ShiftDifficultyDefinition): void {
@@ -2271,6 +2297,11 @@ function bindShiftControls(): void {
     startShift();
   });
   $('shift-pause').addEventListener('click', () => toggleShiftPause());
+  document.getElementById('staff-event-options')?.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-staff-option]') : null;
+    if (!target) return;
+    handleStaffEventChoice(target.dataset.staffOption ?? '');
+  });
   document.getElementById('shift-replay-tutorial')?.addEventListener('click', () => replayTutorial());
   $('shift-difficulty').addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null;
@@ -2387,6 +2418,73 @@ function handleShiftMomentChoice(optionId: string): void {
 
 function setMeter(el: HTMLElement | null, fraction: number): void {
   if (el) el.style.transform = `scaleX(${THREE.MathUtils.clamp(fraction, 0, 1).toFixed(3)})`;
+}
+
+function staffMoodLabel(mood: string): string {
+  if (activeLang === 'ms') {
+    return mood === 'breaking' ? 'Nyaris pecah — bantu sekarang'
+      : mood === 'stressed' ? 'Tertekan — perlu rehat'
+        : mood === 'recovered' ? 'Sokongan diterima'
+          : '';
+  }
+  return mood === 'breaking' ? 'Breaking point — help now'
+    : mood === 'stressed' ? 'Stressed — needs a break'
+      : mood === 'recovered' ? 'Supported'
+        : '';
+}
+
+function renderStaffComposure(state: ShiftState): void {
+  const card = document.getElementById('staff-event');
+  if (!card) return;
+  const ev = state.staffEvent;
+  const show = activeTab === 'shift' && state.phase === 'running' && Boolean(ev);
+  card.hidden = !show;
+  if (!show || !ev) {
+    card.dataset.eventId = '';
+    return;
+  }
+  const timerFill = document.getElementById('staff-event-timer-fill');
+  if (timerFill) setMeter(timerFill, Math.max(0, Math.min(1, ev.remainingSeconds / Math.max(1, ev.durationSeconds))));
+  const timer = document.getElementById('staff-event-timer');
+  if (timer) timer.textContent = `${Math.ceil(ev.remainingSeconds)}s`;
+  if (card.dataset.eventId === ev.id) return;
+  card.dataset.eventId = ev.id;
+  const ms = activeLang === 'ms';
+  const grade = STAFF_BY_ID.get(ev.staffId)?.grade ?? '';
+  const badge = document.getElementById('staff-event-badge');
+  if (badge) badge.textContent = `${ms ? 'HAD SABAR STAF' : 'STAFF BREAKING POINT'}${grade ? ' · ' + grade : ''}`;
+  const title = document.getElementById('staff-event-title');
+  if (title) title.textContent = ms ? ev.title : ev.titleEn;
+  const prompt = document.getElementById('staff-event-prompt');
+  if (prompt) prompt.textContent = ms ? ev.prompt : ev.promptEn;
+  const options = document.getElementById('staff-event-options');
+  if (options) {
+    options.innerHTML = ev.options
+      .map((o) => `<button class="moment-option" type="button" data-staff-option="${esc(o.id)}"><span class="moment-option-label">${esc(ms ? o.label : o.labelEn)}</span></button>`)
+      .join('');
+  }
+  sounds.play('assist');
+  haptic([18, 22, 16]);
+}
+
+function handleStaffEventChoice(optionId: string): void {
+  if (!shiftGame || !sim) return;
+  const res = shiftGame.resolveStaffEvent(optionId);
+  if (!res.ok) return;
+  snapshot = sim.getSnapshot();
+  renderShiftUI();
+  if (res.quality === 'best') {
+    shiftCombo++;
+    if (shiftCombo >= 2) sounds.playCombo(shiftCombo);
+    sounds.play('complete');
+  } else if (res.quality === 'ok') {
+    sounds.play('prioritize');
+  } else {
+    shiftCombo = 0;
+    sounds.play('restless');
+  }
+  haptic(res.quality === 'best' ? [18, 22, 15] : res.quality === 'poor' ? [18, 20, 18] : 8);
+  showMomentToast(res.message, res.quality === 'best' ? 'best' : res.quality === 'ok' ? 'ok' : 'poor');
 }
 
 function renderShiftMoment(state: ShiftState): void {
@@ -2530,7 +2628,7 @@ function updateShiftCounters(state: ShiftState, hudOnly: boolean): void {
     if (value) value.textContent = `${Math.round(cv.stamina)}%`;
     const fatigue = card.querySelector<HTMLElement>('[data-field="fatigue-label"]');
     if (fatigue) {
-      fatigue.textContent = belowPass
+      const baseLabel = belowPass
         ? `Bawah had ${minPass}% — tukar sekarang`
         : nearPass
           ? `Hampir had ${minPass}% — sedia pengganti`
@@ -2539,6 +2637,9 @@ function updateShiftCounters(state: ShiftState, hudOnly: boolean): void {
             : cv.fatigue === 'tired'
               ? 'Letih — layan lebih lambat'
               : 'Sangat letih — layan paling lambat';
+      const moodSuffix = staffMoodLabel(cv.mood);
+      card.dataset.mood = cv.mood;
+      fatigue.textContent = moodSuffix ? `${baseLabel} · ${moodSuffix}` : baseLabel;
     }
     const expHost = card.querySelector<HTMLElement>('[data-field="expertise"]');
     if (expHost) {
@@ -3010,6 +3111,12 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     body: 'Bila seseorang hampir beredar marah, tekan butang Tenangkan pada barisnya untuk menambah kesabaran tanpa mengubah giliran QMS. Bilangannya terhad — tetamu ♥ memberi mata bonus.',
     placement: 'below',
   },
+  {
+    target: '#shift-objectives',
+    title: 'Cabaran pantas & tetamu tanpa nombor',
+    body: 'Kad Cabaran di tengah bawah memberi mata dan tenaga jika dijawab tepat. Tetamu yang terus ke kaunter belum ambil nombor: pilih Bantu di kios atau Catat & ke kios. Jika terlepas, giliran kecewa (−50).',
+    placement: 'below',
+  },
 ];
 
 let tutorialActive = false;
@@ -3366,6 +3473,7 @@ function renderShiftUI(hudOnly = false): void {
   updateShiftCounters(state, hudOnly);
   updateLiveDock(state, cfg);
   renderShiftMoment(state);
+  renderStaffComposure(state);
   renderTask(activeTab === 'shift' ? state.quickTask : null, activeLang, paused);
   if (hudOnly && isRunning) return;
   $('shift-clock').textContent = formatClock(clockSeconds);
@@ -4178,6 +4286,17 @@ function buildDebugApi(): OfficeDebugApi {
     resolveShiftMoment: (optionId) => {
       if (!shiftGame || !sim || sim.scenario.id !== 'shift') return { ok: false, message: 'Tiada syif aktif.' };
       const result = shiftGame.resolveMoment(optionId);
+      if (result.ok) {
+        snapshot = sim.getSnapshot();
+        scene?.syncCustomers(snapshot);
+        queueDirty = true;
+        renderShiftUI();
+      }
+      return result;
+    },
+    resolveStaffEvent: (optionId) => {
+      if (!shiftGame || !sim || sim.scenario.id !== 'shift') return { ok: false, message: 'Tiada syif aktif.' };
+      const result = shiftGame.resolveStaffEvent(optionId);
       if (result.ok) {
         snapshot = sim.getSnapshot();
         scene?.syncCustomers(snapshot);

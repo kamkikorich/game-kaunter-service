@@ -230,6 +230,17 @@
         <div class="moment-options" id="moment-options"></div>
       </section>
 
+      <section class="shift-moment staff-event glass" id="staff-event" role="dialog" aria-live="assertive" aria-labelledby="staff-event-title" hidden>
+        <div class="moment-head">
+          <span class="moment-badge" id="staff-event-badge">HAD SABAR STAF</span>
+          <span class="moment-emotion" id="staff-event-timer">10s</span>
+        </div>
+        <div class="moment-timer" aria-hidden="true"><div id="staff-event-timer-fill"></div></div>
+        <h3 class="moment-title" id="staff-event-title"></h3>
+        <p class="moment-prompt" id="staff-event-prompt"></p>
+        <div class="moment-options" id="staff-event-options"></div>
+      </section>
+
       <div class="shift-moment-toast glass" id="shift-moment-toast" role="status" aria-live="polite" hidden></div>
 
       <!-- Slide-over drawer backdrop & console -->
@@ -552,6 +563,8 @@
           <p id="intro-day-note" class="intro-day-note">Hari 1 · Pagi Pembukaan</p>
           <div id="intro-difficulty" class="intro-diff-row" role="group" aria-label="Pilih tahap"></div>
           <p id="intro-goals" class="intro-goals" aria-live="polite"></p>
+          <p id="intro-next-goal" class="intro-next-goal" aria-live="polite"></p>
+          <button class="intro-practice-btn" id="intro-practice-btn" type="button" hidden>Baru di sini? Cuba Latihan 2 minit →</button>
           <div class="intro-actions">
             <button class="btn btn-primary intro-play-btn" id="intro-shift-choice" type="button" data-autofocus>Mula Bermain →</button>
             <div class="intro-sub-actions intro-sub-3">

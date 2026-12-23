@@ -26,6 +26,17 @@ import { IncidentResponse, CLEAR_DESK_AFTER } from './incidentResponse';
 import { counterIncident } from './counterIncident';
 import { QuickEvents, type QuickTask, type TapResult } from './quickEvents';
 import type { StaffTraitDef } from './staffTraits';
+import {
+  PUSH_POOR_FEEDBACK,
+  STAFF_COMPOSURE_OPTIONS,
+  composureThresholds,
+  staffComposureEventCopy,
+  timedOutStaffFeedback,
+  type StaffComposureEvent,
+  type StaffComposureMood,
+  type StaffComposureOption,
+  type StaffComposureResolution,
+} from './staffComposure';
 
 export type { ShiftDebriefItem, ShiftMoment, ShiftMomentOutcome, ShiftMomentQuality, ShiftAssistTask, StaffTraitDef };
 
@@ -185,6 +196,8 @@ export interface ShiftCounterView {
   trait?: StaffTraitDef;
   /** Referral state of the service in progress at this counter. */
   consultKind: 'none' | 'check' | 'deep';
+  /** Human composure mood derived from stamina and recent stress. */
+  mood: StaffComposureMood;
   /** Eligible relief staff for this counter, excluding its current occupant. */
   options: ShiftEligibleStaff[];
 }
@@ -284,6 +297,10 @@ export interface ShiftState {
   xp: number;
   safetyReport: string;
   activeMoment: ShiftMoment | null;
+  /** Staff breaking-point card (Had Sabar Staf) when a counter colleague is overwhelmed. */
+  staffEvent: StaffComposureEvent | null;
+  staffEventsTotal: number;
+  staffEventsSupported: number;
   activeAssist: ShiftAssistTask | null;
   triageMatches: number;
   assistsCompleted: number;
@@ -366,6 +383,13 @@ export class ShiftGame {
   private triageRewardedTickets = new Set<string>();
   private triggeredAssistSlots = new Set<number>();
   private activeAssistValue: ShiftAssistTask | null = null;
+  private staffStressSeconds = new Map<string, number>();
+  private staffEventValue: StaffComposureEvent | null = null;
+  private staffEventDone = new Set<string>();
+  private staffSupported = new Set<string>();
+  private staffCareScore = 0;
+  private staffEventsTotal = 0;
+  private staffEventsSupported = 0;
   private resultValue: ShiftResult | null = null;
 
   constructor(sim: QueueSimulation, eligible: EligibilityMap, config: ShiftGameConfig = SHIFT_GAME_CONFIG) {
@@ -483,6 +507,13 @@ export class ShiftGame {
     this.triageRewardedTickets.clear();
     this.triggeredAssistSlots.clear();
     this.activeAssistValue = null;
+    this.staffStressSeconds.clear();
+    this.staffEventValue = null;
+    this.staffEventDone.clear();
+    this.staffSupported.clear();
+    this.staffCareScore = 0;
+    this.staffEventsTotal = 0;
+    this.staffEventsSupported = 0;
     this.resultValue = null;
     this.phaseValue = 'running';
     this.applyPaces();
@@ -528,6 +559,7 @@ export class ShiftGame {
     }
     this.observeCounterEnergy(snap);
     this.applyPaces(snap);
+    this.updateStaffComposure(snap, used);
     if (this.carryingFile && !snap.tickets.some(t => t.id === this.carryingFile &&
         (t.state === 'waiting' || t.state === 'called' || t.state === 'serving'))) this.file = null;
     this.updateMoments(snap);
@@ -647,6 +679,7 @@ export class ShiftGame {
   }
 
   private updateMoments(snap: QueueSnapshot): void {
+    if (this.staffEventValue) return;
     const current = this.activeMomentValue;
     if (current) {
       current.remainingSeconds = current.triggerAt + current.durationSeconds - this.elapsed;
@@ -729,7 +762,7 @@ export class ShiftGame {
       if (this.activeAssistValue.remainingSeconds <= 1e-6) this.activeAssistValue = null;
       return;
     }
-    if (this.activeMomentValue) return;
+    if (this.activeMomentValue || this.staffEventValue) return;
     const triggerTimes = this.config.assistTriggerTimes ?? SHIFT_ASSIST_TRIGGER_TIMES;
     for (let i = 0; i < triggerTimes.length; i += 1) {
       if (this.triggeredAssistSlots.has(i)) continue;
@@ -766,6 +799,117 @@ export class ShiftGame {
       };
       break;
     }
+  }
+
+  private moodFor(staffId: string): StaffComposureMood {
+    if (this.staffEventValue?.staffId === staffId) return 'breaking';
+    if (this.staffSupported.has(staffId)) return 'recovered';
+    const stamina = this.currentStamina(staffId);
+    const { stressed, breaking } = composureThresholds(this.config);
+    const stress = this.staffStressSeconds.get(staffId) ?? 0;
+    if (stamina <= breaking || stress >= 11) return 'breaking';
+    if (stamina <= stressed) return 'stressed';
+    if (stamina <= this.config.fatigueSoftAt) return 'tired';
+    return 'ready';
+  }
+
+  private updateStaffComposure(snap: QueueSnapshot, usedSeconds: number): void {
+    if (this.phaseValue !== 'running') return;
+    if (this.staffEventValue) {
+      const ev = this.staffEventValue;
+      ev.remainingSeconds = Math.max(0, ev.remainingSeconds - usedSeconds);
+      if (ev.remainingSeconds <= 1e-6) {
+        const relief = STAFF_COMPOSURE_OPTIONS.find((o) => o.id === 'relief')!;
+        this.applyStaffEventChoice(relief, true);
+      }
+      return;
+    }
+    const { stressed, breaking } = composureThresholds(this.config);
+    const atCounter = new Map(snap.counters.map((c) => [c.staffId, c]));
+    for (const s of this.allEligible()) {
+      if (!atCounter.has(s.id) || this.staffSupported.has(s.id) || this.staffEventDone.has(s.id)) {
+        this.staffStressSeconds.set(s.id, 0);
+        continue;
+      }
+      const stamina = this.currentStamina(s.id);
+      const prev = this.staffStressSeconds.get(s.id) ?? 0;
+      this.staffStressSeconds.set(s.id, stamina <= stressed ? prev + usedSeconds : Math.max(0, prev - usedSeconds));
+    }
+    if (this.activeMomentValue || this.activeAssistValue || this.elapsed < 12) return;
+    for (const c of snap.counters) {
+      if (this.staffEventDone.has(c.staffId) || this.staffSupported.has(c.staffId)) continue;
+      const stamina = this.currentStamina(c.staffId);
+      const stress = this.staffStressSeconds.get(c.staffId) ?? 0;
+      if (stamina <= breaking || stress >= 11) {
+        this.triggerStaffEvent(c.id, c.label, c.role, c.staffId);
+        break;
+      }
+    }
+  }
+
+  private triggerStaffEvent(counterId: string, counterLabel: string, role: CounterRole, staffId: string): void {
+    const staff = this.findEligible(role, staffId);
+    if (!staff) return;
+    this.staffEventDone.add(staff.id);
+    this.staffEventsTotal += 1;
+    const copy = staffComposureEventCopy(staff.name, counterLabel);
+    this.staffEventValue = {
+      id: `comp_${staff.id}_${Math.round(this.elapsed * 10)}`,
+      staffId: staff.id,
+      staffName: staff.name,
+      staffRole: staff.role,
+      counterId,
+      counterLabel,
+      title: copy.title,
+      titleEn: copy.titleEn,
+      prompt: copy.prompt,
+      promptEn: copy.promptEn,
+      triggerAt: this.elapsed,
+      durationSeconds: 10,
+      remainingSeconds: 10,
+      options: STAFF_COMPOSURE_OPTIONS.map((o) => ({ ...o })),
+    };
+  }
+
+  /** Answer the active staff breaking-point card. Supports relief, listening, pushing on, or blaming. */
+  resolveStaffEvent(optionId: string): StaffComposureResolution {
+    if (this.phaseValue !== 'running' || !this.staffEventValue) return { ok: false, message: 'Tiada kejadian staf aktif.' };
+    const option = this.staffEventValue.options.find((o) => o.id === optionId);
+    if (!option) return { ok: false, message: 'Pilihan tidak sah.' };
+    return this.applyStaffEventChoice(option, false);
+  }
+
+  private applyStaffEventChoice(option: StaffComposureOption, timedOut: boolean): StaffComposureResolution {
+    const ev = this.staffEventValue;
+    if (!ev) return { ok: false, message: 'Tiada kejadian staf aktif.' };
+    const { breaking } = composureThresholds(this.config);
+    const stamina = this.currentStamina(ev.staffId);
+    let quality = option.quality;
+    let scoreDelta = option.scoreDelta;
+    let staminaDelta = option.staminaDelta;
+    let message = option.feedback;
+    if (timedOut) {
+      quality = 'ok';
+      scoreDelta = 0;
+      staminaDelta = 8;
+      message = timedOutStaffFeedback().ms;
+    } else if (option.id === 'push' && stamina <= breaking + 3) {
+      quality = 'poor';
+      scoreDelta = -25;
+      staminaDelta = 0;
+      message = PUSH_POOR_FEEDBACK.ms;
+    }
+    const supportive = quality !== 'poor' && option.id !== 'blame';
+    if (supportive) {
+      this.staffSupported.add(ev.staffId);
+      if (!timedOut) this.staffEventsSupported += 1;
+    }
+    this.staffCareScore += scoreDelta;
+    if (staminaDelta) this.stamina.set(ev.staffId, clamp(stamina + staminaDelta, 0, this.config.staminaMax));
+    this.staffEventValue = null;
+    this.staffStressSeconds.set(ev.staffId, 0);
+    this.applyPaces();
+    return { ok: true, message, quality, scoreDelta, timedOut };
   }
 
   /** Complete the active timed Tap-to-Assist task for instant score, patience, and optional service boost. */
@@ -880,7 +1024,7 @@ export class ShiftGame {
       snap.stats.priorityNeedServedWell * this.config.priorityNeedBonus -
       snap.stats.priorityNeedWalkouts * this.config.priorityNeedWalkoutPenalty;
     const qmsBonus = 80 * snap.qms.helped - 40 * snap.qms.mistakes - 50 * snap.qms.missed;
-    const serviceSkillBonus = this.response.privacyBonus + qmsBonus + this.momentBonusScore + this.triageBonusScore + this.assistBonusScore + this.traitServeBonus + 30 * this.filesPerfect + 60 * this.delivered.size + (this.quick?.points ?? 0);
+    const serviceSkillBonus = this.response.privacyBonus + qmsBonus + this.momentBonusScore + this.triageBonusScore + this.assistBonusScore + this.traitServeBonus + this.staffCareScore + 30 * this.filesPerfect + 60 * this.delivered.size + (this.quick?.points ?? 0);
     return {
       servePoints,
       moodBonus,
@@ -909,6 +1053,7 @@ export class ShiftGame {
     this.file = null;
     this.activeMomentValue = null;
     this.activeAssistValue = null;
+    this.staffEventValue = null;
     this.observeCounterEnergy(snap);
     const counterEnergy = this.minCounterEnergy;
     const avgWait = snap.stats.avgWaitSeconds;
@@ -987,6 +1132,11 @@ export class ShiftGame {
     if (!check.ok) return check;
     const counter = this.sim.getSnapshot().counters.find((c) => c.id === counterId)!;
     const candidate = this.findEligible(counter.role, staffId)!;
+    if (this.staffEventValue?.counterId === counterId) {
+      this.staffSupported.add(this.staffEventValue.staffId);
+      this.staffEventsSupported += 1;
+      this.staffEventValue = null;
+    }
     this.sim.setCounterStaff(counterId, staffId);
     this.rotationsUsed += 1;
     this.applyPaces();
@@ -1029,6 +1179,7 @@ export class ShiftGame {
         expertise: current?.expertise ?? [],
         trait: current?.trait,
         consultKind: c.ticketId ? (snap.tickets.find((t) => t.id === c.ticketId)?.consultKind ?? 'none') : 'none',
+        mood: this.moodFor(c.staffId),
         options,
       };
     });
@@ -1080,6 +1231,9 @@ export class ShiftGame {
       quickPerfect: this.quick?.perfect ?? 0,
       safetyReport: this.safetyReport,
       activeMoment: this.activeMomentValue ? { ...this.activeMomentValue, options: this.activeMomentValue.options.map((o) => ({ ...o })) } : null,
+      staffEvent: this.staffEventValue ? { ...this.staffEventValue, options: this.staffEventValue.options.map((o) => ({ ...o })) } : null,
+      staffEventsTotal: this.staffEventsTotal,
+      staffEventsSupported: this.staffEventsSupported,
       activeAssist: this.activeAssistValue ? { ...this.activeAssistValue } : null,
       triageMatches: this.triageMatches,
       assistsCompleted: this.assistsCompleted,

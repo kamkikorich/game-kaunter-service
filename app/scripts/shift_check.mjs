@@ -250,7 +250,7 @@ const ok = intro.visible && intro.focused === 'intro-shift-choice' && intro.tabs
   && diffPeak.active === 'peak' && diffPeak.targetText === '10' && diffPeak.targetServed === 10 && diffPeak.rotationsLeft === 4 && diffPeak.note.includes('Puncak') && diffPeak.note.includes('40%')
   && diffPractice.active === 'practice' && diffPractice.targetText === '8' && diffPractice.targetServed === 8 && diffPractice.note.includes('Latihan') && diffPractice.note.includes('30%')
   && diffStarted.phase === 'running' && diffStarted.targetServed === 8 && diffStarted.note.includes('Latihan') && diffStarted.disabled.every((d) => d === true)
-  && tutFirst.layerVisible && tutFirst.tipVisible && tutFirst.ringVisible && tutFirst.paused === true && tutFirst.count?.includes('1 / 5')
+  && tutFirst.layerVisible && tutFirst.tipVisible && tutFirst.ringVisible && tutFirst.paused === true && tutFirst.count?.includes('1 / 6')
   && tutAfter.layerGone && tutAfter.paused === false && tutAfter.seen === '1' && tutAfter.targetsCleared === 0
   && errors.length === 0;
 console.log('SHIFT_UI_RESULT', ok ? 'PASS' : 'FAIL');

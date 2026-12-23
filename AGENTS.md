@@ -67,9 +67,10 @@ export npm_config_cache=/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/.tools/cach
 npm install                 # already installed
 npm run dev                 # http://127.0.0.1:4173/ (must be run as a managed background job if used by scripts)
 npm run build               # tsc --noEmit + vite build → app/dist (copies GLBs into dist)
-npm test                    # Vitest: 138 tests / 24 files (queue, nav, roster, shift, records, community, stories, inspection, knowledge)
+npm test                    # Vitest: 143 tests / 25 files (queue, nav, roster, shift, records, community, stories, inspection, knowledge)
 node scripts/community_check.mjs    # Protect the Community hub: guide, team, practice, inspection travel, outreach, unlock
 node scripts/rotation_check.mjs     # grades/units in Cast + fair morning/afternoon counter rotation
+node scripts/staff_composure_check.mjs # newbie hint, next goal, auto tutorial, Had Sabar Staf card
 node scripts/mobile_qa_check.mjs    # 320×568 / 390×844 / 568×320: overflow + 44 px targets
 node scripts/staff_rounds_check.mjs # manager rounds, breaks, field-trip route
 node scripts/e2e_check.mjs  # requires dev/preview server at 127.0.0.1:4173
@@ -138,6 +139,7 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/src/scene/navGrid.ts`, `publicNav.ts` — generic A* grid + public-zone walkability/obstacles/waypoints.
 - `app/src/sim/queue/*` — isolated domain (never import Three.js here). Includes game-only `shift` scenario and live counter staffing/pace hooks.
 - `app/src/game/ShiftGame.ts` — Shift Challenge rules, difficulty presets, whole-shift minimum energy, rotation/result state machine; pure logic over `QueueSimulation` (no DOM/Three.js imports). While a shift is running, `ShiftGame.tick` owns advancing its attached simulation; do not also `sim.tick` in the same frame.
+- `app/src/game/staffComposure.ts` — Had Sabar Staf (stressed → breaking point → supportive response → recovery), pure data/helpers; integrated in `ShiftGame.ts` and rendered as `#staff-event`.
 - `app/src/game/counterRotation.ts` — fair counter-duty rotation (2 sessions pagi/petang, 1 officer + 1 clerk, rotating daily leave, tired/ready/leave mood, Hari Bertemu Pelanggan = first Thursday when manager (morning) and unit head (afternoon) take Kaunter 1); save `perkeso-keningau.counter-rotation.v1`.
 - `app/src/game/shiftRecords.ts` — pure/safe local best-record conversion, ranking, parsing and storage helpers; main.ts wires it to `localStorage`.
 - `app/src/data/roster.ts`, `layout.ts`, `office_layout.json` — roster, invariants, typed layout.
