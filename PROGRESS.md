@@ -385,3 +385,8 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - Added `app/scripts/offline_check.mjs`: online load → SW ready → 35 cached entries → `context.setOffline(true)` → reload still reaches `__OFFICE__.ready === true` on mobile viewport. Passed on preview and verified against live URL.
   - Juice pass: end-of-shift `#end-next-step` near-miss hint (e.g. "Kurang 1 pelanggan untuk lulus · Tenaga terendah 0% — perlu ≥35%. Tukar staf lebih awal.") and reduced-motion-safe pop animation for the result score/stars.
   - `npm test` 149 tests / 27 files; `shift_check` and `offline_check` pass; build generated new SW; screenshots reviewed.
+
+- [x] **Step 37 — P2: office theme days + weekly Community Mission strip (2026-12-23).**
+  - Added `app/src/game/officeCalendar.ts` (`officeThemeFor`, `nextOfficeTheme`): fictional office theme notes for Hari Pekerja (1 May), Kaamatan (30–31 May), Gawai (1–2 Jun), Merdeka (31 Aug), Hari Malaysia (16 Sep), labelled as fictional themes in-game.
+  - Title screen now shows `#intro-theme` on a theme day and `#intro-weekly` with the weekly Community Mission progress (unlock message before Day 5; N/3 new days, "tiada penalti jika terlepas" / ★ Rakan komuniti after), refreshed when the hub closes. No network, no alerts/push.
+  - Tests: `officeCalendar.test.ts` → 151 tests / 28 files pass. Browser check: fresh profile shows weekly unlock line + no theme; simulated 30 May 2026 shows "Hari Kaamatan", 0 overflow, 0 errors. Build passes.

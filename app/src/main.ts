@@ -94,7 +94,8 @@ import {
   type RotationState,
 } from './game/counterRotation';
 import { launch as launchCommunity } from './community/hub';
-import { afterShift, readOffice, saveOffice, type Office as CommunityOffice } from './community/progression';
+import { afterShift, readOffice, saveOffice, weekKey, type Office as CommunityOffice } from './community/progression';
+import { officeThemeFor } from './game/officeCalendar';
 import { createMobileRuntime } from './community/mobileRuntime';
 import { collectStory, emptyJournal, readJournal, saveJournal, type JournalState } from './community/journal';
 import {
@@ -1498,6 +1499,10 @@ function bindOnboarding(): void {
   $('intro-queue-choice').addEventListener('click', () => dismissIntro('queue'));
   $('intro-explore-choice').addEventListener('click', () => dismissIntro('explore'));
   maybe('intro-community-btn')?.addEventListener('click', openCommunity);
+  maybe('community')?.addEventListener('close', () => {
+    communityOffice = readOffice(shiftStorage());
+    updateMissionPreview();
+  });
   maybe('intro-practice-btn')?.addEventListener('click', () => {
     selectShiftDifficulty('practice');
     startShiftFromIntro();
@@ -2037,6 +2042,28 @@ function updateMissionPreview(): void {
     const fresh = campaignProgress.totalShiftsPlayed === 0 && Object.keys(shiftRecords).length === 0;
     newbie.hidden = !fresh;
     newbie.textContent = activeLang === 'ms' ? 'Baru di sini? Cuba Latihan 2 minit →' : 'New here? Try the 2-minute practice →';
+  }
+  const weekly = maybe('intro-weekly');
+  if (weekly) {
+    const passedFive = (campaignProgress.dayStars.day_5 ?? 0) > 0;
+    const office = communityOffice ?? readOffice(shiftStorage());
+    if (!passedFive) {
+      weekly.textContent = activeLang === 'ms'
+        ? 'Misi Komuniti mingguan · lulus Hari 5 di kaunter untuk membuka'
+        : 'Weekly Community Mission · pass Day 5 at the counter to unlock';
+    } else {
+      const count = office.week === weekKey(new Date()) ? office.goals.length : 0;
+      const n = Math.min(3, count);
+      weekly.textContent = activeLang === 'ms'
+        ? `Misi Komuniti minggu ini · ${n}/3 hari baharu${n >= 3 ? ' · ★ Rakan komuniti' : ' · tiada penalti jika terlepas'}`
+        : `Community Mission this week · ${n}/3 new days${n >= 3 ? ' · ★ Community ally' : ' · no penalty if missed'}`;
+    }
+  }
+  const themeEl = maybe('intro-theme');
+  if (themeEl) {
+    const theme = officeThemeFor(new Date());
+    themeEl.hidden = !theme;
+    if (theme) themeEl.textContent = `${theme.name[activeLang]} · ${theme.line[activeLang]}`;
   }
 }
 
@@ -3916,6 +3943,7 @@ async function boot(): Promise<void> {
   validateConfigAgainstRoster();
   rotationState = readRotation(shiftStorage());
   journalState = readJournal(shiftStorage());
+  communityOffice = readOffice(shiftStorage());
   buildViewButtons();
   buildExploreDockViews();
   buildScenarioSelect();

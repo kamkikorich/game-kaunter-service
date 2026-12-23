@@ -19,7 +19,7 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` (Vitest) | **149 passed / 27 files** |
+| `npm test` (Vitest) | **151 passed / 28 files** |
 | `npm run build` (`tsc --noEmit` + `vite build`) | pass, no type errors |
 | `validate_assets.mjs` | 22 files, **0 errors**, 141 warnings (pre-existing naming warnings) |
 | `quality_check.mjs` | `ok: true`, `failures: []`, 4 real presets |
