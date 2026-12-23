@@ -338,3 +338,9 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - Raised the community entry button to a 44 px minimum height. Added `app/scripts/mobile_qa_check.mjs` and ran it at 320 × 568, 390 × 844 and 568 × 320: zero horizontal overflow, hub fills the viewport and scrolls, every visible button is at least 44 px, inspection map reachable, zero page errors. `onboarding_check.mjs` still passes after the intro/help additions.
   - Wrote `MOBILE_QA_REPORT.md` (flows, viewports, runtime features, explicit `PHYSICAL_DEVICE_VALIDATION_PENDING`) and `PERFORMANCE_REPORT.md` (SwiftShader baseline 8.01 fps / 309 draws / 486k tris, four quality-preset rows, Milestone B–F cost table, unchanged renderer pipeline).
   - No rendering preset, shader, lighting, asset or quality contract was changed; visual output is unchanged apart from the new hub dialog and title/help buttons. Real-GPU benchmark and 30-minute soak remain for Milestone G.
+
+- [x] **Step 28 — Milestone G: final audit and release candidate (2026-12-23).**
+  - Final suite passed on the branch: 133 unit tests / 23 files, `npm run build`, `validate_assets` (0 errors), `quality_check` ok, `e2e_check`, `ui_check`, `onboarding_check`, `staff_rounds_check`, `community_check`, `mobile_qa_check`; 60 s SwiftShader soak recorded 0 errors.
+  - Runtime audit: no `fetch`/XHR/WebSocket/EventSource or external hosts in `src`, `index.html` or `dist`; no AI provider names or SDKs. Dialogue is data + FSM only.
+  - Wrote `HEALTH_OF_PROJECT.md`, `GAME_DESIGN_V2.md` and `FINAL_RELEASE_REPORT.md` (verdict **CONDITIONAL GO**). Remaining conditions: owner approval to merge/publish, `PHYSICAL_DEVICE_VALIDATION_PENDING` (Reno 11 5G), host real-GPU benchmark, full 30-minute soak, decision on `skbbk-local`.
+  - `master`, both public URLs and ChatGPT Sites were not touched.
