@@ -1,0 +1,20 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "rea": {
+        "type": "local",
+        "command": [
+          "/home/walt/.local/bin/node",
+          "/home/walt/.local/bin/rea",
+          "mcp"
+        ],
+        "environment": {
+          "GHIDRA_INSTALL_DIR": "/opt/ghidra",
+          "JAVA_HOME": "/usr/lib/jvm/java-27-openjdk",
+          "REA_JADX_MCP_JAR": "/home/walt/.local/share/rea/jadx-headless-mcp-0.7.1-all.jar"
+        }
+      }
+    }
+  }
+}
