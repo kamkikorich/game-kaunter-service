@@ -337,6 +337,7 @@
 /* Title-screen entry button for the community mode. */
 .btn-community {
   width: 100%;
+  min-height: 44px;
   margin-top: 8px;
   background: linear-gradient(#1c5c52, #0f3c37);
   border: 1px solid #68f2cd;

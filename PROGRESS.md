@@ -333,3 +333,8 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - Added a `Protect the Community` button to the help overlay (`#help-open-community`), wired to open the same hub from inside the game, not only from the title screen. Verified via DOM click: help closes and the hub opens with zero errors.
   - Extended `app/scripts/community_check.mjs` with the Day 5 unlock flow in a separate browser context. Output: `{"ok":true,...,"campaign":"Sambung · Hari 7 →","errors":0}`.
   - `npm test` 133 passed / 23 files; production build passed. Daily/weekly missions, replay and career stats remain intact; no new virtual currency or real-money hooks.
+
+- [x] **Step 27 — Milestone F: mobile QA and performance reports (2026-12-23).**
+  - Raised the community entry button to a 44 px minimum height. Added `app/scripts/mobile_qa_check.mjs` and ran it at 320 × 568, 390 × 844 and 568 × 320: zero horizontal overflow, hub fills the viewport and scrolls, every visible button is at least 44 px, inspection map reachable, zero page errors. `onboarding_check.mjs` still passes after the intro/help additions.
+  - Wrote `MOBILE_QA_REPORT.md` (flows, viewports, runtime features, explicit `PHYSICAL_DEVICE_VALIDATION_PENDING`) and `PERFORMANCE_REPORT.md` (SwiftShader baseline 8.01 fps / 309 draws / 486k tris, four quality-preset rows, Milestone B–F cost table, unchanged renderer pipeline).
+  - No rendering preset, shader, lighting, asset or quality contract was changed; visual output is unchanged apart from the new hub dialog and title/help buttons. Real-GPU benchmark and 30-minute soak remain for Milestone G.

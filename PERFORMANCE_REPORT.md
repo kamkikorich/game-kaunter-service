@@ -1,43 +1,73 @@
-# Rendering performance
+# Performance Report — Protect the Community upgrade
 
-Measured 23 December 2026 on local production preview. **PHYSICAL_DEVICE_VALIDATION_PENDING** for OPPO Reno 11 5G.
+**Date:** 2026-12-23 · **Branch:** `feature/world-class-community-simulator`
+**Environment:** Linux, AMD Ryzen 7 7800X3D, ~30 GiB RAM; **no GPU device node in sandbox**
+(`/dev/nvidia*` and `/dev/dri` unavailable) → Chromium 159 **SwiftShader** software WebGL.
+Host RTX 4080 numbers are still open.
 
-## Test conditions
+## 1. Baseline (recorded 2026-12-23 after Wave 0 commit)
 
-Headless Chromium used the host AMD Ryzen 7 7800X3D integrated GPU via ANGLE and WebGL 2. Touch emulation used a 390 × 844 CSS viewport at DPR 2. A fresh browser context opened the app on loopback, tapped the Shift button, waited for camera control and settled for 1.2 seconds. The game then sampled 12 seconds of live play with its existing benchmark. This represents opening traffic. Peak crowds, long sessions, thermal throttling and mobile battery life need separate measurements.
+Command: `node scripts/benchmark.mjs ../renders/bench/web.json '?scenario=busy&autoplay=1&labels=0' 10`
 
-The baseline at `51fe031` used bundle `index-DEluM0wV.js`. Automatic quality selected Medium. The renderer capped the drawing buffer at 390 × 844.
-
-| Metric | Baseline |
+| Metric | Value |
 | --- | ---: |
-| Time to game ready (ms) | 1,173.8 |
-| Resource transfers through ready (bytes) | 15,573,534 |
-| Frames | 720 |
-| Average FPS | 60.00 |
-| 1% low FPS | 59.52 |
-| p95 frame interval (ms) | 16.7 |
-| Final draw calls | 541 |
-| Final triangles | 754,581 |
-| Renderer textures / geometries | 323 / 283 |
-| JS heap start → end (bytes) | 40,387,196 → 44,927,796 |
-| Uncaught page errors | 0 |
+| Browser mode | headless-swiftshader |
+| FPS | 8.01 |
+| 1% low FPS | 2.86 |
+| p95 frame time | 166.7 ms |
+| Draw calls | 309 |
+| Triangles | 486,117 |
+| Load time | 2,102 ms |
+| Renderer | ANGLE Vulkan SwiftShader (WebGL2) |
+| Errors | 0 |
 
-Draw calls and triangles are a single sample after the benchmark's synchronous probes. Shadow updates alternate on Medium, so the last frame can carry a different cost. JS heap samples use Chromium's Performance domain without forced garbage collection. The scene estimated 229,854,836 bytes of decoded texture surfaces and 12,868,326 bytes of geometry at baseline. These estimates omit driver allocations and render targets. A short heap sample cannot establish whether memory leaks over time.
+These numbers are software-rendering comparisons only. They are not a claim about phone or
+desktop GPU performance.
 
-## Changes
+## 2. Quality presets verified (`node scripts/quality_check.mjs`)
 
-- Active mobile play targets 60 FPS. Low quality and paused mobile menus target 30 FPS. Desktop stays unrestricted. Display timing uses fractional deadlines to avoid accumulated drift and discards missed frames after long interruptions.
-- The adaptive controller allows for the intended frame interval. At a stable 30 FPS it previously would have treated 33.3 ms per frame as a reason to keep reducing resolution. Healthy capped play can now restore resolution after a transient slowdown.
-- Low on mobile evaluates character poses each rendered frame to retain 30 Hz animation. The existing fixed-step simulation still advances from elapsed time.
-- The focused device and pacing suite passed 12 tests, including synthetic 60, 90, 120 and 144 Hz display callbacks. TypeScript completed with no errors. Synthetic tests verify the scheduling logic only.
+All four presets are real renderer states; `ok: true`, `failures: []`.
 
-## Reproduction
+| Preset | Pixel ratio | Shadows | Shadow map | Rect lights | Draw calls | Triangles | Textures | Frame stride |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LOW | 0.645 (adaptive 0.86) | off | 0 | 0 | 309 | 480,585 | 309 | 2 |
+| MEDIUM | 1.0 | basic | 512 | 3 | 566 | 842,061 | 321 | 1 |
+| HIGH | 1.0 | soft | 1024 | 6 | 626 | 961,804 | 321 | 1 |
+| ULTRA | 1.0 | soft | 2048 | 10 | 626 | 961,804 | 321 | 1 |
 
-From `app/`, build and start a production preview with `npm run build` and `npm run preview`. With other graphics-intensive tests stopped, run each command in a separate session against that preview. Set `CHROME_PATH` if necessary.
+- Character resource sharing unchanged: textures **143 → 43**, materials **215 → 96**.
+- Estimated decoded memory: geometry 12.3 MiB, textures ~219.2 MiB (same set as before; still a
+  target for later asset work, not a regression).
+- Shadow-map stride and `autoUpdate = false` verified by the same script.
 
-```sh
-node scripts/perf_community.mjs
-BENCH_QUALITY=low node scripts/perf_community.mjs
-```
+## 3. What changed in Milestone B–F and its cost
 
-The harness writes JSON and a screenshot under ignored `renders/qa/perf_community_*`. The original baseline used the same start, timing and measurement sequence before this helper was checked in. A successful capture indicates the game ran, advanced and stayed within its frame cap. It does not certify a particular phone or guarantee a minimum frame rate.
+| Change | Performance impact |
+| --- | --- |
+| `hub.css` + hub wiring | CSS +10.4 kB raw (129.68 kB total); JS bundle 1,287 kB raw / 393.78 kB gzip. Only loaded with the main bundle; no new dependency. |
+| `createMobileRuntime` | One dialog element created on demand; context-loss listeners only. |
+| Community hub DOM | Only exists while the modal is open; no per-frame work in the office loop. |
+| Field trips (`staffSystem.setFieldTrip`) | Existing staff animation path; route arrays are static. |
+| Tests added (`stories.test.ts`, browser checks) | Not shipped in `dist/`. |
+
+No Three.js rendering setting, quality preset value, shadow configuration, texture pipeline or
+asset file was modified in Milestones A–E.
+
+## 4. Mobile performance controls (unchanged, verified in code)
+
+- Adaptive resolution: EMA frame time, ×0.86 down / ×1.08 up, 1200 ms cooldown, floor from
+  `minPixelRatio`.
+- Sustained-slow auto-downgrade after 6 s at the floor (desktop only, never below LOW).
+- Mobile frame pacer: 30 fps idle/LOW, 60 fps otherwise; fractional deadlines.
+- Device tiers `software / budget-mobile / mobile / desktop`; MSAA off for DPR ≥ 2 mobile.
+- Instanced blob shadows (96 capacity), meshopt + WebP GLBs, fingerprint texture sharing.
+
+## 5. Still pending
+
+- **Host real-GPU benchmark** on RTX 4080:
+  `USE_GPU=1 node scripts/benchmark.mjs ../renders/bench/web_rtx.json '?scenario=busy&autoplay=1&labels=0' 30`
+- **`PHYSICAL_DEVICE_VALIDATION_PENDING`** — Reno 11 5G frame time / thermal run (30 min) not possible here.
+- 30-minute stability soak, WebGL context-loss recovery under load, and network audit remain for
+  Milestone G.
+
+**Status:** no performance regression introduced by the community upgrade on the software-WebGL baseline; real-GPU and physical-device performance unverified.
