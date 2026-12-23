@@ -284,4 +284,5 @@ a dev "health" screen or exported by the player:
 - **Had Sabar Staf**: pure `app/src/game/staffComposure.ts` + ShiftGame integration + `#staff-event`
   card + moods in counter cards; 5 unit tests and `app/scripts/staff_composure_check.mjs`. **Live.**
 - **Kisah Keningau journal + staff moments**: 20-card collectible journal grouped by five protection pillars + 17 bilingual staff moments unlocked by XP/bonds; story→day mapping fixed so all 20 stories are reachable. **Live.**
-- Remaining P1/P2: juice pass, offline PWA, festive days, weekly community mission.
+- **Offline PWA + juice pass**: generated `sw.js` precaches 35 shell/asset/GLB entries (~17 MB dist); offline reload verified in Chromium; end-of-shift near-miss next-step hint and reduced-motion result pop added. **Live.**
+- Remaining P1/P2: festive days, weekly community mission, visible office upgrades tied to chapters.

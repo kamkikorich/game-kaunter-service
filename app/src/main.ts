@@ -3376,6 +3376,36 @@ function hearShiftEvents(): void {
   }
 }
 
+function shiftNextStepHint(result: ShiftResult, cfg: ShiftGameConfig): string {
+  const ms = activeLang === 'ms';
+  if (result.passed && result.stars >= 3) return ms ? 'Syif sempurna ★★★ — tiada apa lagi untuk diperbaiki.' : 'Perfect shift ★★★ — nothing left to improve.';
+  if (!result.passed) {
+    const bits: string[] = [];
+    if (result.served < result.targetServed) {
+      bits.push(ms ? `Kurang ${result.targetServed - result.served} pelanggan untuk lulus.` : `${result.targetServed - result.served} more guests to pass.`);
+    }
+    if (result.minCounterEnergy < result.energyRequired) {
+      bits.push(ms ? `Tenaga terendah ${Math.round(result.minCounterEnergy)}% — perlu ≥${result.energyRequired}%. Tukar staf lebih awal.` : `Lowest energy ${Math.round(result.minCounterEnergy)}% — need ≥${result.energyRequired}%. Swap staff earlier.`);
+    }
+    if (result.walkouts > result.walkoutsAllowed) {
+      bits.push(ms ? `${result.walkouts - result.walkoutsAllowed} walkout perlu dielakkan.` : `Prevent ${result.walkouts - result.walkoutsAllowed} more walkout(s).`);
+    }
+    return bits.join(' · ');
+  }
+  const bits: string[] = [];
+  if (result.avgWaitSeconds !== null && result.avgWaitSeconds > cfg.calmWaitTarget) {
+    bits.push(ms ? `purata menunggu ≤${cfg.calmWaitTarget}s (anda ${Math.round(result.avgWaitSeconds)}s)` : `average wait ≤${cfg.calmWaitTarget}s (you had ${Math.round(result.avgWaitSeconds)}s)`);
+  }
+  if (result.minCounterEnergy < cfg.calmEnergyTarget) {
+    bits.push(ms ? `tenaga terendah ≥${cfg.calmEnergyTarget}% (anda ${Math.round(result.minCounterEnergy)}%)` : `lowest energy ≥${cfg.calmEnergyTarget}% (you had ${Math.round(result.minCounterEnergy)}%)`);
+  }
+  if (bits.length === 0 && result.walkouts > 0) {
+    bits.push(ms ? 'tiada walkout untuk syif sempurna' : 'no walkouts for a perfect shift');
+  }
+  const head = ms ? `Anda di ${result.stars}★ — satu langkah ke ${Math.min(3, result.stars + 1)}★: ` : `You are at ${result.stars}★ — one step to ${Math.min(3, result.stars + 1)}★: `;
+  return bits.length ? head + bits.join(' · ') : head + (ms ? 'teruskan.' : 'keep going.');
+}
+
 function renderShiftEndModal(result: ShiftResult, difficultyLabel: string): void {
   const modal = maybe('shift-end-modal');
   if (!modal) return;
@@ -3400,6 +3430,15 @@ function renderShiftEndModal(result: ShiftResult, difficultyLabel: string): void
       <span class="end-goal-pill" data-ok="${result.minCounterEnergy >= result.energyRequired ? 1 : 0}">${esc(t(activeLang, 'energyShort', { a: Math.round(result.minCounterEnergy) }))}</span>
       <span class="end-goal-pill" data-ok="${result.walkouts <= result.walkoutsAllowed ? 1 : 0}">${esc(t(activeLang, 'walkoutsShort', { a: result.walkouts, b: result.walkoutsAllowed }))}</span>`;
   }
+  const nextHint = shiftNextStepHint(result, shiftDifficulty(completedDifficultyId).config);
+  let nextEl = document.getElementById('end-next-step');
+  if (!nextEl && goalsEl) {
+    nextEl = document.createElement('p');
+    nextEl.id = 'end-next-step';
+    nextEl.className = 'end-next-step';
+    goalsEl.insertAdjacentElement('afterend', nextEl);
+  }
+  if (nextEl) nextEl.textContent = nextHint;
   $('end-share').textContent = t(activeLang, dailyMode && result.passed ? 'inviteBtn' : 'shareBtn');
   const target = dailyMode ? dailyTarget(params, shiftDate, completedDifficultyId) : null;
   if (goalsEl && (target || !result.passed)) {
@@ -4371,9 +4410,21 @@ debugApi.gpu = detectGpu();
 Object.defineProperty(debugApi, 'sim', { get: () => sim, configurable: true });
 Object.defineProperty(debugApi, 'scene', { get: () => scene, configurable: true });
 
+function registerOfflineWorker(): void {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  const register = () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Offline caching is optional; the game still runs without it.
+    });
+  };
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
+}
+
 boot().catch((error) => {
   showFatal(error);
 });
+registerOfflineWorker();
 
 window.addEventListener('keydown', (event) => {
   const open = visibleOverlay();

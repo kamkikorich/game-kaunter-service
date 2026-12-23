@@ -72,6 +72,7 @@ node scripts/community_check.mjs    # Protect the Community hub: guide, team, pr
 node scripts/rotation_check.mjs     # grades/units in Cast + fair morning/afternoon counter rotation
 node scripts/staff_composure_check.mjs # newbie hint, next goal, auto tutorial, Had Sabar Staf card
 node scripts/journal_check.mjs       # Kisah Keningau journal cards + staff moments
+node scripts/offline_check.mjs      # service worker precache + offline reload (production build)
 node scripts/mobile_qa_check.mjs    # 320×568 / 390×844 / 568×320: overflow + 44 px targets
 node scripts/staff_rounds_check.mjs # manager rounds, breaks, field-trip route
 node scripts/e2e_check.mjs  # requires dev/preview server at 127.0.0.1:4173
@@ -147,7 +148,8 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/tests/*.test.ts` — queue/nav/roster invariants, 11 Shift-game tests and 4 Shift-record helper tests.
 - `app/src/community/journal.ts` — Kisah Keningau journal (20 collectible story cards, `perkeso-keningau.journal.v1`); `stories.ts` maps dialogue days 6–10→cases 0–4 and 16–30→cases 5–19 (was dropping 5 cases). `staffMoments.ts` — 17 short bilingual staff moments unlocked by XP≥80 or a bond≥2.
 - `app/src/community/` — Protect the Community: `knowledge.ts` (16 sourced records), `stories.ts` (20 bilingual cases + dialogue FSM), `inspectionGame.ts`/`inspection.ts` (8 fictional premises, Akta 4/800), `progression.ts` (units, energy, bonds; save `keningau-community-v2`), `hub.ts`/`hub.css` (dialog UI), `mobileRuntime.ts` (context-loss overlay + 2D fallback). Save for the shift campaign stays `perkeso-keningau.campaign.v1`.
-- `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate, quality preset verification, GLB optimization, plus `community_check.mjs`, `mobile_qa_check.mjs`, `staff_rounds_check.mjs`.
+- `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate, quality preset verification, GLB optimization, plus `community_check.mjs`, `mobile_qa_check.mjs`, `staff_rounds_check.mjs`, `staff_composure_check.mjs`, `journal_check.mjs`, `offline_check.mjs`.
+- `app/vite.config.ts` — build-time `keningau-offline-sw` plugin writes `dist/sw.js` (cache name `perkeso-keningau-<hash>`, precaches app shell + GLBs + assets, network-first navigation); `main.ts` registers it only in production. Regenerate with `npm run build`; never hand-edit `dist/sw.js`.
 - `tools/blender/office_lib.py` — primitives, materials, plant/leaf/_frond helpers, `LB` local-space builder.
 - `tools/blender/office_architecture.py`, `office_public.py`, `office_staff.py`, `office_rear.py`, `office_furniture.py`, `office_spec.py`, `office_export.py`.
 - `tools/blender/char_animations.py` — all six clips.

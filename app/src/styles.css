@@ -4045,3 +4045,31 @@ body[data-tab='shift'] .caption {
 #pane-shift {
   position: relative;
 }
+/* P1 juice pass: near-miss next-step hint + subtle result pop (respects reduced motion) */
+.end-next-step {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(226, 182, 101, 0.28);
+  background: rgba(226, 182, 101, 0.08);
+  color: #ffe7be;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shift-end-card .end-score {
+    animation: keningau-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  }
+  .shift-end-card .end-stars span {
+    animation: keningau-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  }
+  .shift-end-card .end-stars span:nth-child(2) { animation-delay: 0.08s; }
+  .shift-end-card .end-stars span:nth-child(3) { animation-delay: 0.16s; }
+}
+
+@keyframes keningau-pop {
+  from { transform: scale(0.82); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
