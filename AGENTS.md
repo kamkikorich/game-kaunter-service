@@ -1,6 +1,6 @@
 # AGENTS.md — working instructions for the next agent
 
-You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional training prototype. Phase 0 (foundation) is complete; a post-handover follow-up added first-run onboarding and a playable **Shift Challenge** preview. Branch `remaster/stylized-3d-optimization` adds a stylized, optimized rendering foundation intended for Codex Cloud artistic refinement. Full Phase 1 is not started. Read this file first, then `PROGRESS.md`, `HANDOVER.md`, and the document relevant to your task: `docs/GRAPHICS_ARCHITECTURE.md`, `docs/ART_DIRECTION.md`, `docs/ASSET_INVENTORY.md`, `docs/BENCHMARK.md` and `docs/KNOWN_ISSUES.md` for graphics/performance work, or `docs/SHIFT_GAME.md` for gameplay.
+You are continuing the **PERKESO Keningau 3D Office Simulator**, a fictional training prototype. Phase 0 (foundation) is complete; a post-handover follow-up added first-run onboarding and a playable **Shift Challenge** preview. The `world-class-community-simulator` upgrade (merged to `master` at `d7e72f7`, live on GitHub Pages) added the wired **Protect the Community** hub: 30-day campaign, human stories, employer inspections, outreach, knowledge engine and mobile runtime. Branch `remaster/stylized-3d-optimization` adds a stylized, optimized rendering foundation intended for Codex Cloud artistic refinement. Full Phase 1 is not started. Read this file first, then `PROGRESS.md`, `HANDOVER.md`, and the document relevant to your task: `docs/GRAPHICS_ARCHITECTURE.md`, `docs/ART_DIRECTION.md`, `docs/ASSET_INVENTORY.md`, `docs/BENCHMARK.md` and `docs/KNOWN_ISSUES.md` for graphics/performance work, or `docs/SHIFT_GAME.md` for gameplay.
 
 ## Non-negotiable rules
 
@@ -67,7 +67,10 @@ export npm_config_cache=/mnt/Data500GB/Rujukan/AnimasikaunterPerkeso/.tools/cach
 npm install                 # already installed
 npm run dev                 # http://127.0.0.1:4173/ (must be run as a managed background job if used by scripts)
 npm run build               # tsc --noEmit + vite build → app/dist (copies GLBs into dist)
-npm test                    # Vitest: queue, nav, roster, shift, shift records (38 tests)
+npm test                    # Vitest: 133 tests / 23 files (queue, nav, roster, shift, records, community, stories, inspection, knowledge)
+node scripts/community_check.mjs    # Protect the Community hub: guide, team, practice, inspection travel, outreach, unlock
+node scripts/mobile_qa_check.mjs    # 320×568 / 390×844 / 568×320: overflow + 44 px targets
+node scripts/staff_rounds_check.mjs # manager rounds, breaks, field-trip route
 node scripts/e2e_check.mjs  # requires dev/preview server at 127.0.0.1:4173
 node scripts/ui_check.mjs
 node scripts/onboarding_check.mjs   # bare URL + help overlay
@@ -137,13 +140,16 @@ python3 scripts/compose_cast_boards.py                                         #
 - `app/src/game/shiftRecords.ts` — pure/safe local best-record conversion, ranking, parsing and storage helpers; main.ts wires it to `localStorage`.
 - `app/src/data/roster.ts`, `layout.ts`, `office_layout.json` — roster, invariants, typed layout.
 - `app/tests/*.test.ts` — queue/nav/roster invariants, 11 Shift-game tests and 4 Shift-record helper tests.
-- `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate, quality preset verification, GLB optimization.
+- `app/src/community/` — Protect the Community: `knowledge.ts` (16 sourced records), `stories.ts` (20 bilingual cases + dialogue FSM), `inspectionGame.ts`/`inspection.ts` (8 fictional premises, Akta 4/800), `progression.ts` (units, energy, bonds; save `keningau-community-v2`), `hub.ts`/`hub.css` (dialog UI), `mobileRuntime.ts` (context-loss overlay + 2D fallback). Save for the shift campaign stays `perkeso-keningau.campaign.v1`.
+- `app/scripts/*.mjs` — capture, e2e, ui, benchmark, validate, quality preset verification, GLB optimization, plus `community_check.mjs`, `mobile_qa_check.mjs`, `staff_rounds_check.mjs`.
 - `tools/blender/office_lib.py` — primitives, materials, plant/leaf/_frond helpers, `LB` local-space builder.
 - `tools/blender/office_architecture.py`, `office_public.py`, `office_staff.py`, `office_rear.py`, `office_furniture.py`, `office_spec.py`, `office_export.py`.
 - `tools/blender/char_animations.py` — all six clips.
 - `docs/data/*` — machine-generated layout/stats JSON used by docs and tests.
 - `renders/bench/*` — benchmark and validator outputs; `renders/qa/` is git-ignored QA-only screenshots.
 - `docs/SHIFT_GAME.md` — single source of truth for the game's rules, tuning, evidence and limitations.
+- `docs/RENDERING_TECHNIQUES.md`, `docs/AI_MODEL_NOTES.md` — how the approved look is produced (do not change it casually) and the Codex Astra model notes.
+- `PERKESO_KNOWLEDGE_SOURCES.md`, `GAME_DESIGN_V2.md`, `HEALTH_OF_PROJECT.md`, `MOBILE_QA_REPORT.md`, `PERFORMANCE_REPORT.md`, `FINAL_RELEASE_REPORT.md` — community knowledge provenance, design, health and QA/release evidence.
 
 ## Gotchas learned in Phase 0
 
@@ -165,6 +171,15 @@ python3 scripts/compose_cast_boards.py                                         #
 - **Graphics regression checks**: after changing `quality.ts`, `stylizedMaterials.ts`, lighting, shadows, asset compression or resource sharing, run `quality_check.mjs`, inspect entrance/counters/top screenshots at HIGH plus entrance at LOW, and update `docs/BENCHMARK.md` / `docs/visual-reference/` when the intended look changes.
 - **WebGL MSAA limitation**: the antialias context attribute is fixed at renderer creation. Runtime quality changes cannot truly toggle MSAA; use pixel ratio, shadows, lights and material settings instead.
 
+## Protect the Community upgrade gotchas
+
+- `hub.ts` must stay imported from `main.ts` (via `launchCommunity`) — if it is dropped, Vite never resolves `hub.css` and the hub silently disappears from the build.
+- Hub entry points: `#intro-community-btn` (title) and `#help-open-community` (help overlay); `visibleOverlay()` must include `#community[open]` so gameplay pauses correctly.
+- Hub unlock = `campaignProgress.dayStars.day_5 > 0` (passing Day 5 at the counter). Shift reputation hook is `afterShift(...)` in `recordShiftCompletion()`.
+- Field trips call `staffSystem.setFieldTrip(id, away)` through the hub `travel` callback; Johan/Farhan are the only inspectors.
+- `hub.css` is a separate dialog layer; never restyle the 3D scene to fit it.
+- Community save is `keningau-community-v2`, shift campaign save is `perkeso-keningau.campaign.v1`; tests cover malformed/blocked storage.
+
 ## Current state and next steps
 
-Phase 0 is complete, the follow-up usability pass provides onboarding + the playable Shift mini-game, and the remaster branch now provides an optimized stylized rendering foundation (see `PROGRESS.md` §8 Step 7 plus the graphics handover documents). **Host-level real-GPU validation is still the top open verification step**: all current browser numbers are SwiftShader software-WebGL comparisons. Codex Cloud should begin with `docs/GRAPHICS_ARCHITECTURE.md`, `docs/ART_DIRECTION.md`, `docs/ASSET_INVENTORY.md`, `docs/BENCHMARK.md` and `docs/KNOWN_ISSUES.md`, then refine art without breaking gameplay, assets or the rendering contract. Keep docs truthful when you change things: update status, metrics, defects and evidence.
+Phase 0 is complete, the follow-up usability pass provides onboarding + the playable Shift mini-game, the remaster branch provides an optimized stylized rendering foundation, and **Protect the Community** is live (`master` `d7e72f7`, GitHub Pages `kamkikorich.github.io/game-kaunter-service/`; branch `feature/world-class-community-simulator` matches it). **Host-level real-GPU validation is still the top open verification step**: all current browser numbers are SwiftShader software-WebGL comparisons. Read `HEALTH_OF_PROJECT.md` and `FINAL_RELEASE_REPORT.md` first; security/statutory claims live in `PERKESO_KNOWLEDGE_SOURCES.md` (`skbbk-local` stays `REQUIRES_DOMAIN_REVIEW`). Codex Cloud should begin with `docs/GRAPHICS_ARCHITECTURE.md`, `docs/ART_DIRECTION.md`, `docs/ASSET_INVENTORY.md`, `docs/BENCHMARK.md`, `docs/KNOWN_ISSUES.md` and `docs/RENDERING_TECHNIQUES.md`, then refine art without breaking gameplay, assets or the rendering contract. Keep docs truthful when you change things: update status, metrics, defects and evidence.
