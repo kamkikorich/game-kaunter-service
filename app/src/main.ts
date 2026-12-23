@@ -82,10 +82,13 @@ import {
   dutyMood,
   DUTY_SESSION_LABEL,
   emptyRotation,
+  isHariBertemuPelanggan,
+  nextHariBertemuPelanggan,
   peekDutyPair,
   readRotation,
   saveRotation,
   upcomingSessions,
+  type DutyOptions,
   type DutyPair,
   type DutyPoolItem,
   type RotationState,
@@ -248,6 +251,15 @@ function withExpertise(members: typeof SHIFT_ELIGIBLE_OFFICERS) {
 }
 
 const SHIFT_ELIGIBILITY = { officer: withExpertise(SHIFT_ELIGIBLE_OFFICERS), clerk: withExpertise(SHIFT_ELIGIBLE_CLERKS) };
+
+/** Hari Bertemu Pelanggan: add the scheduled manager / unit-head officer to the relief pool. */
+function shiftEligibility() {
+  const pair = activeDutyPair;
+  if (!pair?.hbp) return SHIFT_ELIGIBILITY;
+  const head = STAFF_BY_ID.get(pair.officerId);
+  if (!head || SHIFT_ELIGIBILITY.officer.some((o) => o.id === head.id)) return SHIFT_ELIGIBILITY;
+  return { officer: [...SHIFT_ELIGIBILITY.officer, ...withExpertise([head])], clerk: SHIFT_ELIGIBILITY.clerk };
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -439,9 +451,16 @@ function buildRosterList(): void {
     const trTxt = traitText(trait.id, activeLang);
     const pool = dutyPoolFor(s.id);
     const mood = pool.length ? dutyMood(rotationState, s.id, pool) : 'ready';
-    const duty = pool.length
-      ? `<span class="roster-duty roster-duty--${mood}">${activeLang === 'ms' ? 'giliran' : 'turns'} ${dutyCount(rotationState, s.id)} · ${esc(dutyMoodLabel(mood))}</span>`
-      : '';
+    let duty = '';
+    if (s.id === 'staff_diana' || s.id === 'staff_adrian') {
+      const hbpToday = isHariBertemuPelanggan(new Date());
+      const label = hbpToday
+        ? (activeLang === 'ms' ? 'HBP hari ini' : 'HBP today')
+        : (activeLang === 'ms' ? 'HBP: Khamis pertama' : 'HBP: first Thursday');
+      duty = `<span class="roster-duty roster-duty--leave">${label} · ${activeLang === 'ms' ? 'giliran' : 'turns'} ${dutyCount(rotationState, s.id)}</span>`;
+    } else if (pool.length) {
+      duty = `<span class="roster-duty roster-duty--${mood}">${activeLang === 'ms' ? 'giliran' : 'turns'} ${dutyCount(rotationState, s.id)} · ${esc(dutyMoodLabel(mood))}</span>`;
+    }
     return `
       <div class="roster-row" style="--i:${i}">
         <div class="avatar" aria-hidden="true">${esc(initialsFor(s.name))}</div>
@@ -1528,8 +1547,15 @@ function applyLanguageUi(): void {
   if (shiftGame) renderShiftUI();
 }
 
+function dutyRotationOptions(): DutyOptions {
+  const today = new Date();
+  if (!isHariBertemuPelanggan(today)) return {};
+  const morning = rotationState.next - (rotationState.next % 2);
+  return { hbpSlots: [morning, morning + 1], managerId: 'staff_diana', unitHeadId: 'staff_adrian' };
+}
+
 function ensureDutyPair(): DutyPair {
-  if (!activeDutyPair) activeDutyPair = peekDutyPair(rotationState, DUTY_OFFICERS, DUTY_CLERKS);
+  if (!activeDutyPair) activeDutyPair = peekDutyPair(rotationState, DUTY_OFFICERS, DUTY_CLERKS, dutyRotationOptions());
   return activeDutyPair;
 }
 
@@ -1558,15 +1584,18 @@ function renderDutyNote(): void {
   const lo = STAFF_BY_ID.get(pair.leaveOfficerId);
   const lc = STAFF_BY_ID.get(pair.leaveClerkId);
   const session = dutySessionLabel(pair.session);
+  const prefix = pair.hbp
+    ? (activeLang === 'ms' ? 'Hari Bertemu Pelanggan · ' : 'Hari Bertemu Pelanggan (Customer Day) · ')
+    : '';
   note.textContent = activeLang === 'ms'
-    ? `Penggilan kaunter adil · ${session}: Kaunter 1 ${o?.shortName} (${o?.grade}) · Kaunter 2 ${c?.shortName} (${c?.grade}) · Cuti hari ini: ${lo?.shortName}, ${lc?.shortName}`
-    : `Fair counter rotation · ${session}: Counter 1 ${o?.shortName} (${o?.grade}) · Counter 2 ${c?.shortName} (${c?.grade}) · On leave today: ${lo?.shortName}, ${lc?.shortName}`;
+    ? `${prefix}Penggilan kaunter adil · ${session}: Kaunter 1 ${o?.shortName} (${o?.grade}) · Kaunter 2 ${c?.shortName} (${c?.grade}) · Cuti hari ini: ${lo?.shortName}, ${lc?.shortName}`
+    : `${prefix}Fair counter rotation · ${session}: Counter 1 ${o?.shortName} (${o?.grade}) · Counter 2 ${c?.shortName} (${c?.grade}) · On leave today: ${lo?.shortName}, ${lc?.shortName}`;
 }
 
 function renderCastDuty(): void {
   const host = maybe('cast-duty');
   if (!host) return;
-  const sessions = upcomingSessions(rotationState, DUTY_OFFICERS, DUTY_CLERKS, 2);
+  const sessions = upcomingSessions(rotationState, DUTY_OFFICERS, DUTY_CLERKS, 2, dutyRotationOptions());
   const describe = (pair: DutyPair) => {
     const o = STAFF_BY_ID.get(pair.officerId);
     const c = STAFF_BY_ID.get(pair.clerkId);
@@ -1575,9 +1604,15 @@ function renderCastDuty(): void {
   const leave = sessions[0];
   const lo = STAFF_BY_ID.get(leave.leaveOfficerId);
   const lc = STAFF_BY_ID.get(leave.leaveClerkId);
+  const hbpToday = isHariBertemuPelanggan(new Date());
+  const nextHbp = nextHariBertemuPelanggan(new Date());
+  const hbpDate = `${nextHbp.getDate()}/${nextHbp.getMonth() + 1}`;
+  const hbpNote = hbpToday
+    ? (activeLang === 'ms' ? ' · Hari Bertemu Pelanggan hari ini' : ' · Hari Bertemu Pelanggan today')
+    : (activeLang === 'ms' ? ` · HBP seterusnya ${hbpDate}` : ` · Next HBP ${hbpDate}`);
   host.textContent = activeLang === 'ms'
-    ? `Penggilan kaunter adil (2 sesi sehari) · ${sessions.map(describe).join(' · ')} · Cuti: ${lo?.shortName}, ${lc?.shortName}`
-    : `Fair counter rotation (2 sessions a day) · ${sessions.map(describe).join(' · ')} · On leave: ${lo?.shortName}, ${lc?.shortName}`;
+    ? `Penggilan kaunter adil (2 sesi sehari) · ${sessions.map(describe).join(' · ')} · Cuti: ${lo?.shortName}, ${lc?.shortName}${hbpNote}`
+    : `Fair counter rotation (2 sessions a day) · ${sessions.map(describe).join(' · ')} · On leave: ${lo?.shortName}, ${lc?.shortName}${hbpNote}`;
 }
 
 function commitDutySession(): void {
@@ -2005,7 +2040,7 @@ function initializeShiftSimulation(): void {
   dutyCommitted = false;
   sim = new QueueSimulation(buildShiftScenario(), shiftSimConfig());
   snapshot = sim.getSnapshot();
-  shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
+  shiftGame = new ShiftGame(sim, shiftEligibility(), buildShiftConfig());
   shiftRotating = false;
   shiftMessageText = '';
   shiftCombo = 0;
@@ -2023,7 +2058,7 @@ function ensureShiftSetup(): ShiftGame | null {
   if (sim.scenario.id !== 'shift') {
     initializeShiftSimulation();
   } else if (!shiftGame) {
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
+    shiftGame = new ShiftGame(sim, shiftEligibility(), buildShiftConfig());
     shiftRotating = false;
     shiftMessageText = '';
     paused = true;
@@ -2053,7 +2088,7 @@ function selectShiftDifficulty(id: string): void {
     activeDutyPair = null;
     dutyCommitted = false;
     sim = new QueueSimulation(buildShiftScenario(), shiftSimConfig());
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
+    shiftGame = new ShiftGame(sim, shiftEligibility(), buildShiftConfig());
     shiftRotating = false;
     shiftMessageText = '';
     paused = true;
@@ -3401,7 +3436,7 @@ function selectScenario(id: string): void {
   document.getElementById('scene-wipe')?.classList.remove('is-on');
   paused = Boolean(sc.gameOnly);
   snapshot = sim.getSnapshot();
-  if (sc.gameOnly) shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
+  if (sc.gameOnly) shiftGame = new ShiftGame(sim, shiftEligibility(), buildShiftConfig());
   syncSceneToSim(true);
   const sel = $<HTMLSelectElement>('scenario-select');
   sel.value = sc.id;
@@ -3415,7 +3450,7 @@ function resetSimulation(): void {
   if (!sim) return;
   sim.reset();
   if (shiftGame && sim.scenario.id === 'shift') {
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
+    shiftGame = new ShiftGame(sim, shiftEligibility(), buildShiftConfig());
     shiftRotating = false;
     shiftMessageText = '';
     shiftCombo = 0;
@@ -3703,7 +3738,7 @@ async function boot(): Promise<void> {
   sim = new QueueSimulation(scenarioId === 'shift' ? buildShiftScenario() : scenarioById(scenarioId), scenarioId === 'shift' ? shiftSimConfig() : simConfig);
   snapshot = sim.getSnapshot();
   if (sim.scenario.id === 'shift') {
-    shiftGame = new ShiftGame(sim, SHIFT_ELIGIBILITY, buildShiftConfig());
+    shiftGame = new ShiftGame(sim, shiftEligibility(), buildShiftConfig());
     paused = true;
     $<HTMLSelectElement>('scenario-select').value = 'shift';
   }

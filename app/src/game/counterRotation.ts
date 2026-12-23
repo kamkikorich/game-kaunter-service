@@ -36,6 +36,33 @@ export interface DutyPair {
   clerkId: string;
   leaveOfficerId: string;
   leaveClerkId: string;
+  /** True on Hari Bertemu Pelanggan (first Thursday of the month): manager + unit head serve. */
+  hbp: boolean;
+}
+
+export interface DutyOptions {
+  /**
+   * Slot numbers that fall on Hari Bertemu Pelanggan (first Thursday of the month): the manager
+   * takes the morning counter session, the enforcement unit head the afternoon session.
+   */
+  hbpSlots?: readonly number[];
+  managerId?: string;
+  unitHeadId?: string;
+}
+
+/** PERKESO Hari Bertemu Pelanggan: the first Thursday of every month. */
+export function isHariBertemuPelanggan(date: Date): boolean {
+  return date.getDay() === 4 && date.getDate() <= 7;
+}
+
+/** The next HBP date on or after `from` (local calendar). */
+export function nextHariBertemuPelanggan(from: Date): Date {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  for (let i = 0; i < 62; i++) {
+    if (isHariBertemuPelanggan(d)) return d;
+    d.setDate(d.getDate() + 1);
+  }
+  return d;
 }
 
 export function emptyRotation(): RotationState {
@@ -128,19 +155,28 @@ export function peekDutyPair(
   state: RotationState,
   officers: readonly DutyPoolItem[],
   clerks: readonly DutyPoolItem[],
+  options: DutyOptions = {},
 ): DutyPair {
   const slot = nonNegativeInt(state.next);
   const day = dayFor(slot);
+  const session = sessionFor(slot);
   const leaveOfficerId = onLeaveForDay(officers, day);
   const leaveClerkId = onLeaveForDay(clerks, day);
+  const hbp = Boolean(options.hbpSlots?.includes(slot) && options.managerId && options.unitHeadId);
+  // Hari Bertemu Pelanggan: the manager takes the morning counter session, the enforcement
+  // unit head the afternoon session; regular officers are not rotated that day.
+  const officerId = hbp
+    ? (session === 'morning' ? options.managerId! : options.unitHeadId!)
+    : pickFair(officers, state, leaveOfficerId);
   return {
     slot,
     day,
-    session: sessionFor(slot),
-    officerId: pickFair(officers, state, leaveOfficerId),
+    session,
+    officerId,
     clerkId: pickFair(clerks, state, leaveClerkId),
     leaveOfficerId,
     leaveClerkId,
+    hbp,
   };
 }
 
@@ -161,11 +197,12 @@ export function upcomingSessions(
   officers: readonly DutyPoolItem[],
   clerks: readonly DutyPoolItem[],
   count = 2,
+  options: DutyOptions = {},
 ): DutyPair[] {
   const out: DutyPair[] = [];
   let current = state;
   for (let i = 0; i < count; i++) {
-    const pair = peekDutyPair(current, officers, clerks);
+    const pair = peekDutyPair(current, officers, clerks, options);
     out.push(pair);
     current = advanceDutyPair(current, pair);
   }

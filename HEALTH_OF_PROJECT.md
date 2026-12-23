@@ -19,7 +19,7 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` (Vitest) | **137 passed / 24 files** |
+| `npm test` (Vitest) | **138 passed / 24 files** |
 | `npm run build` (`tsc --noEmit` + `vite build`) | pass, no type errors |
 | `validate_assets.mjs` | 22 files, **0 errors**, 141 warnings (pre-existing naming warnings) |
 | `quality_check.mjs` | `ok: true`, `failures: []`, 4 real presets |
@@ -29,7 +29,7 @@
 | `staff_rounds_check.mjs` | `STAFF_ROUNDS PASS` |
 | `community_check.mjs` (new) | pass: hub, team, guide, day 6, day 11 travel, day 16 routing, day 5 unlock |
 | `mobile_qa_check.mjs` (new) | pass at 320 × 568, 390 × 844, 568 × 320: 0 overflow, 44 px targets |
-| `rotation_check.mjs` (new) | pass: 17 grades/units shown, morning → afternoon rotation persisted |
+| `rotation_check.mjs` (new) | pass: 17 grades/units, morning → afternoon rotation persisted, simulated Hari Bertemu Pelanggan (Diana morning → Adrian afternoon) |
 | `community_check` error count | 0 page/console errors |
 | 60-second soak (`renders/bench/soak60.json`) | 7.88 fps SwiftShader, 326 draws, 509k tris, memory 24.2 MB, **0 errors** |
 

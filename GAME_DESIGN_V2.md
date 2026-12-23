@@ -80,6 +80,13 @@ counter pool. Staff who served recently show a **tired** mood chip; others are r
 The ledger is stored locally (`perkeso-keningau.counter-rotation.v1`). Relief choices stay
 player-driven inside the shift; the scheduled pair is the fair starting point.
 
+**Hari Bertemu Pelanggan (HBP).** PERKESO offices hold Hari Bertemu Pelanggan on the first
+Thursday of every month (perkeso.gov.my; 8.30 pagi – 4.30 petang) so visitors can meet senior
+management directly. In the game, that day's two sessions are served by the management pair:
+**Pengurus Diana (G22)** takes Kaunter 1 in the morning session and **Ketua Unit Penguatkuasaan
+Adrian (G20KUP)** in the afternoon session, each with a fairly rotated clerk. Regular officers
+skip that day; the Cast roster shows the HBP schedule and the next HBP date.
+
 Invariant preserved: while a shift runs, the two counters are always staffed by two distinct
 people, one officer (`Pegawai`) and one clerk (`Kerani`).
 

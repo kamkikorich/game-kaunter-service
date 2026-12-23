@@ -5,6 +5,8 @@ import {
   dutyCount,
   dutyMood,
   emptyRotation,
+  isHariBertemuPelanggan,
+  nextHariBertemuPelanggan,
   onLeaveForDay,
   peekDutyPair,
   readRotation,
@@ -102,5 +104,41 @@ describe('Fair counter-duty rotation', () => {
     const blocked = { getItem() { throw Error(); }, setItem() { throw Error(); } } as unknown as Storage;
     expect(readRotation(blocked)).toEqual(emptyRotation());
     expect(saveRotation(blocked, restored)).toBe(false);
+  });
+
+  it('gives the manager and enforcement unit head the counter on Hari Bertemu Pelanggan', () => {
+    // PERKESO Hari Bertemu Pelanggan = first Thursday of each month.
+    expect(isHariBertemuPelanggan(new Date(2026, 0, 1))).toBe(true); // Thu 1 Jan 2026
+    expect(isHariBertemuPelanggan(new Date(2026, 0, 8))).toBe(false);
+    expect(isHariBertemuPelanggan(new Date(2026, 1, 5))).toBe(true); // Thu 5 Feb 2026
+    expect(isHariBertemuPelanggan(new Date(2026, 11, 3))).toBe(true); // Thu 3 Dec 2026
+    expect(isHariBertemuPelanggan(new Date(2026, 11, 23))).toBe(false); // Wednesday
+    const next = nextHariBertemuPelanggan(new Date(2026, 11, 23));
+    expect([next.getFullYear(), next.getMonth(), next.getDate(), next.getDay()]).toEqual([2027, 0, 7, 4]);
+
+    const options = { hbpSlots: [0, 1], managerId: 'staff_diana', unitHeadId: 'staff_adrian' };
+    const morning = peekDutyPair(emptyRotation(), officers, clerks, options);
+    expect(morning.hbp).toBe(true);
+    expect(morning.session).toBe('morning');
+    expect(morning.officerId).toBe('staff_diana');
+    const afterMorning = advanceDutyPair(emptyRotation(), morning);
+    const afternoon = peekDutyPair(afterMorning, officers, clerks, options);
+    expect(afternoon.hbp).toBe(true);
+    expect(afternoon.session).toBe('afternoon');
+    expect(afternoon.officerId).toBe('staff_adrian');
+    // Clerks still rotate fairly; regular officers keep their turn counts.
+    expect(afternoon.clerkId).not.toBe(morning.clerkId);
+    expect(afterMorning.served['staff_diana']).toBe(1);
+    expect(afterMorning.served['o1'] ?? 0).toBe(0);
+    // The next day (slot 2) returns to the regular officer rotation.
+    const afterDay = advanceDutyPair(afterMorning, afternoon);
+    const nextDay = peekDutyPair(afterDay, officers, clerks, options);
+    expect(nextDay.hbp).toBe(false);
+    expect(nextDay.officerId).not.toBe('staff_diana');
+    expect(nextDay.officerId).not.toBe('staff_adrian');
+    // Outside HBP the manager/unit head are never picked.
+    const normal = upcomingSessions(emptyRotation(), officers, clerks, 4);
+    expect(normal.every((p) => !p.hbp)).toBe(true);
+    expect(normal.every((p) => p.officerId !== 'staff_diana' && p.officerId !== 'staff_adrian')).toBe(true);
   });
 });
