@@ -3697,7 +3697,7 @@ async function boot(): Promise<void> {
     }
     // Limit background motion behind mobile menus without penalising adaptive quality.
     const idle = signals.mobileLike && paused && !benchmark?.active && Boolean(visibleOverlay());
-    if (idle && now - lastTime < 1000 / 30 - 0.5) {
+    if (scene && !scene.shouldRenderFrame(now, idle)) {
       window.requestAnimationFrame(loop);
       return;
     }
