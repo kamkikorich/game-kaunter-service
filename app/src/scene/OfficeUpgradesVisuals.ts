@@ -31,6 +31,9 @@ export class OfficeUpgradesVisuals {
   private readonly priorityGroup = new THREE.Group();
   private readonly priorityLv2Group = new THREE.Group();
   private readonly priorityMat: THREE.MeshStandardMaterial;
+  private readonly communityGroup = new THREE.Group();
+  private readonly communityPanels: THREE.Mesh[] = [];
+  private communityLevel = 0;
   private readonly steamPuffs: SteamPuff[] = [];
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
@@ -184,6 +187,41 @@ export class OfficeUpgradesVisuals {
     this.priorityGroup.add(this.priorityLv2Group);
     this.root.add(this.priorityGroup);
 
+    // --------------------------------------------------------- 5. kisah keningau display board
+    // A small freestanding "Kisah Keningau" board near the public entrance. Each collected
+    // journal pillar lights one panel, so community progress visibly changes the office.
+    this.communityGroup.name = 'upgrade_kisah_board';
+    const boardMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x14304b, roughness: 0.72, metalness: 0.08 }));
+    const frameMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xd9a94e, roughness: 0.36, metalness: 0.62 }));
+    const boardPostGeo = this.trackGeo(new THREE.BoxGeometry(0.07, 1.68, 0.07));
+    for (const px of [-0.72, 0.72]) {
+      const post = new THREE.Mesh(boardPostGeo, frameMat);
+      post.position.set(px, 0.84, 0);
+      const foot = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.34, 0.05, 0.34)), frameMat);
+      foot.position.set(px, 0.025, 0);
+      this.communityGroup.add(post, foot);
+    }
+    const board = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.5, 0.92, 0.06)), boardMat);
+    board.position.set(0, 1.2, 0);
+    const header = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.62, 0.12, 0.1)), frameMat);
+    header.position.set(0, 1.72, 0);
+    this.communityGroup.add(board, header);
+    const panelColors = [0x5adab9, 0xe2b665, 0x6eb8e8, 0xe88fb0, 0x8fd694];
+    const panelGeo = this.trackGeo(new THREE.BoxGeometry(0.22, 0.62, 0.025));
+    for (let i = 0; i < 5; i += 1) {
+      const panel = new THREE.Mesh(panelGeo, this.trackMat(new THREE.MeshStandardMaterial({
+        color: panelColors[i], roughness: 0.45, metalness: 0.1, emissive: panelColors[i], emissiveIntensity: 0.12,
+      })));
+      panel.position.set(-0.52 + i * 0.26, 1.16, 0.048);
+      panel.visible = false;
+      this.communityPanels.push(panel);
+      this.communityGroup.add(panel);
+    }
+    this.communityGroup.position.set(-11.55, 0, 5.35);
+    this.communityGroup.rotation.y = Math.PI / 2;
+    this.communityGroup.visible = false;
+    this.root.add(this.communityGroup);
+
     this.scene.add(this.root);
     this.applyUpgrades(this.levels);
   }
@@ -226,6 +264,17 @@ export class OfficeUpgradesVisuals {
     this.priorityMat.emissiveIntensity = 0.3 + this.levels.priority_pro * 0.22;
   }
 
+  /** Show one board panel per journal milestone (cards heard: 1, 5, 9, 14, 20). */
+  applyCommunity(heardCards: number): void {
+    const count = Math.max(0, Math.floor(Number.isFinite(heardCards) ? heardCards : 0));
+    const level = count >= 20 ? 5 : count >= 14 ? 4 : count >= 9 ? 3 : count >= 5 ? 2 : count >= 1 ? 1 : 0;
+    this.communityLevel = level;
+    this.communityGroup.visible = level >= 1;
+    this.communityPanels.forEach((panel, i) => {
+      panel.visible = i < level;
+    });
+  }
+
   update(dt: number, reducedMotion = false): void {
     if (reducedMotion || dt <= 0) return;
     this.animTime += Math.min(0.1, dt);
@@ -257,6 +306,7 @@ export class OfficeUpgradesVisuals {
     if (this.levels.comfy_seats >= 1) count += 1;
     if (this.levels.fast_kiosk >= 1) count += 1;
     if (this.levels.priority_pro >= 1) count += 1;
+    if (this.communityLevel >= 1) count += 1;
     return count;
   }
 

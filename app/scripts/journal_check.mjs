@@ -19,6 +19,8 @@ await page.waitForFunction(() => window.__OFFICE__?.ready === true, null, { time
 await page.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
 await page.click('#intro-community-btn');
 await page.waitForSelector('#community[open]');
+const boardBefore = await page.evaluate(() => window.__OFFICE__?.scene?.upgradeVisuals?.communityLevel ?? -1);
+check(boardBefore === 0, `community board should start hidden (level ${boardBefore})`);
 
 const before = await page.evaluate(() => document.querySelector('#community [data-journal]')?.textContent?.trim() ?? '');
 check(/0 \/ 20/.test(before), `journal count should start at 0/20: ${before}`);
@@ -44,9 +46,11 @@ await page.waitForTimeout(120);
 const result = await page.evaluate(() => ({
   hint: [...document.querySelectorAll('#community .pc-hint')].map((e) => e.textContent.trim()).join(' | '),
   stored: localStorage.getItem('perkeso-keningau.journal.v1'),
+  board: window.__OFFICE__?.scene?.upgradeVisuals?.communityLevel ?? -1,
 }));
 check(/Kad kisah baharu dikumpul · 1 \/ 20/.test(result.hint), `missing new-card hint: ${result.hint}`);
 check(result.stored === '{"heard":[0]}', `unexpected journal storage: ${result.stored}`);
+check(result.board === 1, `community board should light level 1 after first card (got ${result.board})`);
 await page.click('#community [data-home]');
 const after = await page.evaluate(() => document.querySelector('#community [data-journal]')?.textContent?.trim() ?? '');
 check(/1 \/ 20/.test(after), `journal count should be 1/20: ${after}`);

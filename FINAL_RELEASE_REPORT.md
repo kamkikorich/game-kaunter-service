@@ -91,3 +91,35 @@ permanent browser checks (`community_check.mjs`, `mobile_qa_check.mjs`), PROGRES
   updated or re-enabled (still `51fe031`).
 - Remaining conditions from §1 are unchanged: physical Reno 11 5G validation, host real-GPU
   benchmark, full 30-minute soak, decision on `skbbk-local`.
+
+
+## 7. Post-release updates (same day, 2026-12-23)
+
+After the first `master` release (`d7e72f7`), the following passed tests, were deployed to the same
+GitHub Pages release and verified live (each push ran the build → test → deploy → verify workflow):
+
+- **Hari Bertemu Pelanggan (HBP)**: first Thursday of each month; Pengurus Diana (morning) and
+  Ketua Unit Penguatkuasaan Adrian (afternoon) take Kaunter 1 with a fairly rotated clerk.
+- **Grades, units, fair counter rotation**: all 17 fictional staff show grade + unit; two sessions
+  (pagi/petang), one officer + one clerk, least-served first, rotating daily leave, tired/ready/leave
+  moods; ledger `perkeso-keningau.counter-rotation.v1`.
+- **Staff profile labels above heads**: name · grade + position (jawatan) floating in 3D with
+  decluttering; toggle renamed "Room & staff labels".
+- **P0 clarity**: new-player Latihan button, next-goal strip, automatic 6-step tutorial on first
+  intro shift, reason text for missed QMS visitors.
+- **Had Sabar Staf**: stressed → breaking point → four human responses → supportive recovery;
+  10-second card, timeout auto-relief, moods in counter cards; 5 unit tests + browser check.
+- **Kisah Keningau journal**: 20 collectible story cards grouped in 5 protection pillars
+  (`perkeso-keningau.journal.v1`); fixed the story-day mapping so all 20 stories are reachable;
+  staff moments unlock at XP ≥ 80 or bond ≥ 2; 3D Kisah Keningau board lights panels with journal
+  progress.
+- **Offline PWA**: build-time `sw.js` (35 precached entries, ~17 MB) verified with an offline reload.
+- **Juice + theme days**: end-of-shift near-miss next-step hint, reduced-motion pop, fictional
+  theme days (Hari Pekerja, Kaamatan, Gawai, Merdeka, Hari Malaysia), weekly Community Mission strip.
+
+**Current verification snapshot:** 151 Vitest tests / 28 files; build; `validate_assets`
+(0 errors); `quality_check`; `e2e_check`; `ui_check`; `onboarding_check`; `staff_rounds_check`;
+`community_check`; `rotation_check`; `staff_composure_check`; `journal_check`; `offline_check`;
+`mobile_qa_check`; `shift_check`; `shift_tabs_check`. Live deployment verified on every push.
+Still open and unchanged: physical Reno 11 5G validation (`PHYSICAL_DEVICE_VALIDATION_PENDING`),
+host real-GPU benchmark, full 30-minute soak, `skbbk-local` review.

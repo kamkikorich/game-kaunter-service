@@ -390,3 +390,8 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - Added `app/src/game/officeCalendar.ts` (`officeThemeFor`, `nextOfficeTheme`): fictional office theme notes for Hari Pekerja (1 May), Kaamatan (30–31 May), Gawai (1–2 Jun), Merdeka (31 Aug), Hari Malaysia (16 Sep), labelled as fictional themes in-game.
   - Title screen now shows `#intro-theme` on a theme day and `#intro-weekly` with the weekly Community Mission progress (unlock message before Day 5; N/3 new days, "tiada penalti jika terlepas" / ★ Rakan komuniti after), refreshed when the hub closes. No network, no alerts/push.
   - Tests: `officeCalendar.test.ts` → 151 tests / 28 files pass. Browser check: fresh profile shows weekly unlock line + no theme; simulated 30 May 2026 shows "Hari Kaamatan", 0 overflow, 0 errors. Build passes.
+
+- [x] **Step 38 — Visible Kisah Keningau board in the 3D office (2026-12-23).**
+  - Added a procedural freestanding wall board in `OfficeUpgradesVisuals` (`upgrade_kisah_board`) on the left public wall beside the kiosks: dark navy frame + gold posts + five coloured panels; hidden at 0 cards and lights one panel per journal milestone (heard cards 1/5/9/14/20). Wired via `OfficeScene.applyCommunityProgress()` from `main.ts` on boot and whenever a story card is collected.
+  - `journal_check.mjs` now also asserts `upgradeVisuals.communityLevel` 0 before collecting and 1 after day 6. Reviewed `renders/qa/board_public_left.png` (Kiosks view) with all five panels lit.
+  - 151 tests / 28 files pass; build passes; refreshed `FINAL_RELEASE_REPORT.md` §7 and `docs/ENGAGEMENT_RESEARCH.md` status.

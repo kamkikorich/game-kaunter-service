@@ -509,6 +509,10 @@ export class OfficeScene {
     this.upgradeVisuals.applyUpgrades(upgrades);
   }
 
+  applyCommunityProgress(heardCards: number): void {
+    this.upgradeVisuals.applyCommunity(heardCards);
+  }
+
   shouldRenderFrame(nowMs: number, idle = false): boolean {
     return this.framePacer.shouldRender(nowMs, frameCap(this.mobileLike, this.quality, idle));
   }

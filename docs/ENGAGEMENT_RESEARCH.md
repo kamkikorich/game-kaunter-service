@@ -286,4 +286,5 @@ a dev "health" screen or exported by the player:
 - **Kisah Keningau journal + staff moments**: 20-card collectible journal grouped by five protection pillars + 17 bilingual staff moments unlocked by XP/bonds; story→day mapping fixed so all 20 stories are reachable. **Live.**
 - **Offline PWA + juice pass**: generated `sw.js` precaches 35 shell/asset/GLB entries (~17 MB dist); offline reload verified in Chromium; end-of-shift near-miss next-step hint and reduced-motion result pop added. **Live.**
 - **Theme days + weekly mission strip**: fictional office theme days (Hari Pekerja, Kaamatan, Gawai, Merdeka, Malaysia) and a weekly Community Mission line on the title screen. **Live.**
-- Remaining P2: visible office upgrades tied to chapters / final release report refresh.
+- **Visible Kisah Keningau board**: wall board near the kiosks in the 3D office lights one coloured panel per journal milestone (1/5/9/14/20 cards); `scene.applyCommunityProgress()` keeps it in sync. **Live.**
+- Final release reports refreshed after this phase.

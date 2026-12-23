@@ -1441,6 +1441,7 @@ function openCommunity(): void {
       if (!next.added) return false;
       journalState = next.state;
       saveJournal(shiftStorage(), journalState);
+      scene?.applyCommunityProgress(journalState.heard.length);
       return true;
     },
   });
@@ -4060,6 +4061,7 @@ async function boot(): Promise<void> {
     renderShiftUI(panelCollapsed);
   });
   scene.applyOfficeUpgrades(campaignProgress.upgrades);
+  scene.applyCommunityProgress(journalState.heard.length);
   updateLoading('Placing staff, opening counters and preparing the floor…', 0.97);
 
   scene.setView(activeViewId, { instant: true, silent: true });

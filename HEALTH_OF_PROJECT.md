@@ -31,7 +31,7 @@
 | `mobile_qa_check.mjs` (new) | pass at 320 × 568, 390 × 844, 568 × 320: 0 overflow, 44 px targets |
 | `rotation_check.mjs` (new) | pass: 17 grades/units, morning → afternoon rotation persisted, simulated Hari Bertemu Pelanggan (Diana morning → Adrian afternoon) |
 | `staff_composure_check.mjs` (new) | pass: newbie hint, next goal, auto tutorial 1/6, Had Sabar Staf relief → recovered |
-| `journal_check.mjs` (new) | pass: 5 pillars / 20 cards, day 6 collects "Dua fail serupa", staff moments unlock |
+| `journal_check.mjs` (new) | pass: 5 pillars / 20 cards, day 6 collects "Dua fail serupa", staff moments unlock, 3D board level 0 → 1 |
 | `offline_check.mjs` (new) | pass: service worker active, 35 cached entries, offline reload reaches `ready:true` |
 | `community_check` error count | 0 page/console errors |
 | 60-second soak (`renders/bench/soak60.json`) | 7.88 fps SwiftShader, 326 draws, 509k tris, memory 24.2 MB, **0 errors** |
