@@ -1,36 +1,81 @@
-# Sumber pengetahuan PERKESO
+# PERKESO Knowledge Sources — verification log
 
-Semakan pada 23 Disember 2026 meliputi 16 rekod dwibahasa dalam [knowledge.ts](app/src/community/knowledge.ts). Semua rujukan berasal daripada [portal rasmi PERKESO](https://www.perkeso.gov.my/). Permainan membaca teks setempat tanpa menghubungi portal. Dialog, dokumen majikan, kes dan skor ialah simulasi fiksyen.
+**Scope.** Provenance for every record in `app/src/community/knowledge.ts` (16 records, review date
+`2026-12-23`). Every source below was fetched and read on **2026-12-23** during Milestone A.
+This file is documentation only; the game reads `knowledge.ts` at runtime and never calls a network
+endpoint (`source`/`supporting` fields are provenance strings, not fetch URLs).
 
-`VERIFIED` bererti inti penerangan sepadan dengan sumber yang dirujuk pada tarikh semakan. PERKESO tidak diminta mengesahkan atau meluluskan permainan ini. `REQUIRES_DOMAIN_REVIEW` menandakan perkara yang memerlukan semakan pakar. Rujuk kes kepada PERKESO tanpa menjanjikan keputusan atau menggunakan perkara tersebut sebagai ujian kelayakan.
+## 1. Method
 
-`effective` ialah tarikh permulaan skim atau peluasan skop yang disebut dalam rekod. Tarikh perlindungan peribadi perlu disemak secara berasingan. `null` menandakan tiada satu tarikh yang disahkan untuk seluruh ringkasan. Kadar, amaun, tempoh kelayakan dan keputusan penguatkuasaan tidak dikira oleh modul ini.
+- Pages fetched from `perkeso.gov.my` with a desktop browser User-Agent (the site returns 403 to
+  bare `curl`). PDFs fetched directly and read with `pdftotext`.
+- Only the fields the official page states were confirmed: programme name, governing Act,
+  commencement/effective date, scope. **No contribution rate, benefit amount, eligibility
+  threshold or section number was added or "corrected" from memory.**
+- Anything contradictory or unconfirmed stays `REQUIRES_DOMAIN_REVIEW` (see §4).
 
-## Skim dan panduan rujukan
+## 2. Official sources checked (2026-12-23)
 
-[Indeks akta dan peraturan PERKESO](https://perkeso.gov.my/mengenai-kami/rujukan/akta-peraturan.html) menyenaraikan undang-undang induk, pindaan dan peraturan berkaitan. Pemetaan di bawah mengehadkan kandungan kepada perkara yang digunakan dalam permainan.
-
-| Rekod | Asas dan skop semakan | Rujukan rasmi |
+| Source | URL | Result |
 | --- | --- | --- |
-| `pekerja`, `survivors` | Akta Keselamatan Sosial Pekerja 1969 (Akta 4). Risiko pekerjaan termasuk perjalanan tertentu dan penyakit khidmat. Bezakan Faedah Orang Tanggungan akibat kematian berkaitan pekerjaan daripada Pencen Penakat di bawah Skim Keilatan. | [Pekerja bermajikan](https://perkeso.gov.my/perkhidmatan-kami/perlindungan/pekerja-bermajikan.html), [Bencana Pekerjaan](https://www.perkeso.gov.my/perkhidmatan-kami/perlindungan/skim-bencana-pekerjaan.html), [Keilatan](https://www.perkeso.gov.my/perkhidmatan-kami/perlindungan/skim-keilatan.html) |
-| `invalidity`, `rehabilitation` | Akta 4. Penilaian keilatan, Pencen Ilat, Bantuan Ilat sekali bayar dan rujukan pemulihan untuk kembali bekerja. | [Keilatan](https://www.perkeso.gov.my/perkhidmatan-kami/perlindungan/skim-keilatan.html), [Pengurusan Hilang Upaya](https://www.perkeso.gov.my/perkhidmatan-kami/perubatan/program-pengurusan-hilang-upaya-perkeso.html) |
-| `employer` | Akta 4 dan Akta Sistem Insurans Pekerjaan 2017 (Akta 800). Pendaftaran pekerja dan semakan caruman bagi setiap akta. Perbezaan dalam rekod fiksyen mencetuskan pertanyaan dalam permainan. | [Pendaftaran](https://www.perkeso.gov.my/perkhidmatan-kami/majikan-pekerja/pendaftaran-majikan.html), [Caruman](https://www.perkeso.gov.my/perkhidmatan-kami/majikan-pekerja/caruman.html), [Penguatkuasaan](https://www.perkeso.gov.my/perkhidmatan-kami/majikan-pekerja/penguatkuasaan.html) |
-| `kerjaya` | Akta 800. Sejak 1 Januari 2018, Sistem Insurans Pekerjaan menyediakan sokongan selepas kehilangan pekerjaan. Bincangkan carian kerja, latihan, penempatan semula dan MYFutureJobs. | [LINDUNG KERJAYA](https://www.perkeso.gov.my/perkhidmatan-kami/perlindungan/insurans-pekerjaan.html) |
-| `kendiri`, `kendiri-sectors` | Akta Keselamatan Sosial Pekerjaan Sendiri 2017 (Akta 789). Pengangkutan penumpang bermula 1 Jun 2017. Peluasan sektor bermula 1 Januari 2020. Untuk pekerja bebas, kenal pasti aktiviti sebenar. | [LINDUNG KENDIRI](https://www.perkeso.gov.my/perkhidmatan-kami/perlindungan/pekerjaan-sendiri.html), [peraturan sektor e-hailing, penghantaran dan penjaja dalam indeks Akta 789](https://perkeso.gov.my/mengenai-kami/rujukan/akta-peraturan.html) |
-| `kasih` | Akta Keselamatan Sosial Suri Rumah 2022 (Akta 838). Sejak 1 Disember 2022, skim meliputi bencana domestik dan keilatan. Semakan tamat tempoh ialah panduan bagi perbualan tentang pembaharuan. | [LINDUNG KASIH](https://www.perkeso.gov.my/perkhidmatan-kami/perlindungan/suri-rumah.html), [istilah faedah bahasa Inggeris](https://perkeso.gov.my/en/our-services/protection/housewife.html) |
-| `domestic` | Akta 4 dan Akta 800. Peluasan kepada pekerja domestik bermula 1 Jun 2021. Bezakan pekerja bergaji di rumah dengan suri rumah. Jadual perlindungan mengasingkan pekerja domestik asing daripada liputan SIP. | [Jadual pekerja domestik](https://www.perkeso.gov.my/perkhidmatan-kami/perlindungan/pekerja-domestik.html) |
-| `foreign`, `foreign-invalidity`, `skbbk-foreign` | Akta 4. Bagi pekerja asing, tarikh peluasan skim berbeza. Bencana pekerjaan bermula 1 Januari 2019, keilatan pada 1 Julai 2024 dan SKBBK pada 1 Jun 2026. Setiap kes memerlukan semakan dokumen dan skop. | [Perlindungan pekerja asing](https://www.perkeso.gov.my/perkhidmatan-kami/perlindungan/pekerja-asing.html) |
+| Skim Bencana Pekerjaan | `perkeso.gov.my/perkhidmatan-kami/perlindungan/skim-bencana-pekerjaan.html` | 200, matches Akta 4 (1969) |
+| Skim Keilatan | `…/perlindungan/skim-keilatan.html` | 200 |
+| Program Pengurusan Hilang Upaya | `…/perkhidmatan-kami/perubatan/program-pengurusan-hilang-upaya-perkeso.html` | 200 |
+| Pekerjaan Sendiri (LINDUNG KENDIRI) | `…/perlindungan/pekerjaan-sendiri.html` | 200 — Akta 789; 1 Jun 2017; sektor diperluas 1 Jan 2020 |
+| Suri Rumah (LINDUNG KASIH) | `…/perlindungan/suri-rumah.html` | 200 — Akta 838; berkuat kuasa 1 Disember 2022 |
+| Pekerja Asing | `…/perlindungan/pekerja-asing.html` | 200 — Bencana Pekerjaan 1 Januari 2019; Keilatan 1 Julai 2024; LINDUNG 24 JAM (asing) |
+| Pekerja Domestik | `…/perlindungan/pekerja-domestik.html` | 200 — 1 Jun 2021, Akta 4 + Akta 800 |
+| Sistem Insurans Pekerjaan (LINDUNG KERJAYA) | `…/perlindungan/insurans-pekerjaan.html` | 200 — 1 Januari 2018 |
+| Pendaftaran Majikan | `…/majikan-pekerja/pendaftaran-majikan.html` | 200 |
+| Penguatkuasaan | `…/majikan-pekerja/penguatkuasaan.html` | 200 (Pemeriksaan majikan) |
+| Skim Kemalangan Bukan Bencana Kerja (LINDUNG 24 JAM) | `perkeso.gov.my/skim-kemalangan-bukan-bencana-kerja-lindung-24-jam.html` | 200 — Akta 4, pindaan A1788 |
+| Akta & Peraturan | `perkeso.gov.my/mengenai-kami/rujukan/akta-peraturan.html` | 200 — Akta 4 / 789 / 800 / 838 disenaraikan |
+| FAQ LINDUNG 24 JAM v2.3 (JUN26) | `perkeso.gov.my/images/lindung/lindung-24-jam/FAQ_LINDUNG24Jam_v_2.3%20.pdf` | 200, 20 ms, dibaca |
+| P.U. (B) 196/2026 — tarikh kuat kuasa | `perkeso.gov.my/images/akta/ACT%204/P.U.%28B%29/PUB_196_2026_-_PENETAPAN_TARIKH_PERMULAAN_KUAT_KUASA.pdf` | 200 — 1 Jun 2026; Fasa Pertama 1 Jun 2026 – 31 Mei 2028 |
 
-## LINDUNG 24 JAM dan semakan peralihan
+## 3. Record status (16)
 
-`lindung24` dan `skbbk-contribution` menggunakan [Akta A1788](https://perkeso.gov.my/images/akta/ACT%204/Akta_A1788_-_AKTA_KESELAMATAN_SOSIAL_PEKERJA_PINDAAN_2026.pdf) yang meminda Akta 4. [P.U. (B) 196/2026](https://perkeso.gov.my/images/akta/ACT%204/P.U.%28B%29/PUB_196_2026_-_PENETAPAN_TARIKH_PERMULAAN_KUAT_KUASA.pdf) menetapkan tarikh kuat kuasa 1 Jun 2026. [Peraturan am pindaan P.U. (A) 206/2026](https://perkeso.gov.my/images/akta/ACT%204/P.U.%28A%29/P.U.%20%28A%29%20206%20-%20PERATURAN-PERATURAN%20%28AM%29%20KESELAMATAN%20SOSIAL%20PEKERJA%20%28PINDAAN%29%202026.pdf) mula berkuat kuasa pada tarikh sama.
+| id | Skim / modul | Asas | Effective (per sumber) | Status |
+| --- | --- | --- | --- | --- |
+| `pekerja` | LINDUNG PEKERJA · Skim Bencana Pekerjaan | Akta 4 | — | VERIFIED |
+| `invalidity` | LINDUNG PEKERJA · Skim Keilatan | Akta 4 | — | VERIFIED |
+| `survivors` | LINDUNG PEKERJA · Keluarga/penakat | Akta 4 | — | VERIFIED |
+| `rehabilitation` | Pemulihan / Return to Work | Akta 4 | — | VERIFIED |
+| `employer` | Majikan · Pendaftaran & caruman | Akta 4 · Akta 800 | — | VERIFIED |
+| `kerjaya` | LINDUNG KERJAYA · SIP | Akta 800 | 2018-01-01 ✓ | VERIFIED |
+| `kendiri` | LINDUNG KENDIRI · Pekerjaan sendiri | Akta 789 | 2017-06-01 ✓ | VERIFIED |
+| `kendiri-sectors` | LINDUNG KENDIRI · Peluasan sektor | Akta 789 | 2020-01-01 ✓ | VERIFIED |
+| `kasih` | LINDUNG KASIH · Suri rumah | Akta 838 | 2022-12-01 ✓ (1 Dis 2022) | VERIFIED |
+| `lindung24` | LINDUNG 24 JAM · Kemalangan bukan bencana kerja | Akta 4 · A1788 | 2026-06-01 ✓ | VERIFIED |
+| `skbbk-contribution` | LINDUNG 24 JAM · Peranan majikan & pekerja | Akta 4 · A1788 | 2026-06-01 ✓ | VERIFIED |
+| `skbbk-local` | LINDUNG 24 JAM · Pekerja tempatan | Akta 4 · A1788 | — | **REQUIRES_DOMAIN_REVIEW** |
+| `domestic` | Pekerja domestik | Akta 4 · Akta 800 | 2021-06-01 ✓ | VERIFIED |
+| `foreign` | Pekerja asing · Bencana pekerjaan | Akta 4 | 2019-01-01 ✓ | VERIFIED |
+| `foreign-invalidity` | Pekerja asing · Keilatan | Akta 4 | 2024-07-01 ✓ | VERIFIED |
+| `skbbk-foreign` | LINDUNG 24 JAM · Pekerja asing | Akta 4 · A1788 | 2026-06-01 ✓ | VERIFIED |
 
-Bagi kemalangan peribadi, [laman SKBBK](https://perkeso.gov.my/skim-kemalangan-bukan-bencana-kerja-lindung-24-jam.html) memperincikan pengecualian dan peranan pihak terlibat. Pekerja menanggung caruman yang terpakai dan majikan membayarnya bagi pihak pekerja. [FAQ versi 2.3](https://perkeso.gov.my/images/lindung/lindung-24-jam/FAQ_LINDUNG24Jam_v_2.3%20.pdf) menerangkan rawatan, faedah hilang upaya dan pemulihan dalam soalan 49. Soalan 18 dan laman skim menyatakan caruman wajib bagi pekerja asing yang tertakluk kepada skim.
+## 4. Open item — `skbbk-local` (kekal flagged)
 
-**`skbbk-local` kekal `REQUIRES_DOMAIN_REVIEW`.** [FAQ terdahulu, soalan 13](https://www.perkeso.gov.my/images/borang/lindung24jam/SoalanLazimLindung24Jam.pdf) menyatakan kewajipan bagi pekerja tempatan dan asing. [FAQ versi 2.3, soalan 3, 11 dan 25–27](https://perkeso.gov.my/images/lindung/lindung-24-jam/FAQ_LINDUNG24Jam_v_2.3%20.pdf) membezakan kewajipan bagi Jun 2026 daripada pilihan pekerja tempatan mulai 8 Julai. [Laman skim, bahagian jenis caruman](https://perkeso.gov.my/skim-kemalangan-bukan-bencana-kerja-lindung-24-jam.html) menyatakan pekerja sedia ada yang tidak memilih keluar antara 13 Julai dengan 31 Ogos 2026 perlu terus mencarum. Pekerja tempatan yang pertama kali diambil bekerja selepas 31 Ogos juga diwajibkan mencarum menurut laman tersebut.
+The official FAQ v2.3 (JUN26) contains conflicting dates for **local employees**:
 
-Sebelum menambah keputusan untuk kes individu, dapatkan pengesahan pakar PERKESO tentang ketetapan selepas tempoh pilihan, rekod pilihan terdahulu dan peruntukan pelaksanaan semasa. Dalam permainan, bantu pelanggan menyemak tarikh mula kerja dan rekod pilihan dengan PERKESO. Jangan menawarkan pilihan keluar tanpa had.
+- Act A1788 commencement: **1 Jun 2026**, and FAQ Q12 says June 2026 contributions were
+  **mandatory** and non-refundable ("Semua CARUMAN BULAN JUN 2026 adalah MANDATORI mengikut
+  undang-undang sebelum keputusan Kabinet bertarikh 8 Julai 2026").
+- FAQ Q3 states LINDUNG 24 JAM is **mandatory for foreign workers and voluntary for local
+  workers effective 8 Julai 2026**; local workers may opt out by **31 Ogos 2026**; new first-time
+  contributors are mandatory (Q27).
 
-## Penyelenggaraan
+Because these statements cross-reference a Cabinet decision that post-dates the commencement
+gazette, the record stays `REQUIRES_DOMAIN_REVIEW` and its `effective` stays `null`.
+**Decision needed from the project owner:** either supply an official circular that resolves the
+local-worker transition, or keep the record flagged (current state is safe — the in-game text
+tells staff to confirm status with PERKESO before promising anything).
 
-Apabila panduan berubah, semak halaman skim, versi FAQ, akta, peraturan dan tarikh warta. Kemas kini kedua-dua bahasa, `reviewed`, `effective`, status dan pautan bagi rekod berkaitan. Jalankan `npm test -- tests/knowledge.test.ts` dari `app/`. Ujian menilai struktur data, hos pautan dan pemisahan tarikh peluasan. Semakan sumber oleh manusia masih diperlukan apabila dasar berubah.
+## 5. Not claimed / deliberately absent
+
+- No contribution percentages, benefit amounts, waiting periods, age caps, section numbers or
+  fines were taken from FAQs or invented.
+- No new programme was added — all 16 ids already existed before this review.
+- Inspection content (Akta 4 vs Akta 800 checks) cites no statutory penalty amounts; the
+  `penguatkuasaan` page confirms inspections exist but this game's inspection flow is an invented
+  educational simulation and is labelled as such in-game.
