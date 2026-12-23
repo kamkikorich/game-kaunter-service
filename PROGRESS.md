@@ -344,3 +344,8 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - Runtime audit: no `fetch`/XHR/WebSocket/EventSource or external hosts in `src`, `index.html` or `dist`; no AI provider names or SDKs. Dialogue is data + FSM only.
   - Wrote `HEALTH_OF_PROJECT.md`, `GAME_DESIGN_V2.md` and `FINAL_RELEASE_REPORT.md` (verdict **CONDITIONAL GO**). Remaining conditions: owner approval to merge/publish, `PHYSICAL_DEVICE_VALIDATION_PENDING` (Reno 11 5G), host real-GPU benchmark, full 30-minute soak, decision on `skbbk-local`.
   - `master`, both public URLs and ChatGPT Sites were not touched.
+
+- [x] **Step 29 — Release: merge to master and GitHub Pages deploy (2026-12-23).**
+  - Updated `.github/workflows/deploy-pages.yml` so the verify job checks only the GitHub Pages release; ChatGPT Sites was intentionally not re-enabled and remains at the old `51fe031` build.
+  - Fast-forwarded `master` in both `game-kaunter-service` and `perkeso-keningau-office-simulator` to `9e42ed1`, pushed; workflow run `51228336413` (build → deploy → verify) succeeded in ~1 minute.
+  - Live URL `https://kamkikorich.github.io/game-kaunter-service/` now serves `game-revision=9e42ed1a6fa443f9b1d94b7b614c11056ba35453` with assets `index-DUZyD7yx.js` / `index-C-RWEogm.css`. `community_check.mjs` run against the live URL passed: hub, 26 days, 6 chapters, day 6 100/100, day 11 inspection travel, day 16 outreach 76/100, campaign unlock to Hari 7, 0 errors.

@@ -74,3 +74,20 @@ permanent browser checks (`community_check.mjs`, `mobile_qa_check.mjs`), PROGRES
    publishes to both public URLs and verifies the `game-revision` meta.
 3. Re-enable nothing on ChatGPT Sites (per directive).
 4. After deploy, run `community_check.mjs` / `mobile_qa_check.mjs` against the public URL with `APP_URL`.
+
+## 6. Deployment record — 2026-12-23
+
+- Merged `feature/world-class-community-simulator` into `master` (fast-forward) in both
+  `kamkikorich/game-kaunter-service` (Pages source) and
+  `kamkikorich/perkeso-keningau-office-simulator`; pushed at `9e42ed1`.
+- GitHub Actions run `51228336413` (build → deploy → verify) completed **success**.
+- `https://kamkikorich.github.io/game-kaunter-service/` serves
+  `game-revision=9e42ed1a6fa443f9b1d94b7b614c11056ba35453`, assets `index-DUZyD7yx.js` /
+  `index-C-RWEogm.css`.
+- `APP_URL=https://kamkikorich.github.io/game-kaunter-service/ node scripts/community_check.mjs`
+  passed with 0 errors: hub, 26 day buttons, 6 chapters, practice day 6 (100/100), day 11
+  inspection travel, day 16 outreach routing (76/100), Day 5 unlock → Hari 7.
+- The workflow verify step now checks only the GitHub Pages URL; ChatGPT Sites was not
+  updated or re-enabled (still `51fe031`).
+- Remaining conditions from §1 are unchanged: physical Reno 11 5G validation, host real-GPU
+  benchmark, full 30-minute soak, decision on `skbbk-local`.
