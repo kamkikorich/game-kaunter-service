@@ -1371,6 +1371,10 @@ function bindOnboarding(): void {
     setTab('shift');
     document.getElementById('tab-btn-shift')?.focus();
   });
+  maybe('help-open-community')?.addEventListener('click', () => {
+    hideOverlay('help');
+    openCommunity();
+  });
   document.getElementById('help-replay-tutorial')?.addEventListener('click', () => {
     hideOverlay('help', false);
     replayTutorial();
@@ -1474,6 +1478,8 @@ function applyLanguageUi(): void {
   setText('help-replay-tutorial', 'replayTutorial');
   setText('help-open-queue', 'queueDemo');
   setText('help-open-shift', 'startShift');
+  const helpCommunity = maybe('help-open-community');
+  if (helpCommunity) helpCommunity.textContent = 'Protect the Community';
   const helpArticles = document.querySelectorAll<HTMLElement>('#help .help-grid article');
   if (helpArticles[0]) {
     const h3 = helpArticles[0].querySelector('h3');

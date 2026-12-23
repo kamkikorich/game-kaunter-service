@@ -327,3 +327,9 @@ The owner reported that the Phase 0 prototype did not feel like a working game. 
   - Added `app/tests/stories.test.ts` (4 tests): complete bilingual fields, valid units/topics, every hub topic covered, days 6–30 resolve, inspection days 11–15 and 28 only, return visits in range, and the listen → route → action → done state machine including internal-office routing and score bounds.
   - Extended `app/scripts/community_check.mjs` with a public outreach day 16 run that asserts the routing stage ("Topik mana perlu dijelaskan?" with 3 choices) finishes at a result screen. Browser run: `{"ok":true,"outreach":"Misi selesai · 76/100","errors":0}`.
   - No story text or scoring rules changed. `npm test` 133 passed / 23 files; production build passed.
+
+- [x] **Step 26 — Milestone E: campaign unlock path verified and in-game entry added (2026-12-23).**
+  - Seeded a local save with Day 5 passed (`perkeso-keningau.campaign.v1` → `day_5: 2`): the hub opened at "Sambung · Hari 6", the briefing showed "Hari 6 · Kempen", a completed day scored 100/100 and persisted `keningau-community-v2` with 1/25 and "Sambung · Hari 7". Follow-up `afterShift` hook keeps shift results in the same community reputation save.
+  - Added a `Protect the Community` button to the help overlay (`#help-open-community`), wired to open the same hub from inside the game, not only from the title screen. Verified via DOM click: help closes and the hub opens with zero errors.
+  - Extended `app/scripts/community_check.mjs` with the Day 5 unlock flow in a separate browser context. Output: `{"ok":true,...,"campaign":"Sambung · Hari 7 →","errors":0}`.
+  - `npm test` 133 passed / 23 files; production build passed. Daily/weekly missions, replay and career stats remain intact; no new virtual currency or real-money hooks.

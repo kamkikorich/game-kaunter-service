@@ -104,5 +104,47 @@ const closed = await page.evaluate(() => ({ open: document.querySelector('#commu
 assert(!closed.open && closed.children === 0, 'dialog did not close cleanly');
 assert(errors.length === 0, `console/page errors: ${errors.slice(0, 3).join(' | ')}`);
 
-console.log(JSON.stringify({ ok: true, days: home.days, chapters: home.chapters, result: result.heading, outreach: outreach, inspector: trip.activity, errors: 0 }));
+// Campaign unlock: Day 5 passed at the counter (seeded local save) opens the 30-day campaign
+// and completing a campaign day advances the saved progress.
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+const page2 = await ctx.newPage();
+const errors2 = [];
+page2.on('pageerror', (e) => errors2.push(String(e)));
+await page2.addInitScript(() => {
+  try {
+    localStorage.setItem('perkeso-keningau.campaign.v1', JSON.stringify({ unlockedDay: 5, dayStars: { day_5: 2 }, coins: 10 }));
+  } catch { /* storage blocked */ }
+});
+await page2.goto(`${base}?intro=1`, { waitUntil: 'domcontentloaded' });
+await page2.waitForFunction(() => window.__OFFICE__?.ready === true, null, { timeout: 180000 });
+await page2.evaluate(() => document.querySelectorAll('#loading').forEach((e) => e.remove()));
+await page2.click('#intro-community-btn');
+await page2.waitForSelector('#community[open]');
+const continueLabel = await page2.evaluate(() => document.querySelector('#community .pc-valley button')?.textContent?.trim() ?? '');
+assert(continueLabel.includes('Hari 6'), `campaign did not unlock day 6 (${continueLabel})`);
+await page2.click('#community [data-day="6"]');
+const mode = await page2.evaluate(() => document.querySelector('#community .pc-sub')?.textContent ?? '');
+assert(mode.includes('Kempen'), `expected campaign mode, got ${mode}`);
+await page2.click('#community [data-go]');
+for (let i = 0; i < 4; i++) {
+  const clicked = await page2.evaluate(() => {
+    const b = document.querySelector('#community [data-answer="listen"], #community [data-answer="act"]');
+    if (!b) return false;
+    b.click();
+    return true;
+  });
+  if (!clicked) break;
+  await page2.waitForTimeout(100);
+}
+await page2.click('#community [data-home]');
+const saved = await page2.evaluate(() => {
+  let scores = 0;
+  try { scores = JSON.parse(localStorage.getItem('keningau-community-v2') || '{}').scores?.length ?? 0; } catch { /* ignore */ }
+  return { scores, hero: document.querySelector('#community .pc-valley button')?.textContent?.trim() ?? '' };
+});
+assert(saved.scores === 1 && saved.hero.includes('Hari 7'), `progression did not advance: ${JSON.stringify(saved)}`);
+assert(errors2.length === 0, `campaign context errors: ${errors2.slice(0, 3).join(' | ')}`);
+await ctx.close();
+
+console.log(JSON.stringify({ ok: true, days: home.days, chapters: home.chapters, result: result.heading, outreach, inspector: trip.activity, campaign: saved.hero, errors: 0 }));
 await browser.close();
