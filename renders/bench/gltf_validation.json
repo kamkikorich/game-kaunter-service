@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-28T17:03:56.474Z",
+  "generatedAt": "2026-12-28T17:44:14.194Z",
   "validator": "gltf-validator",
   "totals": {
-    "files": 22,
+    "files": 23,
     "errors": 0,
-    "warnings": 141
+    "warnings": 149
   },
   "results": [
     {
@@ -35,7 +35,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_man_a.glb",
-      "bytes": 517832,
+      "bytes": 511296,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -49,8 +49,8 @@
         "animationCount": 6,
         "materialCount": 7,
         "drawCallCount": 7,
-        "totalTriangleCount": 11637,
-        "totalVertexCount": 6773,
+        "totalTriangleCount": 11668,
+        "totalVertexCount": 6777,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -61,7 +61,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_man_b.glb",
-      "bytes": 506004,
+      "bytes": 550032,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -75,8 +75,8 @@
         "animationCount": 6,
         "materialCount": 7,
         "drawCallCount": 7,
-        "totalTriangleCount": 10536,
-        "totalVertexCount": 6181,
+        "totalTriangleCount": 10370,
+        "totalVertexCount": 6488,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -130,7 +130,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_woman_a.glb",
-      "bytes": 592932,
+      "bytes": 581164,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -144,8 +144,8 @@
         "animationCount": 6,
         "materialCount": 7,
         "drawCallCount": 7,
-        "totalTriangleCount": 12202,
-        "totalVertexCount": 7882,
+        "totalTriangleCount": 12254,
+        "totalVertexCount": 7917,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -199,7 +199,7 @@
     },
     {
       "file": "assets/gltf/characters/customer_woman_b.glb",
-      "bytes": 610212,
+      "bytes": 599924,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -213,8 +213,8 @@
         "animationCount": 6,
         "materialCount": 7,
         "drawCallCount": 7,
-        "totalTriangleCount": 11637,
-        "totalVertexCount": 7241,
+        "totalTriangleCount": 13897,
+        "totalVertexCount": 8696,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -267,8 +267,83 @@
       ]
     },
     {
+      "file": "assets/gltf/characters/player_coordinator.glb",
+      "bytes": 592704,
+      "validatorVersion": "2.0.0-dev.3.10",
+      "issues": {
+        "errors": 0,
+        "warnings": 8,
+        "infos": 2,
+        "hints": 0
+      },
+      "info": {
+        "version": "2.0",
+        "generator": "glTF-Transform v4.5.1",
+        "animationCount": 6,
+        "materialCount": 9,
+        "drawCallCount": 12,
+        "totalTriangleCount": 14850,
+        "totalVertexCount": 9879,
+        "maxUVs": 1,
+        "maxInfluences": 4,
+        "maxAttributes": 5,
+        "hasSkins": true,
+        "hasMorphTargets": false
+      },
+      "messages": [
+        {
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
+          "severity": 1,
+          "pointer": "/nodes/53"
+        },
+        {
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
+          "severity": 1,
+          "pointer": "/nodes/54"
+        },
+        {
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
+          "severity": 1,
+          "pointer": "/nodes/55"
+        },
+        {
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
+          "severity": 1,
+          "pointer": "/nodes/56"
+        },
+        {
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
+          "severity": 1,
+          "pointer": "/nodes/57"
+        },
+        {
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
+          "severity": 1,
+          "pointer": "/nodes/58"
+        },
+        {
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
+          "severity": 1,
+          "pointer": "/nodes/59"
+        },
+        {
+          "code": "NODE_SKINNED_MESH_LOCAL_TRANSFORMS",
+          "message": "Local transforms will not affect a skinned mesh.",
+          "severity": 1,
+          "pointer": "/nodes/60"
+        }
+      ]
+    },
+    {
       "file": "assets/gltf/characters/staff_adrian.glb",
-      "bytes": 544952,
+      "bytes": 580572,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -282,8 +357,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 10783,
-        "totalVertexCount": 6493,
+        "totalTriangleCount": 10598,
+        "totalVertexCount": 6610,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -294,7 +369,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_alicia.glb",
-      "bytes": 595912,
+      "bytes": 626340,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -308,8 +383,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 11935,
-        "totalVertexCount": 7567,
+        "totalTriangleCount": 12021,
+        "totalVertexCount": 7431,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -369,7 +444,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_amira.glb",
-      "bytes": 644136,
+      "bytes": 597024,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -381,10 +456,10 @@
         "version": "2.0",
         "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
-        "materialCount": 11,
-        "drawCallCount": 11,
-        "totalTriangleCount": 11941,
-        "totalVertexCount": 7568,
+        "materialCount": 9,
+        "drawCallCount": 12,
+        "totalTriangleCount": 14864,
+        "totalVertexCount": 9887,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -444,7 +519,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_azlan.glb",
-      "bytes": 546660,
+      "bytes": 540632,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -458,8 +533,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 11909,
-        "totalVertexCount": 7085,
+        "totalTriangleCount": 11952,
+        "totalVertexCount": 6928,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -519,7 +594,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_daniel.glb",
-      "bytes": 564016,
+      "bytes": 675660,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -531,10 +606,10 @@
         "version": "2.0",
         "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
-        "materialCount": 11,
-        "drawCallCount": 11,
-        "totalTriangleCount": 15806,
-        "totalVertexCount": 9251,
+        "materialCount": 9,
+        "drawCallCount": 12,
+        "totalTriangleCount": 17904,
+        "totalVertexCount": 11186,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -545,7 +620,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_diana.glb",
-      "bytes": 568824,
+      "bytes": 609104,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -557,10 +632,10 @@
         "version": "2.0",
         "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
-        "materialCount": 11,
-        "drawCallCount": 11,
-        "totalTriangleCount": 11919,
-        "totalVertexCount": 7560,
+        "materialCount": 9,
+        "drawCallCount": 12,
+        "totalTriangleCount": 14525,
+        "totalVertexCount": 9005,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -620,7 +695,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_farah.glb",
-      "bytes": 645044,
+      "bytes": 687396,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -632,10 +707,10 @@
         "version": "2.0",
         "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
-        "materialCount": 11,
-        "drawCallCount": 11,
-        "totalTriangleCount": 11930,
-        "totalVertexCount": 7567,
+        "materialCount": 9,
+        "drawCallCount": 12,
+        "totalTriangleCount": 13174,
+        "totalVertexCount": 8379,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -695,7 +770,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_farhan.glb",
-      "bytes": 544020,
+      "bytes": 642432,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -709,8 +784,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 11896,
-        "totalVertexCount": 7083,
+        "totalTriangleCount": 12594,
+        "totalVertexCount": 8264,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -770,7 +845,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_hakim.glb",
-      "bytes": 568664,
+      "bytes": 568112,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -784,8 +859,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 15814,
-        "totalVertexCount": 9252,
+        "totalTriangleCount": 16916,
+        "totalVertexCount": 9673,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -845,7 +920,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_johan.glb",
-      "bytes": 534292,
+      "bytes": 538040,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -857,10 +932,10 @@
         "version": "2.0",
         "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
-        "materialCount": 11,
-        "drawCallCount": 11,
-        "totalTriangleCount": 10817,
-        "totalVertexCount": 6509,
+        "materialCount": 9,
+        "drawCallCount": 12,
+        "totalTriangleCount": 12360,
+        "totalVertexCount": 7143,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -920,7 +995,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_linda.glb",
-      "bytes": 589516,
+      "bytes": 594204,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -932,10 +1007,10 @@
         "version": "2.0",
         "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
-        "materialCount": 11,
-        "drawCallCount": 11,
-        "totalTriangleCount": 11929,
-        "totalVertexCount": 7567,
+        "materialCount": 9,
+        "drawCallCount": 12,
+        "totalTriangleCount": 14791,
+        "totalVertexCount": 9859,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -995,7 +1070,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_marina.glb",
-      "bytes": 590236,
+      "bytes": 595264,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1007,10 +1082,10 @@
         "version": "2.0",
         "generator": "glTF-Transform v4.5.1",
         "animationCount": 6,
-        "materialCount": 11,
-        "drawCallCount": 11,
-        "totalTriangleCount": 11921,
-        "totalVertexCount": 7558,
+        "materialCount": 9,
+        "drawCallCount": 12,
+        "totalTriangleCount": 12273,
+        "totalVertexCount": 7567,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1070,7 +1145,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_melissa.glb",
-      "bytes": 629516,
+      "bytes": 666276,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1084,8 +1159,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 11928,
-        "totalVertexCount": 7562,
+        "totalTriangleCount": 12802,
+        "totalVertexCount": 8162,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1145,7 +1220,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_nadia.glb",
-      "bytes": 586092,
+      "bytes": 630312,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1159,8 +1234,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 11947,
-        "totalVertexCount": 7574,
+        "totalTriangleCount": 14302,
+        "totalVertexCount": 8881,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1220,7 +1295,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_natasha.glb",
-      "bytes": 619456,
+      "bytes": 590068,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1234,8 +1309,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 11939,
-        "totalVertexCount": 7566,
+        "totalTriangleCount": 12514,
+        "totalVertexCount": 8047,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1295,7 +1370,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_rahman.glb",
-      "bytes": 527224,
+      "bytes": 661984,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1309,8 +1384,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 10823,
-        "totalVertexCount": 6507,
+        "totalTriangleCount": 12514,
+        "totalVertexCount": 8237,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,
@@ -1370,7 +1445,7 @@
     },
     {
       "file": "assets/gltf/characters/staff_rizal.glb",
-      "bytes": 542900,
+      "bytes": 571168,
       "validatorVersion": "2.0.0-dev.3.10",
       "issues": {
         "errors": 0,
@@ -1384,8 +1459,8 @@
         "animationCount": 6,
         "materialCount": 11,
         "drawCallCount": 11,
-        "totalTriangleCount": 11921,
-        "totalVertexCount": 7090,
+        "totalTriangleCount": 10647,
+        "totalVertexCount": 6627,
         "maxUVs": 1,
         "maxInfluences": 4,
         "maxAttributes": 5,

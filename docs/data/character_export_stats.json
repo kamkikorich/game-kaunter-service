@@ -1,8 +1,8 @@
 [
   {
     "id": "staff_diana",
-    "bytes": 1706828,
-    "triangles": 21626,
+    "bytes": 2080632,
+    "triangles": 28264,
     "meshes": 8,
     "materials": [
       [
@@ -22,11 +22,15 @@
         "OPAQUE"
       ],
       [
+        "square_navy_frames",
+        "OPAQUE"
+      ],
+      [
         "Human.body",
         "OPAQUE"
       ],
       [
-        "Human.bob02",
+        "Human.bob01",
         "BLEND"
       ],
       [
@@ -63,12 +67,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 9.8
+    "seconds": 5.7
   },
   {
     "id": "staff_adrian",
-    "bytes": 1697608,
-    "triangles": 20672,
+    "bytes": 1788156,
+    "triangles": 19912,
     "meshes": 8,
     "materials": [
       [
@@ -92,7 +96,7 @@
         "OPAQUE"
       ],
       [
-        "Human.short03",
+        "Human.short04",
         "BLEND"
       ],
       [
@@ -129,12 +133,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 7.5
+    "seconds": 5.6
   },
   {
     "id": "staff_farhan",
-    "bytes": 1745044,
-    "triangles": 22094,
+    "bytes": 2002108,
+    "triangles": 22548,
     "meshes": 8,
     "materials": [
       [
@@ -158,6 +162,76 @@
         "OPAQUE"
       ],
       [
+        "Human.short01",
+        "BLEND"
+      ],
+      [
+        "Human.eyebrow001",
+        "BLEND"
+      ],
+      [
+        "Human.eyelashes01",
+        "BLEND"
+      ],
+      [
+        "Human.low-poly",
+        "OPAQUE"
+      ],
+      [
+        "Human.male_casualsuit03",
+        "OPAQUE"
+      ],
+      [
+        "shoe_formal",
+        "OPAQUE"
+      ]
+    ],
+    "animations": [
+      "Idle",
+      "Serve",
+      "SitIdle",
+      "SitType",
+      "Talk",
+      "Walk"
+    ],
+    "skins": [
+      53
+    ],
+    "images": 7,
+    "textures": 7,
+    "seconds": 5.6
+  },
+  {
+    "id": "staff_johan",
+    "bytes": 1735904,
+    "triangles": 22566,
+    "meshes": 8,
+    "materials": [
+      [
+        "staff_johan_lanyard",
+        "OPAQUE"
+      ],
+      [
+        "staff_johan_clipmat",
+        "OPAQUE"
+      ],
+      [
+        "staff_johan_badge_back",
+        "OPAQUE"
+      ],
+      [
+        "staff_johan_badge",
+        "OPAQUE"
+      ],
+      [
+        "square_navy_frames",
+        "OPAQUE"
+      ],
+      [
+        "Human.body",
+        "OPAQUE"
+      ],
+      [
         "Human.short02",
         "BLEND"
       ],
@@ -195,78 +269,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 6.9
-  },
-  {
-    "id": "staff_johan",
-    "bytes": 1679064,
-    "triangles": 20672,
-    "meshes": 8,
-    "materials": [
-      [
-        "staff_johan_lanyard",
-        "OPAQUE"
-      ],
-      [
-        "staff_johan_clipmat",
-        "OPAQUE"
-      ],
-      [
-        "staff_johan_badge_back",
-        "OPAQUE"
-      ],
-      [
-        "staff_johan_badge",
-        "OPAQUE"
-      ],
-      [
-        "Human.body",
-        "OPAQUE"
-      ],
-      [
-        "Human.short03",
-        "BLEND"
-      ],
-      [
-        "Human.eyebrow001",
-        "BLEND"
-      ],
-      [
-        "Human.eyelashes01",
-        "BLEND"
-      ],
-      [
-        "Human.low-poly",
-        "OPAQUE"
-      ],
-      [
-        "Human.male_casualsuit03",
-        "OPAQUE"
-      ],
-      [
-        "shoe_formal",
-        "OPAQUE"
-      ]
-    ],
-    "animations": [
-      "Idle",
-      "Serve",
-      "SitIdle",
-      "SitType",
-      "Talk",
-      "Walk"
-    ],
-    "skins": [
-      53
-    ],
-    "images": 7,
-    "textures": 7,
-    "seconds": 5.9
+    "seconds": 5.7
   },
   {
     "id": "staff_rizal",
-    "bytes": 1745140,
-    "triangles": 22094,
+    "bytes": 1774024,
+    "triangles": 19916,
     "meshes": 8,
     "materials": [
       [
@@ -290,7 +298,7 @@
         "OPAQUE"
       ],
       [
-        "Human.short02",
+        "Human.short04",
         "BLEND"
       ],
       [
@@ -327,12 +335,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 6.1
+    "seconds": 5.6
   },
   {
     "id": "staff_daniel",
-    "bytes": 1982868,
-    "triangles": 30652,
+    "bytes": 2313372,
+    "triangles": 32852,
     "meshes": 8,
     "materials": [
       [
@@ -352,11 +360,15 @@
         "OPAQUE"
       ],
       [
+        "round_bronze_frames",
+        "OPAQUE"
+      ],
+      [
         "Human.body",
         "OPAQUE"
       ],
       [
-        "Human.short03",
+        "Human.short01",
         "BLEND"
       ],
       [
@@ -393,12 +405,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 6.5
+    "seconds": 5.8
   },
   {
     "id": "staff_melissa",
-    "bytes": 1819476,
-    "triangles": 21626,
+    "bytes": 2067744,
+    "triangles": 24870,
     "meshes": 8,
     "materials": [
       [
@@ -422,7 +434,7 @@
         "OPAQUE"
       ],
       [
-        "Human.bob02",
+        "Human.ponytail01",
         "BLEND"
       ],
       [
@@ -459,12 +471,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 7.0
+    "seconds": 5.6
   },
   {
     "id": "staff_nadia",
-    "bytes": 1738548,
-    "triangles": 21626,
+    "bytes": 2113832,
+    "triangles": 28144,
     "meshes": 8,
     "materials": [
       [
@@ -488,7 +500,7 @@
         "OPAQUE"
       ],
       [
-        "Human.bob02",
+        "Human.bob01",
         "BLEND"
       ],
       [
@@ -525,12 +537,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 9.2
+    "seconds": 5.8
   },
   {
     "id": "staff_amira",
-    "bytes": 1852936,
-    "triangles": 21626,
+    "bytes": 2015492,
+    "triangles": 25492,
     "meshes": 8,
     "materials": [
       [
@@ -550,11 +562,15 @@
         "OPAQUE"
       ],
       [
+        "round_bronze_frames",
+        "OPAQUE"
+      ],
+      [
         "Human.body",
         "OPAQUE"
       ],
       [
-        "Human.bob02",
+        "Human.braid01",
         "BLEND"
       ],
       [
@@ -591,12 +607,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 10.7
+    "seconds": 5.7
   },
   {
     "id": "staff_farah",
-    "bytes": 1855652,
-    "triangles": 21626,
+    "bytes": 2113048,
+    "triangles": 25186,
     "meshes": 8,
     "materials": [
       [
@@ -616,11 +632,15 @@
         "OPAQUE"
       ],
       [
+        "square_navy_frames",
+        "OPAQUE"
+      ],
+      [
         "Human.body",
         "OPAQUE"
       ],
       [
-        "Human.bob02",
+        "Human.ponytail01",
         "BLEND"
       ],
       [
@@ -657,12 +677,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 6.2
+    "seconds": 5.8
   },
   {
     "id": "staff_azlan",
-    "bytes": 1756500,
-    "triangles": 22094,
+    "bytes": 1745312,
+    "triangles": 22214,
     "meshes": 8,
     "materials": [
       [
@@ -727,8 +747,8 @@
   },
   {
     "id": "staff_natasha",
-    "bytes": 1784412,
-    "triangles": 21626,
+    "bytes": 1916332,
+    "triangles": 23686,
     "meshes": 8,
     "materials": [
       [
@@ -752,7 +772,7 @@
         "OPAQUE"
       ],
       [
-        "Human.bob02",
+        "Human.long01",
         "BLEND"
       ],
       [
@@ -789,12 +809,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 6.3
+    "seconds": 6.0
   },
   {
     "id": "staff_alicia",
-    "bytes": 1778056,
-    "triangles": 21626,
+    "bytes": 1828584,
+    "triangles": 21938,
     "meshes": 8,
     "materials": [
       [
@@ -855,12 +875,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 6.9
+    "seconds": 4.9
   },
   {
     "id": "staff_hakim",
-    "bytes": 2008380,
-    "triangles": 30652,
+    "bytes": 2039784,
+    "triangles": 32162,
     "meshes": 8,
     "materials": [
       [
@@ -884,7 +904,7 @@
         "OPAQUE"
       ],
       [
-        "Human.short03",
+        "Human.short02",
         "BLEND"
       ],
       [
@@ -921,12 +941,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 5.7
+    "seconds": 5.9
   },
   {
     "id": "staff_linda",
-    "bytes": 1749320,
-    "triangles": 21626,
+    "bytes": 1992536,
+    "triangles": 25304,
     "meshes": 8,
     "materials": [
       [
@@ -946,11 +966,15 @@
         "OPAQUE"
       ],
       [
+        "square_navy_frames",
+        "OPAQUE"
+      ],
+      [
         "Human.body",
         "OPAQUE"
       ],
       [
-        "Human.bob02",
+        "Human.braid01",
         "BLEND"
       ],
       [
@@ -987,12 +1011,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 5.8
+    "seconds": 5.6
   },
   {
     "id": "staff_marina",
-    "bytes": 1761444,
-    "triangles": 21626,
+    "bytes": 1776232,
+    "triangles": 22034,
     "meshes": 8,
     "materials": [
       [
@@ -1012,6 +1036,10 @@
         "OPAQUE"
       ],
       [
+        "round_bronze_frames",
+        "OPAQUE"
+      ],
+      [
         "Human.body",
         "OPAQUE"
       ],
@@ -1053,12 +1081,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 5.7
+    "seconds": 4.7
   },
   {
     "id": "staff_rahman",
-    "bytes": 1656876,
-    "triangles": 20672,
+    "bytes": 2065996,
+    "triangles": 22540,
     "meshes": 8,
     "materials": [
       [
@@ -1082,7 +1110,7 @@
         "OPAQUE"
       ],
       [
-        "Human.short03",
+        "Human.short01",
         "BLEND"
       ],
       [
@@ -1119,12 +1147,12 @@
     ],
     "images": 7,
     "textures": 7,
-    "seconds": 6.9
+    "seconds": 5.9
   },
   {
     "id": "customer_woman_a",
-    "bytes": 1910420,
-    "triangles": 23156,
+    "bytes": 1914384,
+    "triangles": 23268,
     "meshes": 7,
     "materials": [
       [
@@ -1169,12 +1197,12 @@
     ],
     "images": 6,
     "textures": 6,
-    "seconds": 7.8
+    "seconds": 5.5
   },
   {
     "id": "customer_man_a",
-    "bytes": 1710392,
-    "triangles": 21764,
+    "bytes": 1693532,
+    "triangles": 21792,
     "meshes": 7,
     "materials": [
       [
@@ -1219,12 +1247,12 @@
     ],
     "images": 6,
     "textures": 6,
-    "seconds": 5.6
+    "seconds": 5.9
   },
   {
     "id": "customer_woman_b",
-    "bytes": 1794736,
-    "triangles": 21296,
+    "bytes": 2056348,
+    "triangles": 27490,
     "meshes": 7,
     "materials": [
       [
@@ -1232,7 +1260,7 @@
         "OPAQUE"
       ],
       [
-        "Human.bob02",
+        "Human.bob01",
         "BLEND"
       ],
       [
@@ -1269,12 +1297,12 @@
     ],
     "images": 6,
     "textures": 6,
-    "seconds": 5.5
+    "seconds": 5.7
   },
   {
     "id": "customer_man_b",
-    "bytes": 1632632,
-    "triangles": 20342,
+    "bytes": 1744936,
+    "triangles": 19502,
     "meshes": 7,
     "materials": [
       [
@@ -1282,7 +1310,7 @@
         "OPAQUE"
       ],
       [
-        "Human.short03",
+        "Human.short04",
         "BLEND"
       ],
       [
@@ -1319,6 +1347,76 @@
     ],
     "images": 6,
     "textures": 6,
-    "seconds": 5.4
+    "seconds": 5.8
+  },
+  {
+    "id": "player_coordinator",
+    "bytes": 2003692,
+    "triangles": 25488,
+    "meshes": 8,
+    "materials": [
+      [
+        "player_coordinator_lanyard",
+        "OPAQUE"
+      ],
+      [
+        "player_coordinator_clipmat",
+        "OPAQUE"
+      ],
+      [
+        "player_coordinator_badge_back",
+        "OPAQUE"
+      ],
+      [
+        "player_coordinator_badge",
+        "OPAQUE"
+      ],
+      [
+        "round_bronze_frames",
+        "OPAQUE"
+      ],
+      [
+        "Human.body",
+        "OPAQUE"
+      ],
+      [
+        "Human.braid01",
+        "BLEND"
+      ],
+      [
+        "Human.eyebrow001",
+        "BLEND"
+      ],
+      [
+        "Human.eyelashes01",
+        "BLEND"
+      ],
+      [
+        "Human.low-poly",
+        "OPAQUE"
+      ],
+      [
+        "Human.female_elegantsuit01",
+        "OPAQUE"
+      ],
+      [
+        "shoe_formal",
+        "OPAQUE"
+      ]
+    ],
+    "animations": [
+      "Idle",
+      "Serve",
+      "SitIdle",
+      "SitType",
+      "Talk",
+      "Walk"
+    ],
+    "skins": [
+      53
+    ],
+    "images": 7,
+    "textures": 7,
+    "seconds": 5.5
   }
 ]

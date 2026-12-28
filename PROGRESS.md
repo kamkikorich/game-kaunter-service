@@ -7,6 +7,13 @@
 
 ---
 
+## 2026-12-29 — Distinct character designs
+
+- Recast the 17 staff and four guest prototypes with individually authored facial proportions, a broader range of hair silhouettes, selected glasses and more varied clothing.
+- Added a dedicated player coordinator model. Cast and file review now use lightweight portraits rendered from the corresponding in-game models.
+- Compared the previous GLBs with the re-exports and retained their original node order, six clips and animation channels. The 22 compressed character models total 13.21 MB. [Staff comparison](docs/visual-reference/cast-variety/staff-before-after.webp)
+- The 180-second queue replay, touch file handoff, all four quality presets and the 152-test suite passed. The High Busy sample at 1440×900 reported 28.44 fps and 50 ms p95 on the AMD integrated GPU. The 22 portraits add 59.9 kB.
+
 ## 2026-12-29 — Staff ID lanyard fit
 
 - Fixed the strap that crossed the Shift coordinator's cheek. The staff lanyards now start at each rig's collar and follow the clothing. The ID cards sit on the chest.

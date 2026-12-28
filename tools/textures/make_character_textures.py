@@ -151,6 +151,7 @@ def build_badges():
         'staff_linda':('Linda C.','KERANI AKAUN','AK-15'),
         'staff_marina':('Marina D.','KERANI KANAN','AD-16'),
         'staff_rahman':('Rahman S.','PEMBANTU AM','PT-17'),
+        'player_coordinator':('Penyelaras','PENYELARAS LOBI','SY-00'),
     }
     # remove obsolete badges from earlier iterations
     for old in outdir.glob('*.png'):
@@ -184,6 +185,9 @@ def main():
     recolor_female_suit(C/'female_elegantsuit01/female_elegantsuit01_diffuse.png','#E7DDCB','#F7F0E4','#1E3659','f_suit_cream.jpg',12)
     recolor_female_suit(C/'female_elegantsuit01/female_elegantsuit01_diffuse.png','#2A626C','#4E8C94','#25303E','f_suit_teal.jpg',13)
     recolor_female_suit(C/'female_elegantsuit01/female_elegantsuit01_diffuse.png','#BBD0E0','#D9E7F1','#223449','f_suit_lightblue.jpg',14)
+    recolor_female_suit(C/'female_elegantsuit01/female_elegantsuit01_diffuse.png','#624058','#9A687E','#312B43','f_suit_plum.jpg',15)
+    recolor_female_suit(C/'female_elegantsuit01/female_elegantsuit01_diffuse.png','#9F5848','#CF8C74','#3D3337','f_suit_rust.jpg',16)
+    recolor_female_suit(C/'female_elegantsuit01/female_elegantsuit01_diffuse.png','#445B70','#8196A9','#2D394C','f_suit_slate.jpg',17)
     # Male suits
     recolor_suit(C/'male_elegantsuit01/male_elegantsuit01_diffuse.png','#1E3354','#F1F2ED','#3F78AC','m_suit_navy.jpg',21)
     recolor_suit(C/'male_elegantsuit01/male_elegantsuit01_diffuse.png','#2A2E35','#DDE7F0','#7A2C34','m_suit_charcoal.jpg',22)
@@ -194,11 +198,20 @@ def main():
     recolor_two_piece(src03,'#E1D5C1','#2D323A','m_shirt_cream.jpg',32,top_sigma=18,top_lo=0.86,top_hi=1.12)
     recolor_two_piece(src03,'#8D7865','#2A2B2E','m_shirt_taupe.jpg',33,top_sigma=18,top_lo=0.86,top_hi=1.12)
     recolor_two_piece(src03,'#C9D8CE','#26303A','m_shirt_mint.jpg',34,top_sigma=18,top_lo=0.86,top_hi=1.12)
+    recolor_two_piece(src03,'#67788E','#26303A','m_shirt_slate.jpg',35)
+    recolor_two_piece(src03,'#7E957B','#343934','m_shirt_sage.jpg',36)
     # Note: the CC0 short-sleeve casual T-shirt assets contained a stock chest graphic that survived
     # recolouring, so the customer cast uses clean office-casual blazer/shirt outfits instead.
     # Those T-shirt textures are intentionally not generated or used.
     # Hair tones
     H=MPFB_DATA/'hair'
+    for asset, color, name in [
+        ('bob01', '#302421', 'hair_bob01_espresso.png'),
+        ('bob01', '#494246', 'hair_bob01_ash.png'),
+        ('braid01', '#221B19', 'hair_braid01_espresso.png'),
+        ('short01', '#615A54', 'hair_short01_salt.png'),
+    ]:
+        recolor_hair(H/asset/f'{asset}_diffuse.png', color, name)
     # Each hair mesh uses its own UV atlas; never share a recoloured hair atlas between styles.
     for src_name,base,out in [('short04/short04_diffuse.png','#211A17','hair_short04_black.png'),('ponytail01/ponytail01_diffuse.png','#2A1D18','hair_ponytail_espresso.png'),('long01/long01_diffuse.png','#33231C','hair_long01_espresso.png'),('short02/short02_diffuse.png','#24201D','hair_short02_black.png'),('short03/short03_diffuse.png','#2B211B','hair_short03_black.png'),('short01/short01_diffuse.png','#201C1A','hair_short01_black.png'),('bob02/bob02_diffuse.png','#2A211D','hair_bob_brown.png'),('bob02/bob02_diffuse.png','#151211','hair_bob_dark.png')]:
         if (H/src_name).exists(): recolor_hair(H/src_name, base, out)

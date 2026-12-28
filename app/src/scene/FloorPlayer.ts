@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { instantiateCharacter, type CharacterLibrary, type ActorRig } from './CharacterLibrary';
 import { NavGrid, type Vec2 } from './navGrid';
 import type { PublicNavPlan } from './publicNav';
+import { COORDINATOR_ARCHETYPE } from '../data/roster';
 
 export type Destination = { kind: 'floor' } | { kind: 'collect'; ticketId: string } | { kind: 'deliver'; counterId: string };
 
@@ -34,7 +35,7 @@ export class FloorPlayer {
 
   constructor(library: CharacterLibrary, nav: PublicNavPlan, scene: THREE.Scene) {
     this.paths = lobbyPaths(nav);
-    this.rig = instantiateCharacter(library.get('staff_adrian')!);
+    this.rig = instantiateCharacter(library.get(COORDINATOR_ARCHETYPE)!);
     this.rig.container.name = 'floor_coordinator';
     this.hand = this.rig.container.getObjectByName('hand_r')!;
     const cover = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.26, 0.35),

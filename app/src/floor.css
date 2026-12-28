@@ -139,7 +139,7 @@
   font-weight:700;
 }
 .paper-head, #paper-thanks { display:flex; align-items:center; gap:10px; }
-#paper-face, #paper-thanks svg {
+#paper-face, #paper-thanks img {
   width:48px;
   height:48px;
   flex:none;
@@ -147,7 +147,7 @@
   overflow:hidden;
   background:linear-gradient(160deg,#ffe7aa,#eca553);
 }
-#paper-face svg { display:block; }
+#paper-face img { display:block; width:100%; height:100%; object-fit:cover; }
 #paper-title { font-size:11px; color:#ffe1a2; text-transform:uppercase; letter-spacing:.065em; }
 #paper-fiction { font-size:10px; color:#bdd6e9; margin-left:8px; }
 #paper-line { margin-top:2px; }
@@ -183,7 +183,7 @@
 }
 #paper-tray button:disabled:after { content:'✓';color:#13553a; }
 #paper-thanks { grid-column:1/-1; padding:1px 4px; text-align:left; }
-#paper-thanks svg { width:34px; height:34px; background:#85e5cc; }
+#paper-thanks img { width:34px; height:34px; background:#85e5cc; object-fit:cover; }
 #paper-thanks b { margin-left:auto; color:#8ff1d6; border:1.5px solid; padding:2px 5px; border-radius:4px; rotate:-5deg; text-transform:uppercase; font-size:10px; }
 .app:has(#floor-play:not([hidden]) #papers:not([hidden])) :is(.shift-moment-toast,.call-banner,.speech-layer,.shift-hud,#qms-board,#qms-reply,.fx-layer) { display:none !important; }
 @media (max-height:650px) {
@@ -201,7 +201,7 @@
   #paper-tray strong { font-size:16px; }
   #paper-tray small { font-size:9px; }
   #paper-thanks {font-size:11px;}
-  #paper-thanks svg { width:24px; height:24px; }
+  #paper-thanks img { width:24px; height:24px; }
   .app:has(:is(#quick-task,#qms-case,#shift-moment):not([hidden])) #paper-thanks { display:none; }
 }
 @media (prefers-reduced-motion:no-preference) {

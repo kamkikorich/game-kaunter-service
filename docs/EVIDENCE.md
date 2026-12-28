@@ -36,8 +36,9 @@ Notes:
 
 | Output | Details |
 | --- | --- |
-| [renders/characters/staff_prototypes_17.png](../renders/characters/staff_prototypes_17.png) | 2398×2196 roster board: all 17 front-row staff cards with names, roles, synthetic badges and placement; summary counts (9 female, 8 male, 1 manager, 2 counter staff, 14 pod desks). |
-| [renders/characters/customer_prototypes_4.png](../renders/characters/customer_prototypes_4.png) | 1798×989 board: Tetamu A–D in office-casual blazer/shirt outfits (no lanyards, no stock T-shirt graphics). |
+| [Staff portraits](../renders/characters/staff_prototypes_17.png) | All 17 staff in the revised cast with their fictional names and roles. |
+| [Guest portraits](../renders/characters/customer_prototypes_4.png) | The four recurring guest appearances rendered from the current runtime models. |
+| [Character comparison](visual-reference/cast-variety/staff-before-after.webp) | Matched views of six staff before and after the redesign. |
 | [renders/characters/animation_storyboard.png](../renders/characters/animation_storyboard.png) | 1800×1000 six-frame storyboard: Idle, Walk, SitIdle, SitType, Talk, Serve with durations and one-line descriptions, exported clip names. |
 | `renders/characters/cards/*.png` | 21 individual 420×600 studio cards used to compose the boards (one per staff/customer GLB); `cards/timings.json` lists per-card render seconds. |
 | Character regeneration log | `../.tools/cache/generate_all.log` (outside repo) records 21 successful `DONE` lines (178 s), plus harmless missing-thumbnail-cache and MeshOptimizer notices. |

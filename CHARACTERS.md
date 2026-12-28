@@ -1,10 +1,10 @@
 # Characters — PERKESO Keningau 3D Office Simulator
 
-- **Version:** Phase 0 · 2026-12-19
-- **Status:** 21 reusable rigged GLB prototypes (17 staff + 4 customers), each with 6 animation clips.
+- **Version:** Cast redesign · 2026-12-29
+- **Status:** 22 reusable rigged GLBs (17 staff, 4 guest designs and the player coordinator), each with 6 animation clips.
 - **Fiction notice:** Every name, face, badge, role detail and body is synthetic. No real person is depicted or referenced.
 
-Character board: [renders/characters/staff_prototypes_17.png](renders/characters/staff_prototypes_17.png) · [renders/characters/customer_prototypes_4.png](renders/characters/customer_prototypes_4.png) · animation sheet: [renders/characters/animation_storyboard.png](renders/characters/animation_storyboard.png)
+[Staff portraits](renders/characters/staff_prototypes_17.png) · [Guest portraits](renders/characters/customer_prototypes_4.png) · [Player coordinator](docs/visual-reference/cast-variety/coordinator.webp) · [Before and after](docs/visual-reference/cast-variety/staff-before-after.webp)
 
 ---
 
@@ -58,12 +58,12 @@ The brief requires 9 female and 8 male staff, with one officer and one clerk on 
 
 | ID | Display label | Sex | Age macro | Hair | Outfit (recoloured original diffuse) | Shoes | Scale |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `customer_woman_a` | Tetamu A | F | younger | `long01` espresso | Light-blue blazer + skirt suit (office-casual) | Light sneakers | 0.970 |
-| `customer_man_a` | Tetamu B | M | mid | `short02` black | Light-blue striped shirt + charcoal trousers | Light sneakers | 1.000 |
-| `customer_woman_b` | Tetamu C | F | older | `bob02` dark | Cream blazer + skirt suit (office-casual) | Light sneakers | 0.940 |
-| `customer_man_b` | Tetamu D | M | younger | `short03` black | Taupe striped shirt + dark trousers | Light sneakers | 0.980 |
+| `customer_woman_a` | Tetamu A | F | younger | `long01` espresso | Rust blazer and skirt | Light sneakers | 0.970 |
+| `customer_man_a` | Tetamu B | M | mid | `short02` black | Sage shirt and charcoal trousers | Light sneakers | 1.000 |
+| `customer_woman_b` | Tetamu C | F | older | `bob01` ash | Slate blazer and skirt | Light sneakers | 0.940 |
+| `customer_man_b` | Tetamu D | M | younger | `short04` black | Cream shirt and dark trousers | Light sneakers | 0.980 |
 
-The 3D guest system reuses these four prototypes with random seeded variant selection and per-actor scale/offset, so a busy queue of 20+ guests remains visually varied enough for Phase 0. They have no badges or lanyards and wear office-casual visitor clothing. They are generic synthetic guests, not representations of any real group.
+The 3D guest system selects one of the four fictional designs by ticket sequence. The file review portrait uses the same selection as the actor. Guests wear office-casual clothing and sneakers.
 
 *Design note:* the CC0 casual T-shirt assets contained a source graphic that survived simple texture recolouring (and the two-tone top/trouser UV islands needed a more careful mask). For Phase 0 the customers were switched to clean blazer/shirt outfits; the T-shirt recolour experiments were removed from the texture generator and asset set. A future phase can re-add logo-free casual tees after a proper UV-island retexture.
 
@@ -75,10 +75,9 @@ The 3D guest system reuses these four prototypes with random seeded variant sele
 - **Original work:** all colour grading and recolouring, the employee uniform textures (navy, cream, light blue, teal, mint, pink, light blue shirt variants), hair colour variants, synthetic ID badge textures and geometry (17 unique badges), lanyard geometry, original procedural animation clips, eye texture simplification, shoe simplification, character naming/roster, and all six animation clips.
 - **Style:** semi-realistic, friendly, warm professional. Natural adult proportions, mostly South-East Asian skin/hair palettes. Women wear blazer/skirt suits with blouse-style tops; men wear striped/casual shirts (Daniel/Hakim in navy/steel suits), long trousers and dark formal shoes. Guests wear office-casual suits/shirts with light sneakers and no lanyard. MPFB's "short sleeve"/"long sleeve"/"skirt"/"suit" garment masks are used; the V-neck keep-strip and a custom keep mask avoid skin showing through.
 - **Hair and textures:** each hair mesh has its own UV atlas; `tools/textures/make_character_textures.py` now generates a recoloured atlas per style (`hair_short01_black`, `hair_short02_black`, `hair_short03_black`, `hair_short04_black`, `hair_long01_espresso`, `hair_ponytail_espresso`, plus brown/dark bob variants) and `char_specs.py` maps each style to its correct texture. Sharing one `hair_black.png` across different crops previously caused bald patches in Phase 0 and was fixed before final evidence.
-- **Clean-up for real-time web use:** no teeth/tongue meshes, eyes replaced with a single 256 px brown iris texture, hair 512 px PNG with alpha blend/clamped in Three, clothing textures 1024 px JPEG, material count normalised, shoes simplified to dark formal/sneaker materials, normal maps dropped from clothing. Badges are 512×320 PNGs and remain legible on the chest. Hair uses `bob02` (women), `short03`/`short02` (men), `long01` (customer A).
-- **Unique staff identity:** each staff member gets at least their own badge, role/name data, outfit colour, skin tone, hair colour/haircut variant, macro age/weight/muscle/proportion and height scale. Body shapes remain relatively close because they share the same base topology and macros.
-
-**Important honesty note:** this is a *semi-realistic procedural prototype* set, not AAA scanned/face-rigged humans. Faces are somewhat generic across the cast; there are no facial expressions, blinking, lip-sync, hijab, glasses, child/elderly extremes or wheelchair users yet. Hair is the stock MPFB cap mesh with a side-swept fringe that can cover one eye; a songkok accessory was trialled and removed for Phase 0 because the cap did not sit correctly after animation. These are documented Phase 1+ improvements.
+- **Real-time web use:** hair uses style-specific alpha textures, eyes share a 256 px brown iris texture, and the runtime GLBs use WebP and meshopt. ID badges lie against the chest. The expanded hair library includes short, bob, tied, braided and long styles.
+- **Recognisable silhouettes:** the 17 staff combine individual face profiles, multiple haircuts, selected eyewear and outfit colours. The coordinator uses a separate model with a braid, round frames and a role badge. Authoring values are in `tools/blender/char_specs.py`.
+- **Matching portraits:** the Cast list and file review use 160 px WebP portraits rendered from the same GLBs as the game. Titles and facial reactions stay in the surrounding dialogue text.
 
 ---
 
@@ -118,9 +117,9 @@ Authored procedurally in Blender by `tools/blender/char_animations.py` using FK 
 
 ---
 
-## 6. Asset statistics (final export)
+## 6. Asset statistics
 
-Source of truth: `docs/data/character_export_stats.json` and `renders/bench/gltf_validation.json`.
+The current raw export statistics are in `docs/data/character_export_stats.json`. The current runtime validation report is `renders/bench/gltf_validation.json`. The table records the Phase 0 baseline.
 
 | Metric | Staff (17) | Customers (4) | All (21) |
 | --- | --- | --- | --- |

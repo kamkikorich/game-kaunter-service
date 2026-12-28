@@ -109,7 +109,7 @@ def get_weights(base):
     return out
 
 
-def build_visibility_mask(base, mode: str):
+def build_visibility_mask(base, rig, mode: str):
     """Hide body faces under clothing while keeping realistically exposed skin.
 
     Modes: suit, long_sleeve, skirt, short_sleeve, short_sleeve_skirt.
@@ -119,9 +119,10 @@ def build_visibility_mask(base, mode: str):
     # geometry-aware mask of our own for garments that fit loosely on some body shapes.
     w = get_weights(base)
     keep_idx = []
+    neck_base = rig.data.bones["neck_01"].head_local.z
     for v in base.data.vertices:
         d = w[v.index]
-        z = (base.matrix_world @ v.co).z
+        p = base.matrix_world @ v.co
         g = lambda n: d.get(n, 0.0)
         head_keep = g("head") > 0.22 or g("neck_01") > 0.22
         hand_keep = (g("hand_l") + g("hand_r")) > 0.22
@@ -130,15 +131,12 @@ def build_visibility_mask(base, mode: str):
         if mode.startswith("short_sleeve"):
             keep = keep or forearm_keep
         if mode in ("skirt", "short_sleeve_skirt"):
-            keep = keep or z < 0.62
-        # keep a narrow neck column and the modest V-neckline even if weights are blended
-        px = (base.matrix_world @ v.co).x
-        if z > 1.415 and abs(px) < 0.085:
+            keep = keep or p.z < 0.62
+        # The front of the collar needs a continuous skin surface on short and tall rigs.
+        below_neck = neck_base - p.z
+        neckline = max(0.045, 0.088 - max(0, below_neck) * 0.25)
+        if below_neck < 0.16 and p.y < -0.025 and abs(p.x) < neckline:
             keep = True
-        if 1.285 < z <= 1.415:
-            half = 0.012 + (z - 1.285) * (0.050 / 0.130)
-            if abs(px) < half:
-                keep = True
         if keep:
             keep_idx.append(v.index)
     vg = base.vertex_groups.get("Visibility_Keep") or base.vertex_groups.new(name="Visibility_Keep")
@@ -286,8 +284,51 @@ def fit_chest_accessories(base, outfit, rig):
     return straps, clip_z, depth(0, clip_z) - 0.009, w, h, center, plate_depth
 
 
+def make_frames(base, rig, spec):
+    """Fit lightweight open eyewear rims to the character's fitted eyes."""
+    eyes = find_child(base, 'low-poly.mhclo')
+    if eyes is None:
+        return None
+    to_rig = rig.matrix_world.inverted() @ eyes.matrix_world
+    points = [to_rig @ v.co for v in eyes.data.vertices]
+    right = [v for v in points if v.x > 0]
+    if not right:
+        return None
+    cx = (max(v.x for v in right) + min(v.x for v in right)) * 0.5
+    z = (max(v.z for v in right) + min(v.z for v in right)) * 0.5 - 0.001
+    y = min(v.y for v in points) - 0.010
+    round_frames = spec['frames'] == 'round'
+    power = 1.0 if round_frames else 0.54
+    rx, rz = min(0.025, cx - 0.006), 0.018 if round_frames else 0.015
+    verts, faces = [], []
+    steps = 20
+    for sign in (-1, 1):
+        start = len(verts)
+        for i in range(steps):
+            angle = i * math.tau / steps
+            c, s = math.cos(angle), math.sin(angle)
+            u = math.copysign(abs(c) ** power, c)
+            v = math.copysign(abs(s) ** power, s)
+            for inset, d in ((0, 0), (0.002, 0), (0.002, 0.003), (0, 0.003)):
+                verts.append((sign * cx + (rx - inset) * u, y + d + sign * u * 0.004, z + (rz - inset) * v))
+        for i in range(steps):
+            a, b = start + i * 4, start + ((i + 1) % steps) * 4
+            for k in range(4):
+                j = (k + 1) % 4
+                faces.append((a + k, b + k, b + j, a + j))
+        v, f = box_verts_faces((sign * (cx + rx), y + 0.028, z + 0.005), (0.0035, 0.052, 0.0035))
+        faces.extend(tuple(len(verts) + j for j in face) for face in f)
+        verts.extend(v)
+    v, f = box_verts_faces((0, y + 0.002, z + 0.004), (2 * (cx - rx) + 0.007, 0.004, 0.0027))
+    faces.extend(tuple(len(verts) + j for j in face) for face in f)
+    verts.extend(v)
+    color = (0.25, 0.14, 0.07) if round_frames else (0.025, 0.039, 0.052)
+    material = make_material('round_bronze_frames' if round_frames else 'square_navy_frames', color, roughness=0.44)
+    return add_mesh_obj('Frames', verts, faces, [material])
+
+
 def add_accessories(base, spec, rig, outfit=None):
-    """Add an original lanyard + synthetic ID badge and optional songkok."""
+    """Add a fitted ID badge, eyewear and optional songkok."""
     objs = []
     spine = "spine_03"; head = "head"
     lany_col = (0.035, 0.085, 0.16) if spec.get("kind") == "staff" else (0.2, 0.2, 0.2)
@@ -312,6 +353,12 @@ def add_accessories(base, spec, rig, outfit=None):
             badge_mat = make_image_material(f"{spec['id']}_badge", BADGES / spec["badge"])
             objs.append(add_mesh_obj(f"{spec['id']}_badgeface", verts, [(0, 1, 2, 3)], [badge_mat],
                                      uvs=[(0, 0), (1, 0), (1, 1), (0, 1)]))
+    if spec.get("frames"):
+        frames = make_frames(base, rig, spec)
+        if frames:
+            group = frames.vertex_groups.new(name='HeadAccessory')
+            group.add(list(range(len(frames.data.vertices))), 1.0, 'REPLACE')
+            objs.append(frames)
     if spec.get("songkok"):
         # Fit the songkok to the crown of the head. Use the head bone tail for the crown height
         # (MPFB helper geometry can extend above the visible skull) and head-weighted skin vertices
@@ -346,14 +393,14 @@ def add_accessories(base, spec, rig, outfit=None):
             for p in cap.data.polygons:
                 p.material_index = 0
             # Mark the cap vertices so every one is weighted rigidly to the head bone after joining.
-            sg = cap.vertex_groups.new(name="SongkokVerts")
+            sg = cap.vertex_groups.new(name="HeadAccessory")
             sg.add(list(range(len(cap.data.vertices))), 1.0, "REPLACE")
             objs.append(cap)
         # hair hidden under cap? keep short hair; songkok covers crown.
     if not objs:
         return None
     acc = join_objects(objs, "Accessory")
-    # The chest items follow the torso through both seated and standing clips.
+    # The ID follows the torso, while eyewear and headwear follow head motion.
     for p in acc.data.polygons: p.use_smooth = False
     acc.parent = rig; acc.parent_type = "OBJECT"
     mod = acc.modifiers.new("Armature", "ARMATURE"); mod.object = rig
@@ -364,12 +411,12 @@ def add_accessories(base, spec, rig, outfit=None):
     if head_pts:
         top = max(head_pts)
         head_threshold = top - 0.12
-    sg_group = acc.vertex_groups.get("SongkokVerts")
+    sg_group = acc.vertex_groups.get("HeadAccessory")
     for v in acc.data.vertices:
-        is_songkok = False
+        follows_head = False
         if sg_group is not None:
-            is_songkok = any(g.group == sg_group.index and g.weight > 0.5 for g in v.groups)
-        if is_songkok or (spec.get("songkok") and v.co.z > head_threshold):
+            follows_head = any(g.group == sg_group.index and g.weight > 0.5 for g in v.groups)
+        if follows_head or (spec.get("songkok") and v.co.z > head_threshold):
             g_head.add([v.index], 1.0, "REPLACE")
         else:
             g_chest.add([v.index], 1.0, "REPLACE")
@@ -409,6 +456,12 @@ def assemble_character(spec):
         try: HOP.set_value(k, float(v), entity_reference=base)
         except Exception as e: print("WARN macro", k, e)
     TS.reapply_macro_details(base)
+    for target, weight in spec.get('face_targets', ()):
+        path = TS.target_full_path(target)
+        if not path:
+            raise RuntimeError(f'Missing MPFB face target {target}')
+        TS.load_target(base, path, weight=weight)
+    TS.bake_targets(base)
     # skin
     p = AS.find_asset_absolute_path(spec["skin_mhmat"], asset_subdir="skins")
     if not p: raise RuntimeError("Missing skin " + spec["skin_mhmat"])
@@ -480,7 +533,7 @@ def assemble_character(spec):
                                 if l.to_node == bs and l.to_socket.name == "Alpha": m.node_tree.links.remove(l)
                             m.blend_method = "OPAQUE"
     # visibility mask
-    build_visibility_mask(base, spec.get("visibility", "suit"))
+    build_visibility_mask(base, rig, spec.get("visibility", "suit"))
     # accessories
     acc = add_accessories(base, spec, rig, find_child(base, spec["outfit"]))
     smooth_meshes()

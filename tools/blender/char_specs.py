@@ -100,10 +100,36 @@ ARCHETYPES = [
        skin_tex="skin_m_warm.jpg", hair="short03.mhclo", outfit="male_casualsuit03.mhclo", outfit_tex="m_shirt_taupe.jpg",
        shoes="shoes05.mhclo", visibility="long_sleeve", lanyard=False, scale=0.98,
        **{k: v for k, v in MALE_DEFAULT.items() if k not in ("skin_tex", "hair", "hair_tex", "outfit", "outfit_tex", "shoes", "visibility")}),
+    _f(id="player_coordinator", kind="staff", display_name="Penyelaras", role="Penyelaras Lobi", age=0.39, weight=0.52,
+       skin_tex="skin_f_tan.jpg", outfit_tex="f_suit_teal.jpg", badge="player_coordinator.png", scale=0.99),
 ]
 
-# Hair UV atlases differ by asset: resolve each crop to the recoloured texture generated from the
-# same source atlas. Bob hair keeps its per-spec brown/dark variant.
+# Pair a recognisable silhouette with distinct jaw, cheek, nose and mouth proportions.
+APPEARANCE = {
+    'staff_diana': ('bob01', 'f_suit_navy.jpg', 'square', [('head-rectangular', .68), ('nose-greek-incr', .44), ('chin-width-incr', .31), ('head-age-incr', .25)]),
+    'staff_adrian': ('short04', 'm_shirt_lightblue.jpg', None, [('head-square', .70), ('nose-width1-incr', .55), ('chin-prominent-incr', .26), ('head-age-incr', .21)]),
+    'staff_farhan': ('short01', 'm_shirt_mint.jpg', None, [('head-oval', .64), ('nose-scale-vert-incr', .39), ('chin-width-decr', .34), ('mouth-scale-horiz-incr', .40)]),
+    'staff_johan': ('short02', 'm_shirt_slate.jpg', 'square', [('head-round', .60), ('nose-volume-decr', .34), ('head-fat-incr', .33), ('mouth-scale-vert-decr', .27)]),
+    'staff_rizal': ('short04', 'm_shirt_cream.jpg', None, [('head-diamond', .65), ('nose-hump-incr', .39), ('chin-height-incr', .26), ('mouth-scale-horiz-decr', .35)]),
+    'staff_daniel': ('short01', 'm_suit_navy.jpg', 'round', [('head-rectangular', .64), ('nose-scale-depth-incr', .41), ('chin-bones-incr', .30), ('head-age-incr', .27)]),
+    'staff_melissa': ('ponytail01', 'f_suit_lightblue.jpg', None, [('head-oval', .56), ('nose-width3-decr', .43), ('chin-height-incr', .29), ('mouth-lowerlip-volume-incr', .32)]),
+    'staff_nadia': ('bob01', 'f_suit_rust.jpg', None, [('head-round', .65), ('nose-point-up', .28), ('chin-height-decr', .24), ('mouth-scale-horiz-incr', .40)]),
+    'staff_amira': ('braid01', 'f_suit_plum.jpg', 'round', [('head-diamond', .58), ('nose-width2-incr', .43), ('chin-width-decr', .28), ('mouth-lowerlip-volume-incr', .39)]),
+    'staff_farah': ('ponytail01', 'f_suit_cream.jpg', 'square', [('head-round', .64), ('nose-scale-vert-decr', .39), ('head-fat-incr', .25), ('mouth-angles-up', .25)]),
+    'staff_azlan': ('short02', 'm_shirt_sage.jpg', None, [('head-invertedtriangular', .65), ('nose-curve-convex', .38), ('chin-cleft-incr', .30), ('mouth-scale-vert-incr', .30)]),
+    'staff_natasha': ('long01', 'f_suit_teal.jpg', None, [('head-invertedtriangular', .55), ('nose-scale-depth-incr', .32), ('chin-prominent-decr', .23), ('mouth-scale-horiz-decr', .34)]),
+    'staff_alicia': ('bob02', 'f_suit_lightblue.jpg', None, [('head-square', .56), ('nose-flaring-incr', .32), ('chin-bones-incr', .27), ('mouth-upperlip-volume-incr', .24)]),
+    'staff_hakim': ('short02', 'm_suit_charcoal.jpg', None, [('head-oval', .61), ('nose-point-down', .38), ('chin-width-incr', .27), ('mouth-scale-vert-decr', .32)]),
+    'staff_linda': ('braid01', 'f_suit_slate.jpg', 'square', [('head-rectangular', .60), ('nose-scale-horiz-decr', .43), ('chin-height-incr', .28), ('head-age-incr', .22)]),
+    'staff_marina': ('bob02', 'f_suit_plum.jpg', 'round', [('head-triangular', .58), ('nose-base-up', .37), ('chin-width-incr', .29), ('mouth-lowerlip-volume-decr', .30)]),
+    'staff_rahman': ('short01', 'm_shirt_taupe.jpg', None, [('head-triangular', .63), ('nose-volume-incr', .38), ('chin-height-decr', .24), ('head-age-incr', .50)]),
+    'customer_woman_a': ('long01', 'f_suit_rust.jpg', None, [('head-round', .69), ('nose-point-up', .44), ('chin-height-decr', .34), ('mouth-scale-horiz-incr', .40)]),
+    'customer_man_a': ('short02', 'm_shirt_sage.jpg', None, [('head-square', .71), ('nose-flaring-incr', .49), ('chin-width-incr', .32), ('head-fat-incr', .32)]),
+    'customer_woman_b': ('bob01', 'f_suit_slate.jpg', None, [('head-rectangular', .66), ('nose-hump-incr', .42), ('chin-height-incr', .36), ('head-age-incr', .41)]),
+    'customer_man_b': ('short04', 'm_shirt_cream.jpg', None, [('head-diamond', .67), ('nose-scale-horiz-decr', .40), ('chin-width-decr', .37), ('mouth-lowerlip-volume-incr', .34)]),
+    'player_coordinator': ('braid01', 'f_suit_teal.jpg', 'round', [('head-diamond', .67), ('nose-scale-horiz-incr', .53), ('chin-height-decr', .32), ('mouth-angles-up', .30)]),
+}
+
 HAIR_TEXTURES = {
     'short01.mhclo': 'hair_short01_black.png',
     'short02.mhclo': 'hair_short02_black.png',
@@ -111,7 +137,16 @@ HAIR_TEXTURES = {
     'short04.mhclo': 'hair_short04_black.png',
     'long01.mhclo': 'hair_long01_espresso.png',
     'ponytail01.mhclo': 'hair_ponytail_espresso.png',
+    'bob01.mhclo': 'hair_bob01_espresso.png',
+    'braid01.mhclo': 'hair_braid01_espresso.png',
 }
-for _spec in ARCHETYPES:
-    if _spec['hair'] in HAIR_TEXTURES:
-        _spec['hair_tex'] = HAIR_TEXTURES[_spec['hair']]
+HAIR_VARIANTS = {
+    'staff_diana': 'hair_bob01_ash.png',
+    'staff_rahman': 'hair_short01_salt.png',
+    'customer_woman_b': 'hair_bob01_ash.png',
+}
+for spec in ARCHETYPES:
+    hair, outfit_tex, frames, targets = APPEARANCE[spec['id']]
+    asset = f'{hair}.mhclo'
+    spec.update(hair=asset, outfit_tex=outfit_tex, frames=frames, face_targets=targets,
+                hair_tex=HAIR_VARIANTS.get(spec['id'], HAIR_TEXTURES.get(asset, spec['hair_tex'])))

@@ -9,7 +9,7 @@ import type { PublicNavPlan, WaitSeatPlan } from './publicNav';
 import type { BlobShadowSystem } from './BlobShadowSystem';
 import type { Vec2 } from './navGrid';
 import type { QueueSnapshot, TicketSnapshot, TicketState } from '../sim/queue/types';
-import { CUSTOMER_ARCHETYPES } from '../data/roster';
+import { CUSTOMER_ARCHETYPES, customerArchetypeFor } from '../data/roster';
 
 const WALK_SPEED = 2.08;
 const WALK_CLIP_SPEED = 1.18;
@@ -172,7 +172,7 @@ export class CustomerSystem {
     let prototype = undefined;
     let archetype = '';
     for (let i = 0; i < pool.length; i += 1) {
-      const candidate = pool[(ticket.sequence + i) % pool.length];
+      const candidate = customerArchetypeFor(ticket.sequence + i);
       const p = this.library.get(candidate);
       if (p) {
         prototype = p;

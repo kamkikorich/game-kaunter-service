@@ -94,7 +94,7 @@ describe('staff roster and organisation', () => {
     expect(OFFICE_LAYOUT.kiosks).toHaveLength(2);
     expect(STAFF_ARCHETYPES).toHaveLength(17);
     expect(CUSTOMER_ARCHETYPES).toHaveLength(4);
-    expect(ALL_CHARACTER_ARCHETYPES).toHaveLength(21);
+    expect(ALL_CHARACTER_ARCHETYPES).toHaveLength(22);
     for (const s of STAFF_ROSTER) expect(s.archetype).toBe(s.id);
   });
 
@@ -119,6 +119,12 @@ describe('staff roster and organisation', () => {
     expect(envJson.extensionsUsed).toContain('EXT_texture_webp');
     expect(envJson.nodes).toHaveLength(18);
     expect(glbTriangles(envJson)).toBeLessThan(250_000);
+  });
+
+  it('ships a distinct portrait for each character model', () => {
+    const portraits = ALL_CHARACTER_ARCHETYPES.map((id) =>
+      readFileSync(resolve(repoRoot, 'assets/gltf/portraits', `${id}.webp`)).toString('base64'));
+    expect(new Set(portraits).size).toBe(ALL_CHARACTER_ARCHETYPES.length);
   });
 });
 

@@ -23,6 +23,7 @@ import {
   STAFF_ROSTER,
   STAFF_SUMMARY,
   assertRosterInvariants,
+  characterPortraitUrl,
   shiftExpertiseFor,
 } from './data/roster';
 import { OFFICE_LAYOUT, ORDERED_SEAT_IDS } from './data/layout';
@@ -300,14 +301,6 @@ function formatClock(seconds: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function initialsFor(name: string): string {
-  const words = name.replace(/^(Puan|Encik)\s+/i, '').split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '?';
-  const first = words[0][0] ?? '';
-  const last = words.length > 1 ? words[words.length - 1][0] ?? '' : '';
-  return `${first}${last}`.toUpperCase();
-}
-
 function validateConfigAgainstRoster(): void {
   assertRosterInvariants();
   validateCounterStaffing(COUNTER_STAFF_CONFIG);
@@ -467,7 +460,7 @@ function buildRosterList(): void {
     }
     return `
       <div class="roster-row" style="--i:${i}">
-        <div class="avatar" aria-hidden="true">${esc(initialsFor(s.name))}</div>
+        <img class="avatar" src="${esc(characterPortraitUrl(s.archetype))}" alt="" loading="lazy" width="32" height="32" />
         <div class="roster-main">
           <div class="roster-name">${esc(s.name)} <span class="badge-code">${esc(s.badge)}</span> <span class="badge-code badge-grade">${esc(s.grade)}</span></div>
           <div class="roster-role">${esc(s.role)} · ${esc(s.unit)}${duty} <span class="roster-trait">${esc(trait.icon)} ${esc(trTxt.label)}</span></div>
@@ -4029,7 +4022,7 @@ async function boot(): Promise<void> {
 
   updateLoading('Loading office environment (GLB)…', 0.08);
   await scene.loadEnvironment((f) => updateLoading('Loading office environment (GLB)…', 0.08 + 0.4 * f));
-  updateLoading('Loading 21 character prototypes (17 staff + 4 guests)…', 0.5);
+  updateLoading(`Loading ${ALL_CHARACTER_ARCHETYPES.length} character models…`, 0.5);
   const library = await loadCharacterLibrary(ALL_CHARACTER_ARCHETYPES, (loaded, total) => {
     updateLoading(`Loading character prototypes ${loaded} / ${total}…`, 0.5 + 0.45 * (loaded / total));
   });

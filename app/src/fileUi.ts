@@ -1,5 +1,6 @@
 import { guestName, temperament, type FileReview } from './game/fileReview';
 import type { Lang } from './i18n';
+import { characterPortraitUrl, customerArchetypeFor } from './data/roster';
 
 const lines = {
   ms: {
@@ -32,25 +33,9 @@ const lines = {
   },
 };
 
-// Small vector portraits share the guest model's four-way rotation.
-function portrait(sequence: number, mood: 'ask' | 'worried' | 'happy'): string {
-  const i = sequence % 4;
-  const hair = ['M7 41V22C5 -2 42 -3 41 22V41H7Z', '', 'M4 35Q9 -8 29 4Q44 10 44 40L31 43H12Z', ''][i];
-  const fringe = [
-    'M10 24Q5 1 24 3Q43 4 39 25L34 17L29 11Q23 20 10 19Z',
-    'M10 23Q5 7 14 8L12 3L23 5Q41 0 38 23L34 13Q23 18 15 14Z',
-    'M9 21Q9 1 25 3Q41 4 39 26Q33 14 24 11Q17 18 9 21Z',
-    'M9 22Q5 11 14 8L13 4L21 6Q43 -2 38 22L33 13Q19 11 14 16Z',
-  ][i];
-  const skin = ['#eca979','#bb704a','#fcc096','#d78a5e'][i];
-  const shirt = ['#6dbbad','#c0d4e4','#df9b89','#b09378'][i];
-  const eyes = mood === 'happy' ? '<path d="M15 23q3-4 6 0m6 0q3-4 6 0"/>' :
-    '<path d="M18 22v2m12-2v2"/><path stroke-width="1.6" d="' +
-    (mood === 'worried' ? 'M14 19l6-3m8 0l6 3' : 'M14 18l6-1m8 1l6-2') + '"/>';
-  return `<svg viewBox="0 0 48 48" fill="#302731"><path d="${hair}"/><path fill="${shirt}" d="M3 49Q6 36 24 36T45 49Z"/>
-    <path fill="${skin}" d="M20 32h8v7q-4 6-8 0z"/><rect x="10" y="7" width="28" height="30" rx="13" fill="${skin}"/>
-    <path d="${fringe}"/><g stroke="#39282a" stroke-width="2.7" stroke-linecap="round" fill="none">${eyes}
-    <path stroke-width="1.8" d="${mood === 'happy' ? 'M19 29q5 6 10 0' : mood === 'worried' ? 'M21 31q3-4 6 0' : 'M22 30h4'}"/></g></svg>`;
+function portrait(sequence: number): string {
+  const src = characterPortraitUrl(customerArchetypeFor(sequence));
+  return `<img src="${src}" alt="" width="48" height="48" />`;
 }
 
 const el = (id: string) => document.getElementById(id)!;
@@ -77,7 +62,7 @@ export class FileUi {
     const name = guestName(file.sequence);
     const trait = temperament(file.sequence);
     if (file.ready) {
-      el('paper-thanks').innerHTML = portrait(file.sequence, 'happy') + '<span></span><b></b>';
+      el('paper-thanks').innerHTML = portrait(file.sequence) + '<span></span><b></b>';
       el('paper-thanks').querySelector('span')!.textContent = name + '  ' + (file.errors ? reply : c[`${trait}Reply`]);
       el('paper-thanks').querySelector('b')!.textContent = file.errors ? c.checked : c.first;
       return;
@@ -86,7 +71,7 @@ export class FileUi {
     const i = file.lastWrong;
     const reaction = file.kind === 'copy' ? (file.sheets[i ?? 0].kind === 'original' ? c.wrongCopy : c.wrongNumber)
       : file.kind === 'mixed' ? c.wrongSlip : c.wrongPage;
-    el('paper-face').innerHTML = portrait(file.sequence, wrong ? 'worried' : 'ask');
+    el('paper-face').innerHTML = portrait(file.sequence);
     el('paper-title').textContent = name + ' · ' + file.number + ' · ' + c[trait];
     el('paper-fiction').textContent = c.game;
     el('paper-line').textContent = wrong ? reaction : request;

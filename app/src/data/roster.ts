@@ -124,7 +124,16 @@ export const STAFF_BY_ID = new Map(STAFF_ROSTER.map((s) => [s.id, s]));
 export const STAFF_ARCHETYPES = [...new Set(STAFF_ROSTER.map((s) => s.archetype))];
 
 export const CUSTOMER_ARCHETYPES = ['customer_woman_a', 'customer_man_a', 'customer_woman_b', 'customer_man_b'] as const;
-export const ALL_CHARACTER_ARCHETYPES = [...STAFF_ARCHETYPES, ...CUSTOMER_ARCHETYPES];
+export const COORDINATOR_ARCHETYPE = 'player_coordinator';
+export const ALL_CHARACTER_ARCHETYPES = [...STAFF_ARCHETYPES, ...CUSTOMER_ARCHETYPES, COORDINATOR_ARCHETYPE];
+
+export function customerArchetypeFor(sequence: number): typeof CUSTOMER_ARCHETYPES[number] {
+  return CUSTOMER_ARCHETYPES[sequence % CUSTOMER_ARCHETYPES.length];
+}
+
+export function characterPortraitUrl(archetype: string): string {
+  return `${import.meta.env.BASE_URL}portraits/${archetype}.webp`;
+}
 
 export const STAFF_SUMMARY = {
   total: STAFF_ROSTER.length,

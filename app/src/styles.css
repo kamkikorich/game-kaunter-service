@@ -3266,17 +3266,13 @@ body[data-tab='shift'] .shift-cam-bar {
 }
 
 .avatar {
-  display: grid;
-  place-items: center;
+  display: block;
+  object-fit: cover;
   width: 32px;
   height: 32px;
   border-radius: 50%;
   background: linear-gradient(140deg, #2f5b87 0%, #17324f 100%);
   border: 1px solid rgba(226, 182, 101, 0.34);
-  color: #f3dfb7;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
 }
 
 .roster-main {
