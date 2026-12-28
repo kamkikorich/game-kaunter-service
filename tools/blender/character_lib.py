@@ -8,6 +8,7 @@ import importlib, math, sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[2]
 TEX = ROOT / "assets/source/textures/characters"
@@ -149,19 +150,6 @@ def build_visibility_mask(base, mode: str):
     return base
 
 
-def front_y(base, z_target, x_limit=0.24, band=0.035, default=-0.14):
-    ys = []
-    for v in base.data.vertices:
-        p = base.matrix_world @ v.co
-        if abs(p.x) <= x_limit and abs(p.z - z_target) <= band:
-            ys.append(p.y)
-    if not ys:
-        return default
-    ys.sort()
-    # robust near-front estimate (2nd percentile)
-    return ys[max(0, int(len(ys) * 0.02))]
-
-
 def make_material(name, color, roughness=0.6, metallic=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True
     bs = m.node_tree.nodes.get("Principled BSDF")
@@ -215,57 +203,115 @@ def box_verts_faces(center, size):
     return v, f
 
 
-def strap_verts_faces(p1, p2, width=0.017, thick=0.004):
-    p1, p2 = Vector(p1), Vector(p2)
-    d = (p2 - p1).normalized()
-    side = d.cross(Vector((0, 1, 0)))
-    if side.length < 1e-4:
-        side = Vector((1, 0, 0))
-    side = side.normalized() * (width / 2)
+def strap_verts_faces(points, width=0.012, thick=0.003):
+    points = [Vector(p) for p in points]
     front = Vector((0, -1, 0)) * (thick / 2)
-    v = []
-    for p in (p1, p2):
+    verts = []
+    faces = [(0, 2, 3, 1)]
+    for i, p in enumerate(points):
+        direction = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
+        side = Vector((-direction.z, 0, direction.x)).normalized() * (width / 2)
         for s in (-1, 1):
             for fsign in (-1, 1):
-                v.append(tuple(p + side * s + front * fsign))
-    # 0: p1 -s -f, 1: p1 -s +f, 2: p1 +s -f, 3: p1 +s +f, 4..7 same at p2
-    f = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
-    return v, f
+                verts.append(tuple(p + side * s + front * fsign))
+        if i:
+            b = (i - 1) * 4
+            faces.extend(tuple(b + k for k in face)
+                         for face in ((0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)))
+    b = len(verts) - 4
+    faces.append((b, b + 1, b + 3, b + 2))
+    return verts, faces
 
 
-def add_accessories(base, spec, rig):
+def fit_chest_accessories(base, outfit, rig):
+    """Use rig-local garment depth and neck height for the strap and badge."""
+    bpy.context.view_layer.update()
+    to_rig = rig.matrix_world.inverted()
+
+    def surface(obj):
+        if obj is None:
+            return None
+        transform = to_rig @ obj.matrix_world
+        return BVHTree.FromPolygons([transform @ v.co for v in obj.data.vertices],
+                                   [tuple(p.vertices) for p in obj.data.polygons])
+
+    shirt = surface(outfit)
+    skin = surface(base)
+
+    def depth_at(tree, x, z):
+        hit = tree.ray_cast(Vector((x, -2, z)), Vector((0, 1, 0)))[0] if tree else None
+        return hit.y if hit is not None and hit.y < 0 else None
+
+    def depth(x, z):
+        garment = depth_at(shirt, x, z)
+        if garment is not None:
+            return garment
+        body = depth_at(skin, x, z)
+        return body if body is not None else -0.10
+
+    collar_x = 0.065
+    collar_z = rig.data.bones["neck_01"].head_local.z - 0.018
+    if shirt:
+        for _ in range(8):
+            if all(depth_at(shirt, sx * collar_x, collar_z) is not None for sx in (-1, 1)):
+                break
+            collar_z -= 0.008
+
+    clip_z = collar_z - 0.142
+    straps = []
+    for sx in (-1, 1):
+        points = []
+        for i in range(9):
+            t = i / 8
+            x = sx * (collar_x * (1 - t) + 0.003 * t)
+            z = collar_z + (clip_z + 0.008 - collar_z) * t
+            clearance = min(0.010, t * 0.062) - 0.002
+            points.append((x, depth(x, z) - clearance, z))
+        straps.append(strap_verts_faces(points))
+
+    w, h = 0.068, 0.091
+    top = clip_z - 0.011
+    bottom = top - h
+    center = (top + bottom) / 2
+    def depth_across_badge(z):
+        return min(depth(x, z) for x in (-w / 2, 0, w / 2))
+
+    top_y, bottom_y = depth_across_badge(top), depth_across_badge(bottom)
+    middle_clearance = min(0, depth_across_badge(center) - (top_y + bottom_y) / 2) - 0.009
+
+    def plate_depth(z):
+        t = (z - bottom) / h
+        return bottom_y + (top_y - bottom_y) * t + middle_clearance
+
+    return straps, clip_z, depth(0, clip_z) - 0.009, w, h, center, plate_depth
+
+
+def add_accessories(base, spec, rig, outfit=None):
     """Add an original lanyard + synthetic ID badge and optional songkok."""
     objs = []
     spine = "spine_03"; head = "head"
     lany_col = (0.035, 0.085, 0.16) if spec.get("kind") == "staff" else (0.2, 0.2, 0.2)
     lany_mat = make_material(f"{spec['id']}_lanyard", lany_col, roughness=0.55)
     backing_mat = make_material(f"{spec['id']}_badge_back", (0.06, 0.08, 0.11), roughness=0.5)
-    if spec.get("lanyard"):
-        z_neck, z_mid, z_badge = 1.385, 1.265, 1.158
-        fn = lambda z: front_y(base, z) - 0.013
-        # left strap, right strap, back-of-neck strap (very short, hides under collar)
-        for sx in (-1, 1):
-            p1 = (sx * 0.068, fn(z_neck), z_neck)
-            p2 = (sx * 0.036, fn(z_mid), z_mid)
-            p3 = (sx * 0.004, fn(z_badge) - 0.004, z_badge)
-            for a, b in ((p1, p2), (p2, p3)):
-                v, f = strap_verts_faces(a, b, 0.015, 0.0035)
-                o = add_mesh_obj(f"{spec['id']}_strap", v, f, [lany_mat]); objs.append(o)
-        # clip
-        v, f = box_verts_faces((0.0, fn(z_badge) - 0.008, z_badge + 0.012), (0.028, 0.008, 0.022))
-        objs.append(add_mesh_obj(f"{spec['id']}_clip", v, f, [make_material(f"{spec['id']}_clipmat", (0.62, 0.64, 0.66), 0.3, 0.8)]))
-    # badge
-    if spec.get("badge"):
-        z_b = 1.155; y_b = front_y(base, z_b) - (0.026 if spec.get("lanyard") else 0.010)
-        v, f = box_verts_faces((0, y_b + 0.004, z_b), (0.086, 0.006, 0.118))
-        objs.append(add_mesh_obj(f"{spec['id']}_badgeback", v, f, [backing_mat]))
-        w, h = 0.078, 0.106
-        x0, x1 = -w / 2, w / 2; z0, z1 = z_b - h / 2, z_b + h / 2; y = y_b - 0.0005
-        verts = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]
-        badge_mat = make_image_material(f"{spec['id']}_badge", BADGES / spec["badge"])
-        # glTF handles double sided false; ensure normal faces -Y (order gives -Y)
-        ob = add_mesh_obj(f"{spec['id']}_badgeface", verts, [(0, 1, 2, 3)], [badge_mat], uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
-        objs.append(ob)
+    if spec.get("lanyard") or spec.get("badge"):
+        straps, clip_z, clip_y, w, h, z_b, plate_depth = fit_chest_accessories(base, outfit, rig)
+        if spec.get("lanyard"):
+            for verts, faces in straps:
+                objs.append(add_mesh_obj(f"{spec['id']}_strap", verts, faces, [lany_mat]))
+            verts, faces = box_verts_faces((0, clip_y, clip_z), (0.018, 0.007, 0.024))
+            clip_mat = make_material(f"{spec['id']}_clipmat", (0.62, 0.64, 0.66), 0.3, 0.8)
+            objs.append(add_mesh_obj(f"{spec['id']}_clip", verts, faces, [clip_mat]))
+        if spec.get("badge"):
+            verts, faces = box_verts_faces((0, 0, z_b), (w, 0.004, h))
+            objs.append(add_mesh_obj(f"{spec['id']}_badgeback",
+                                     [(x, y + plate_depth(z), z) for x, y, z in verts], faces, [backing_mat]))
+            x = (w - 0.005) / 2
+            z0, z1 = z_b - (h - 0.006) / 2, z_b + (h - 0.006) / 2
+            y0, y1 = plate_depth(z0) - 0.0026, plate_depth(z1) - 0.0026
+            verts = [(-x, y0, z0), (x, y0, z0), (x, y1, z1), (-x, y1, z1)]
+            badge_mat = make_image_material(f"{spec['id']}_badge", BADGES / spec["badge"])
+            objs.append(add_mesh_obj(f"{spec['id']}_badgeface", verts, [(0, 1, 2, 3)], [badge_mat],
+                                     uvs=[(0, 0), (1, 0), (1, 1), (0, 1)]))
     if spec.get("songkok"):
         # Fit the songkok to the crown of the head. Use the head bone tail for the crown height
         # (MPFB helper geometry can extend above the visible skull) and head-weighted skin vertices
@@ -307,7 +353,7 @@ def add_accessories(base, spec, rig):
     if not objs:
         return None
     acc = join_objects(objs, "Accessory")
-    # apply bone weights: chest items to spine_03, cap to head; choose by object names lost after join, so split by z
+    # The chest items follow the torso through both seated and standing clips.
     for p in acc.data.polygons: p.use_smooth = False
     acc.parent = rig; acc.parent_type = "OBJECT"
     mod = acc.modifiers.new("Armature", "ARMATURE"); mod.object = rig
@@ -436,7 +482,7 @@ def assemble_character(spec):
     # visibility mask
     build_visibility_mask(base, spec.get("visibility", "suit"))
     # accessories
-    acc = add_accessories(base, spec, rig)
+    acc = add_accessories(base, spec, rig, find_child(base, spec["outfit"]))
     smooth_meshes()
     # clean names
     base.name = "Body"; rig.name = "Armature"

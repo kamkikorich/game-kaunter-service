@@ -7,6 +7,12 @@
 
 ---
 
+## 2026-12-29 — Staff ID lanyard fit
+
+- Fixed the strap that crossed the Shift coordinator's cheek. The staff lanyards now start at each rig's collar and follow the clothing. The ID cards sit on the chest.
+- Re-exported all 17 staff sources and optimized GLBs. Compared their node order, skin joints, six clips and animation channels with the preceding release. In the browser, all 17 staff and the coordinator clone passed the head-clearance check in six animation clips.
+- Verified the original Shift scene and inspected front and side close-ups, walking, seated work and service poses. All 22 GLBs validated with zero errors. [Before](docs/visual-reference/badge-fit/coordinator-before.webp) · [After](docs/visual-reference/badge-fit/coordinator-after.webp)
+
 ## 2026-12-29 — Office visual polish
 
 - Refocused the entrance and counter cameras, preserved the navy-and-cream contrast of the printed signs, and capped foreground ticket chips so the counters remain visible.
