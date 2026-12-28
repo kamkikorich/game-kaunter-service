@@ -7,6 +7,13 @@
 
 ---
 
+## 2026-12-29 — Office visual polish
+
+- Refocused the entrance and counter cameras, preserved the navy-and-cream contrast of the printed signs, and capped foreground ticket chips so the counters remain visible.
+- Shortened daylight shadows and added floor contact and warm bounce anchored to the public furniture. Added shared wood and terrazzo roughness maps on Medium through Ultra and normal maps on High and Ultra.
+- Added brief, world-space feedback when the player routes a guest, assists a guest or delivers a file. Reduced-motion mode suppresses the burst and chip bobbing.
+- Compared a populated Busy queue and a running Shift at matching simulation times. The High counter benchmark averaged 38.0 ms before and 37.5 ms after on the AMD integrated GPU. See [benchmark and visual evidence](docs/BENCHMARK.md#10-office-visual-polish-2026-12-29).
+
 ## 1. Deliverables checklist
 
 - [x] Project documentation: `AGENTS.md`, `PRD.md`, `HANDOVER.md`, `PROGRESS.md`, `GAME_DESIGN.md`, `OFFICE_LAYOUT.md`, `CHARACTERS.md`, `CUSTOMER_SCENARIOS.md`, `WORKFLOW.md`, `TECH_STACK.md`, plus `README.md`, `docs/SHIFT_GAME.md`, `docs/RESEARCH.md`, `docs/PERFORMANCE.md`, `docs/ASSET_LICENSES.md`, `docs/EVIDENCE.md`, `THIRD_PARTY_NOTICES.md`.

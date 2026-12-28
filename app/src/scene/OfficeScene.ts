@@ -12,11 +12,14 @@ import { StaffSystem } from './StaffSystem';
 import { CustomerSystem } from './CustomerSystem';
 import { BlobShadowSystem } from './BlobShadowSystem';
 import { OfficeUpgradesVisuals } from './OfficeUpgradesVisuals';
+import { OfficeSurfaces } from './officeSurfaces';
+import { ServiceFeedback, type ServiceFeedbackTone } from './ServiceFeedback';
 import { createPublicNavPlan, type PublicNavPlan } from './publicNav';
 import { applyStylizedMaterial, forEachMaterial } from './stylizedMaterials';
 import { detectRuntimeSignals, frameCap, MobileFramePacer, resolutionAdjustment } from './deviceProfile';
 import { normalizeQuality, qualityPreset, QUALITY_LABELS, type QualityInput, type QualityLevel, type QualityPreset } from './quality';
 import { ALL_CHARACTER_ARCHETYPES } from '../data/roster';
+import { COUNTER_STATION_BY_ID, OFFICE_LAYOUT } from '../data/layout';
 import type { UpgradeId } from '../game/campaign';
 import type { QueueSnapshot } from '../sim/queue/types';
 
@@ -122,6 +125,8 @@ export class OfficeScene {
   private baseExposure = 1.0;
   private readonly blobShadows: BlobShadowSystem;
   private readonly upgradeVisuals: OfficeUpgradesVisuals;
+  private readonly surfaces = new OfficeSurfaces();
+  private readonly serviceFeedback: ServiceFeedback;
   private readonly allowAutoDowngrade: boolean;
   private readonly onQualityAutoChanged?: (quality: QualityLevel) => void;
   private readonly onContextLostChange?: (lost: boolean) => void;
@@ -172,13 +177,14 @@ export class OfficeScene {
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = this.baseExposure;
     this.renderer.shadowMap.enabled = preset.shadowMode !== 'off';
-    this.renderer.shadowMap.type = preset.shadowMode === 'soft' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.domElement.setAttribute('aria-label', 'Interactive 3D view of the PERKESO Keningau office prototype');
     this.renderer.domElement.setAttribute('role', 'img');
     container.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.blobShadows = new BlobShadowSystem(this.scene, 96);
     this.upgradeVisuals = new OfficeUpgradesVisuals(this.scene);
+    this.serviceFeedback = new ServiceFeedback(this.scene);
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 180);
     this.camera.position.set(0, 1.85, 8.85);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -255,16 +261,19 @@ export class OfficeScene {
   }
 
   private setupLights(): void {
-    this.hemi = new THREE.HemisphereLight(0xdcecff, 0x6d6252, 0.18);
+    this.hemi = new THREE.HemisphereLight(0xdcecff, 0x877760, 0.18);
+    this.hemi.name = 'LGT_Fill_SkyAndFloor';
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff0d8, 1.45);
-    this.sun.position.set(-13, 16.5, 22);
+    this.sun = new THREE.DirectionalLight(0xfff2e1, 1.45);
+    this.sun.name = 'LGT_Key_Daylight';
+    this.sun.position.set(-7, 22, 13);
     this.sun.target.position.set(0, 0, 0.6);
     this.scene.add(this.sun, this.sun.target);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
-    sc.left = -19; sc.right = 19; sc.top = 19; sc.bottom = -19; sc.near = 1; sc.far = 70;
+    sc.left = -16; sc.right = 16; sc.top = 14; sc.bottom = -14; sc.near = 8; sc.far = 46;
+    this.sun.shadow.intensity = 0.72;
     this.sun.shadow.bias = -0.00035;
     this.sun.shadow.normalBias = 0.03;
     this.sun.shadow.radius = 2.5;
@@ -272,11 +281,11 @@ export class OfficeScene {
     // Soft ceiling fills positioned to mirror the Blender area-light rig.
     const defs: Array<[string, number, number, number, number, number, number, number, number, number, number?]> = [
       // x, y, z, width, height, targetX, targetY, targetZ, intensity, color
-      ['publicCenter', 0, 3.04, 5.2, 8.0, 5.2, 0, 0, 5.0, 1.7, 0xffe3c2],
+      ['publicCenter', 0, 3.04, 5.2, 8.0, 5.2, 0, 0, 5.0, 1.45, 0xffedd8],
       ['publicLeft', -8.0, 3.04, 4.9, 3.8, 3.8, -8.0, 0, 4.9, 1.3, 0xffe3c2],
       ['publicRight', 8.0, 3.04, 4.9, 3.8, 3.8, 8.0, 0, 4.9, 1.3, 0xffe3c2],
-      ['counters', 0, 2.35, 1.7, 6.2, 1.0, 0, 0.55, 1.7, 3.0, 0xffd6aa],
-      ['staffCenter', 0, 3.04, -1.8, 8.4, 5.4, 0, 0, -1.8, 1.65, 0xffe7cc],
+      ['counters', 0, 2.82, 2.55, 7.2, 1.25, 0, 0.9, 0.45, 4.7, 0xffdfba],
+      ['staffCenter', 0, 3.04, -1.8, 8.4, 5.4, 0, 0, -1.8, 1.2, 0xdceaff],
       ['staffLeftWing', -9.0, 3.04, -1.7, 4.2, 5.0, -9.0, 0, -1.7, 1.25, 0xffe7cc],
       ['staffRightWing', 9.0, 3.04, -1.7, 4.2, 5.0, 9.0, 0, -1.7, 1.25, 0xffe7cc],
       ['pantry', 0, 3.04, -7.0, 5.0, 3.4, 0, 0, -7.0, 1.4, 0xffe3c2],
@@ -447,7 +456,10 @@ export class OfficeScene {
 
   private applyStylizedLook(preset: QualityPreset): void {
     if (this.environmentRoot) {
-      forEachMaterial(this.environmentRoot, (material) => applyStylizedMaterial(material, preset));
+      forEachMaterial(this.environmentRoot, (material) => {
+        applyStylizedMaterial(material, preset);
+        this.surfaces.apply(material, preset);
+      });
     }
     if (this.library) {
       for (const prototype of this.library.values()) {
@@ -466,7 +478,6 @@ export class OfficeScene {
     // Three defaults to autoUpdate, which would bypass our preset shadow stride.
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.enabled = shadows;
-    this.renderer.shadowMap.type = preset.shadowMode === 'soft' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.sun.castShadow = shadows;
     if (!shadows && this.sun.shadow.map) {
       this.sun.shadow.map.dispose();
@@ -502,6 +513,7 @@ export class OfficeScene {
     if (enabled) {
       this.punchDuration = 0;
       this.punchIntensity = 0;
+      this.serviceFeedback.clear();
     }
   }
 
@@ -565,9 +577,9 @@ export class OfficeScene {
     });
     const root = gltf.scene;
     this.environmentRoot = root;
-    const adjust = (mat: THREE.Material): void => {
-      const m = mat as THREE.MeshStandardMaterial;
-      if (!m) return;
+    const displayFaces = new Map<THREE.Material, THREE.Material>();
+    const adjust = (m: THREE.Material): THREE.Material => {
+      if (!(m instanceof THREE.MeshStandardMaterial)) return m;
       const name = (m.name || '').toLowerCase();
       const isGlass = m.transparent || name.startsWith('glass');
       if (isGlass) {
@@ -577,7 +589,16 @@ export class OfficeScene {
         m.envMapIntensity = 1.25;
         m.roughness = Math.min(m.roughness ?? 0.1, 0.3);
         m.needsUpdate = true;
-        return;
+        return m;
+      }
+      if (/^sig_sign_(main_0\.45|counter_[12])/.test(name)) {
+        // Keep the printed navy/cream contrast under the display and ceiling lights.
+        let display = displayFaces.get(m);
+        if (!display) {
+          display = new THREE.MeshBasicMaterial({ name: m.name, map: m.map, toneMapped: false, side: m.side });
+          displayFaces.set(m, display);
+        }
+        return display;
       }
       if (m.map) m.map.anisotropy = 8;
       m.envMapIntensity = 0.9;
@@ -594,6 +615,7 @@ export class OfficeScene {
         m.emissiveIntensity = 1.0;
       }
       m.needsUpdate = true;
+      return m;
     };
     root.traverse((obj) => {
       if (!(obj as unknown as { isMesh?: boolean }).isMesh) return;
@@ -609,8 +631,7 @@ export class OfficeScene {
       mesh.receiveShadow = !isExterior;
       mesh.userData.baseCastShadow = !(isCeiling || isGlassNode || isExterior || isFloor);
       mesh.castShadow = mesh.userData.baseCastShadow;
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const mat of mats) adjust(mat);
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(adjust) : adjust(mesh.material);
     });
     this.scene.add(root);
     const preset = qualityPreset(this.quality);
@@ -641,6 +662,24 @@ export class OfficeScene {
   resetCustomers(): void {
     this.customerSystem?.reset();
     this.responseTeam?.reset();
+    this.serviceFeedback.clear();
+  }
+
+  showCounterFeedback(counterId: string, tone: ServiceFeedbackTone): void {
+    const station = COUNTER_STATION_BY_ID.get(counterId);
+    if (this.reducedMotion || !station) return;
+    const desk = OFFICE_LAYOUT.counter;
+    const front = -desk.y_center + desk.depth / 2;
+    this.serviceFeedback.burst(new THREE.Vector3(station.x, desk.height + 0.04, front + 0.13), tone);
+  }
+
+  showGuestFeedback(ticketId: string): void {
+    if (this.reducedMotion) return;
+    const position = this.customerSystem?.getActorWorldPosition(ticketId);
+    if (position) {
+      position.y -= 0.52;
+      this.serviceFeedback.burst(position, 'gold');
+    }
   }
 
   /** The exporter batches sign backs, rods, lane and totem into one palette mesh.
@@ -852,7 +891,9 @@ export class OfficeScene {
     const animationStride = this.mobileLike ? 1 : qualityPreset(this.quality).animationStride;
     this.staffSystem?.update(dt, animationStride);
     this.customerSystem?.update(dt, animationStride, speedScale);
+    this.customerSystem?.layoutMoodChips(this.camera, this.viewportWidth, this.viewportHeight, dt, this.reducedMotion);
     this.upgradeVisuals.update(dt, this.reducedMotion);
+    this.serviceFeedback.update(dt);
     this.blobShadows.update();
   }
 

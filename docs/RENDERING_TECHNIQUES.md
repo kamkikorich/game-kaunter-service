@@ -2,8 +2,7 @@
 
 **Scope.** This is a code-referenced reading guide to the renderer that currently ships on `master`
 (build `51fe031`, served at both public URLs) and on the working branch. It explains *how* the
-look is produced, so nobody "improves" it by accident. It is descriptive only: no file here
-changes behaviour, and every value below was read from the source, not estimated.
+look is produced. Sections 1–15 describe the December 23 baseline. Section 16 records the December 29 changes.
 
 **Rule of thumb for future work.** The visual result is approved. Treat the items in §13 as
 fixed unless a measurable defect is proven with a real-GPU screenshot. `docs/GRAPHICS_ARCHITECTURE.md`
@@ -188,3 +187,11 @@ node scripts/capture.mjs ../renders/web/shot.png '?autoplay=0' --view=counters -
 - `deviceProfile.ts` frame caps and the `MobileFramePacer` were added after
   `docs/GRAPHICS_ARCHITECTURE.md` was written, so that document does not yet describe them;
   this page does.
+
+## 16. Office visual polish (2026-12-29)
+
+- Daylight now falls from a steeper angle with a tighter shadow frustum and lower shadow intensity. All shadow-enabled presets use Three.js r187 PCF, with the filter radius tuned by preset. The warmer counter area fill and cooler staff-floor fill keep attention on the public desk. AgX and the procedural sky and room probe still provide the overall response.
+- A 512×384 mask anchors contact darkening to the counter plinth, waiting seats, public kiosks and furniture. Its second channel gives the strip under the counter a warm localized bounce. The mask uses world coordinates on the public terrazzo and one texture lookup across all presets.
+- Wood colour varies gently in world space to break up obvious texture repeats. Shared 128×128 material-space maps vary wood and terrazzo roughness on Medium, High and Ultra and add subtle normal detail on High and Ultra. Stylized uniforms are shared across the shader variants a material can use during quality changes.
+- The three hanging public signs use their authored navy, gold and cream for consistent contrast. Slightly angled entrance and counter viewpoints expose the queue line. Ticket chips cap their projected size at 112 CSS pixels or 24% of viewport width, whichever is smaller.
+- A seven-particle burst marks intentional file deliveries, guest routing and assistance. The mesh is depth-tested and contributes one draw while visible. The effect clears on queue reset and respects reduced motion, together with chip bobbing and pulsing.

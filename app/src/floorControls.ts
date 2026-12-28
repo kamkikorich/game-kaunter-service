@@ -166,6 +166,7 @@ export class FloorControls {
       const result = game.deliverFile(reached.counterId);
       if (result) {
         this.nextOfferAt = snap.time + 1.5;
+        this.scene.showCounterFeedback(reached.counterId, 'gold');
         const saved = result.seconds >= 0.1 ? result.seconds.toFixed(1).replace(/\.0$/, '') + 's ' + c.time : c.done;
         const desk = reached.counterId === 'counter_1' ? 'K1' : 'K2';
         this.feedback('done', (result.seconds >= 0.1 ? desk : result.number) + ' · ' + saved + ' · +' + result.points + ' PTS');

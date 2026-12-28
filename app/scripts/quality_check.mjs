@@ -26,9 +26,23 @@ const rows = [];
 const failures = [];
 for (const q of Object.keys(expected)) {
   const stats = await page.evaluate(async (quality) => {
-    window.__OFFICE__.setQuality(quality);
+    const api = window.__OFFICE__;
+    api.setQuality(quality);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    return window.__OFFICE__.getStats().scene;
+    const materials = new Map();
+    api.scene.environmentRoot.traverse((object) => {
+      if (!object.isMesh) return;
+      for (const material of [object.material].flat()) materials.set(material.name, material);
+    });
+    const tile = materials.get('env_floor_public');
+    const oak = materials.get('env_wood_oak');
+    const walnut = materials.get('env_wood_walnut');
+    return {
+      ...api.getStats().scene,
+      floorContact: Boolean(tile?.aoMap),
+      surfaceRoughness: Boolean(tile?.roughnessMap && oak?.roughnessMap && walnut?.roughnessMap === oak.roughnessMap),
+      surfaceNormals: Boolean(tile?.normalMap && oak?.normalMap && walnut?.normalMap === oak.normalMap),
+    };
   }, q);
   const exp = expected[q];
   const row = { quality: q, ...stats };
@@ -38,6 +52,9 @@ for (const q of Object.keys(expected)) {
   }
   if (stats.quality !== q) failures.push(`${q}.quality: expected ${q}, got ${stats.quality}`);
   if (!(stats.pixelRatio <= exp.maxPixelRatio + 0.001)) failures.push(`${q}.pixelRatio above cap: ${stats.pixelRatio} > ${exp.maxPixelRatio}`);
+  if (!stats.floorContact) failures.push(`${q}: floor contact texture missing`);
+  if (stats.surfaceRoughness !== (q !== 'low')) failures.push(`${q}: unexpected surface roughness map state`);
+  if (stats.surfaceNormals !== (q === 'high' || q === 'ultra')) failures.push(`${q}: unexpected surface normal map state`);
 }
 
 const aliases = await page.evaluate(() => {

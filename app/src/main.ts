@@ -800,12 +800,12 @@ function handleResolveAssist(ticketId?: string): void {
     subtext: `${res.label ?? 'BANTUAN'} · ${res.ticketNumber ?? ''}`,
     tone: 'gold',
     anchor: [0, 2.0, 4.0],
-    burst: true,
   });
   snapshot = sim.getSnapshot();
   scene?.customerSystem?.setAssistTicketId(null);
   scene?.syncCustomers(snapshot);
   if (guestTicketId) {
+    scene?.showGuestFeedback(guestTicketId);
     spawnSpeechBubble({
       key: `assist:${guestTicketId}`,
       speaker: 'guest',
@@ -828,6 +828,7 @@ function handleRouteGuest(ticketId: string, counterId: string): void {
   haptic(res.matched ? [12, 24, 16] : 10);
   shiftMessageText = res.message;
   const anchor: [number, number, number] = counterId === 'counter_2' ? [2.42, 2.0, 2.2] : [-2.42, 2.0, 2.2];
+  scene?.showCounterFeedback(counterId, res.matched ? 'gold' : 'sky');
   if (res.matched && res.scoreDelta > 0) {
     shiftCombo += 1;
     if (shiftCombo >= 2) sounds.playCombo(shiftCombo);
@@ -836,7 +837,6 @@ function handleRouteGuest(ticketId: string, counterId: string): void {
       subtext: 'PADANAN PAKAR!',
       tone: 'gold',
       anchor,
-      burst: true,
     });
   } else {
     spawnGameFx({

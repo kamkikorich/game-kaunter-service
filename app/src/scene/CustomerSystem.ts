@@ -41,6 +41,7 @@ const CHIP_W = 220;
 const CHIP_H = 96;
 const CHIP_Y_STANDING = 1.9;
 const CHIP_Y_SEATED = 1.44;
+const CHIP_MAX_SCREEN_WIDTH = 112;
 
 type ChipMood = 'calm' | 'restless' | 'angry';
 
@@ -51,6 +52,8 @@ interface MoodChipState {
   texture: THREE.CanvasTexture;
   sig: string;
   phase: number;
+  scale: number;
+  pulse: boolean;
 }
 
 type ArrivalAction = 'Idle' | 'SitIdle' | 'Talk' | 'Serve';
@@ -108,6 +111,7 @@ export class CustomerSystem {
   private assistTicketId: string | null = null;
   private readonly ambientWalkers: AmbientWalker[] = [];
   private ambientReady = false;
+  private readonly chipViewPosition = new THREE.Vector3();
 
   constructor(library: CharacterLibrary, scene: THREE.Scene, nav: PublicNavPlan, blobShadows: BlobShadowSystem | null = null) {
     this.library = library;
@@ -477,7 +481,8 @@ export class CustomerSystem {
     sprite.visible = false;
     sprite.userData.ticketId = actor.id;
     actor.container.add(sprite);
-    const chip: MoodChipState = { sprite, canvas, ctx, texture, sig: '', phase: (actor.arrivalOffset * 2.3) % (Math.PI * 2) };
+    const phase = (actor.arrivalOffset * 2.3) % (Math.PI * 2);
+    const chip: MoodChipState = { sprite, canvas, ctx, texture, sig: '', phase, scale: 1, pulse: false };
     actor.moodChip = chip;
     return chip;
   }
@@ -695,7 +700,8 @@ export class CustomerSystem {
       }
       chip.sprite.visible = true;
       (chip.sprite.material as THREE.SpriteMaterial).opacity = needsAssist ? 1 : 0.9;
-      chip.sprite.scale.set(CHIP_WORLD_W * (needsAssist ? 1.06 : 0.78), CHIP_WORLD_H * (needsAssist ? 1.06 : 0.78), 1);
+      chip.scale = needsAssist ? 1.06 : 0.78;
+      chip.pulse = needsAssist;
       return;
     }
     if (ticket.state === 'called') {
@@ -712,7 +718,8 @@ export class CustomerSystem {
       }
       chip.sprite.visible = true;
       (chip.sprite.material as THREE.SpriteMaterial).opacity = 0.96;
-      chip.sprite.scale.set(CHIP_WORLD_W * 0.84, CHIP_WORLD_H * 0.84, 1);
+      chip.scale = 0.84;
+      chip.pulse = false;
       return;
     }
     const walkingOut = ticket.state === 'leaving' && ticket.walkout;
@@ -729,7 +736,8 @@ export class CustomerSystem {
       }
       chip.sprite.visible = true;
       (chip.sprite.material as THREE.SpriteMaterial).opacity = 0.88;
-      chip.sprite.scale.set(CHIP_WORLD_W * 0.78, CHIP_WORLD_H * 0.78, 1);
+      chip.scale = 0.78;
+      chip.pulse = false;
       return;
     }
     const prioritized = ticket.priorityRank > 0;
@@ -754,8 +762,30 @@ export class CustomerSystem {
     chip.sprite.visible = true;
     (chip.sprite.material as THREE.SpriteMaterial).opacity = needsAssist ? 1 : mood === 'calm' ? 0.86 : mood === 'restless' ? 0.95 : 1;
     // Assist / angry guests read louder.
-    const targetScale = needsAssist ? 1.14 : mood === 'angry' ? 1.12 : mood === 'restless' ? 0.98 : 0.86;
-    chip.sprite.scale.set(CHIP_WORLD_W * targetScale, CHIP_WORLD_H * targetScale, 1);
+    chip.scale = needsAssist ? 1.14 : mood === 'angry' ? 1.12 : mood === 'restless' ? 0.98 : 0.86;
+    chip.pulse = needsAssist || mood === 'angry';
+  }
+
+  /** Cap foreground chip size so close camera views keep counters and signage in view. */
+  layoutMoodChips(camera: THREE.PerspectiveCamera, viewportWidth: number, viewportHeight: number, dt: number, reducedMotion: boolean): void {
+    camera.updateMatrixWorld();
+    const maxWidth = Math.min(CHIP_MAX_SCREEN_WIDTH, viewportWidth * 0.24);
+    const maxWidthPerDepth = maxWidth / (camera.projectionMatrix.elements[5] * viewportHeight * 0.5);
+    const now = performance.now() / 1000;
+    const follow = Math.min(1, dt * 6);
+    for (const actor of this.actors.values()) {
+      const chip = actor.moodChip;
+      if (!chip?.sprite.visible) continue;
+      const baseY = actor.seated || actor.seating ? CHIP_Y_SEATED : CHIP_Y_STANDING;
+      const bob = reducedMotion ? 0 : Math.sin(now * 1.6 + chip.phase) * 0.022;
+      chip.sprite.position.y += (baseY + bob - chip.sprite.position.y) * follow;
+      actor.container.localToWorld(this.chipViewPosition.copy(chip.sprite.position));
+      const depth = -this.chipViewPosition.applyMatrix4(camera.matrixWorldInverse).z;
+      const pulse = chip.pulse && !reducedMotion ? 1 + Math.sin(now * 6.8 + chip.phase) * 0.06 : 1;
+      const maxScale = Math.max(camera.near, depth) * maxWidthPerDepth / CHIP_WORLD_W;
+      const scale = Math.min(chip.scale * pulse, maxScale);
+      chip.sprite.scale.set(CHIP_WORLD_W * scale, CHIP_WORLD_H * scale, 1);
+    }
   }
 
   /** Drive visual actors from a simulation snapshot. Call after every sim tick and on reset. */
@@ -1002,19 +1032,6 @@ export class CustomerSystem {
     if (this.gesture) {
       const guest = this.actors.get(this.gesture.actor.userData.ticketId);
       if (guest?.arrived) this.gesture.update(moveDt);
-    }
-    // Mood chip presentation: bob gently, sit lower over seated guests, pulse when angry.
-    const now = performance.now() / 1000;
-    for (const actor of this.actors.values()) {
-      const chip = actor.moodChip;
-      if (!chip || !chip.sprite.visible) continue;
-      const baseY = actor.seated || actor.seating ? CHIP_Y_SEATED : CHIP_Y_STANDING;
-      const bob = Math.sin(now * 1.6 + chip.phase) * 0.022;
-      chip.sprite.position.y += (baseY + bob - chip.sprite.position.y) * Math.min(1, dt * 6);
-      if (chip.sig.includes('|angry|') || chip.sig.includes('|assist')) {
-        const pulse = 1 + Math.sin(now * 6.8 + chip.phase) * 0.06;
-        chip.sprite.scale.set(CHIP_WORLD_W * 1.12 * pulse, CHIP_WORLD_H * 1.12 * pulse, 1);
-      }
     }
     for (const actor of this.actors.values()) {
       // Seated transition: slide the last half metre from the row approach onto the chair.

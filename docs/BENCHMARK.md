@@ -113,3 +113,33 @@ The changes reduced repeated work at the same measured refresh rate. The live sa
 ## 9. Quick challenge sample (2026-12-22)
 
 With the new quick challenge visible during the eight-second sample, `USE_GPU=1 MEASURE=1 node scripts/phone_check.mjs` reported 480 frames, 60 fps, 16.7 ms p95, 33 layouts, 1,208 DOM mutations and 511 snapshots. The test used the same desktop AMD ANGLE renderer, MEDIUM, touch emulation at 390×844, DPR 2 and fullscreen. Five restarts each reported 312 textures. This is a short development-browser sample. Physical device testing is still needed.
+
+## 10. Office visual polish (2026-12-29)
+
+Both eight-second samples used Chromium 159 on the Ryzen 7 7800X3D integrated AMD GPU (ANGLE/radeonsi), at 1440×900 on High with a 0.75 render ratio. The Busy queue was settled at simulation second 40 with 17 staff and 11 queue actors before measuring. The Counters preset uses the updated framing in the second sample, which changes visible draws. The baseline was commit `2ddd416`.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Mean frame time | 37.99 ms | 37.48 ms |
+| p95 frame time | 50.10 ms | 50.00 ms |
+| Mean fps | 26.32 | 26.68 |
+| Draw calls | 684 | 694 |
+| Triangles | 1,063,300 | 1,074,943 |
+| Renderer textures | 394 | 400 |
+| Estimated scene texture memory | 219.2 MiB | 220.5 MiB |
+
+Frame times were comparable in this sample. The live file-delivery sequence was also replayed with touch emulation at 390×844 and with reduced motion. Both runs reached the same counter with the same score, XP and time bonus. The standard setting showed seven particles at Counter 1, and reduced motion suppressed them. Routing a guest and completing an assist also triggered particles at the selected counter and the guest, respectively. The 180-second Busy browser check passed with 10 completions. Quality switching passed on all four presets, and all 22 GLBs validated with zero errors and 141 existing warnings. RTX, physical phone and sustained frame pacing remain unmeasured for this pass.
+
+| View | Before | After |
+| --- | --- | --- |
+| Entrance, High | [Screenshot](visual-reference/office-polish/entrance-before.webp) | [Screenshot](visual-reference/office-polish/entrance-after.webp) |
+| Counters, High | [Screenshot](visual-reference/office-polish/counters-before.webp) | [Screenshot](visual-reference/office-polish/counters-after.webp) |
+| Top-down, High | [Screenshot](visual-reference/office-polish/top-before.webp) | [Screenshot](visual-reference/office-polish/top-after.webp) |
+| Shift at 00:26 elapsed, High | [Screenshot](visual-reference/office-polish/shift-before.webp) | [Screenshot](visual-reference/office-polish/shift-after.webp) |
+| Entrance, Low | | [Screenshot](visual-reference/office-polish/entrance-low.webp) |
+| File delivery, touch emulation | | [Screenshot](visual-reference/office-polish/file-handoff.webp) |
+
+```bash
+USE_GPU=1 VIEW=counters SETTLE_SIM=40 node scripts/benchmark.mjs \
+  ../renders/qa/office-polish.json '?scenario=busy&autoplay=0&labels=0&quality=high' 8
+```

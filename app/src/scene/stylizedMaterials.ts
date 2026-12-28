@@ -4,8 +4,13 @@ import type { QualityPreset } from './quality';
 const OUTGOING_LIGHT_ANCHOR = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;';
 const STYLIZED_CACHE_KEY = 'perkeso-stylized-semi-realistic-v1';
 
-type UniformValue = { value: unknown };
-type StylizedUniforms = Record<string, UniformValue>;
+interface StylizedUniforms {
+  uStylizedBandMix: { value: number };
+  uStylizedBands: { value: number };
+  uStylizedRimStrength: { value: number };
+  uStylizedSaturation: { value: number };
+  uStylizedRimColor: { value: THREE.Vector3 };
+}
 
 interface StylizedBaseValues {
   roughness: number;
@@ -48,31 +53,20 @@ export function applyStylizedMaterial(material: THREE.Material, preset: QualityP
   m.envMapIntensity = base.envMapIntensity * preset.materialEnvironmentScale;
   if (m.map) m.map.anisotropy = preset.anisotropy;
 
-  m.userData.stylizedParams = {
-    bandMix: preset.stylizedBandMix,
-    bands: preset.stylizedBands,
-    rimStrength: preset.stylizedRimStrength,
-    saturation: preset.stylizedSaturation,
-  };
-
-  const updateUniforms = (uniforms: StylizedUniforms): void => {
-    if (uniforms.uStylizedBandMix) uniforms.uStylizedBandMix.value = preset.stylizedBandMix;
-    if (uniforms.uStylizedBands) uniforms.uStylizedBands.value = preset.stylizedBands;
-    if (uniforms.uStylizedRimStrength) uniforms.uStylizedRimStrength.value = preset.stylizedRimStrength;
-    if (uniforms.uStylizedSaturation) uniforms.uStylizedSaturation.value = preset.stylizedSaturation;
-  };
-
-  const existingUniforms = m.userData.stylizedUniforms as StylizedUniforms | undefined;
-  if (existingUniforms) updateUniforms(existingUniforms);
-
-  if (!m.userData.stylizedShaderPatched) {
+  let uniforms = m.userData.stylizedUniforms as StylizedUniforms | undefined;
+  if (!uniforms) {
+    const sharedUniforms: StylizedUniforms = {
+      uStylizedBandMix: { value: preset.stylizedBandMix },
+      uStylizedBands: { value: preset.stylizedBands },
+      uStylizedRimStrength: { value: preset.stylizedRimStrength },
+      uStylizedSaturation: { value: preset.stylizedSaturation },
+      uStylizedRimColor: { value: new THREE.Vector3(0.58, 0.74, 1.0) },
+    };
+    uniforms = sharedUniforms;
+    m.userData.stylizedUniforms = sharedUniforms;
     m.onBeforeCompile = (shader) => {
-      shader.uniforms.uStylizedBandMix = { value: preset.stylizedBandMix };
-      shader.uniforms.uStylizedBands = { value: preset.stylizedBands };
-      shader.uniforms.uStylizedRimStrength = { value: preset.stylizedRimStrength };
-      shader.uniforms.uStylizedSaturation = { value: preset.stylizedSaturation };
-      shader.uniforms.uStylizedRimColor = { value: new THREE.Vector3(0.58, 0.74, 1.0) };
-      m.userData.stylizedUniforms = shader.uniforms as StylizedUniforms;
+      // A material can compile several shader variants as lights, maps and quality change.
+      Object.assign(shader.uniforms, sharedUniforms);
 
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <common>',
@@ -103,10 +97,13 @@ uniform vec3 uStylizedRimColor;`,
       }
     };
     m.customProgramCacheKey = () => STYLIZED_CACHE_KEY;
-    m.userData.stylizedShaderPatched = true;
     // Only the first patch needs a recompile; later preset changes are uniform/value updates.
     m.needsUpdate = true;
   }
+  uniforms.uStylizedBandMix.value = preset.stylizedBandMix;
+  uniforms.uStylizedBands.value = preset.stylizedBands;
+  uniforms.uStylizedRimStrength.value = preset.stylizedRimStrength;
+  uniforms.uStylizedSaturation.value = preset.stylizedSaturation;
 }
 
 export function forEachMaterial(root: THREE.Object3D, callback: (material: THREE.Material) => void): void {
