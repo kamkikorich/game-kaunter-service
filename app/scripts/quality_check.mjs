@@ -17,10 +17,10 @@ await page.waitForFunction(() => window.__OFFICE__?.ready === true || window.__O
 await page.evaluate(() => document.querySelectorAll('#loading').forEach(e => e.remove()));
 
 const expected = {
-  low: { shadowMapSize: 0, rectLightsActive: 0, animationStride: 2, maxPixelRatio: 0.75 },
-  medium: { shadowMapSize: 512, rectLightsActive: 3, animationStride: 1, maxPixelRatio: 1.0 },
-  high: { shadowMapSize: 1024, rectLightsActive: 6, animationStride: 1, maxPixelRatio: 1.35 },
-  ultra: { shadowMapSize: 2048, rectLightsActive: 10, animationStride: 1, maxPixelRatio: 2.0 },
+  low: { shadowMapSize: 0, rectLightsActive: 0, animationStride: 2, minPixelRatio: 0.65, maxPixelRatio: 0.9 },
+  medium: { shadowMapSize: 512, rectLightsActive: 3, animationStride: 1, minPixelRatio: 1, maxPixelRatio: 1.35 },
+  high: { shadowMapSize: 1024, rectLightsActive: 6, animationStride: 1, minPixelRatio: 1, maxPixelRatio: 1.5 },
+  ultra: { shadowMapSize: 2048, rectLightsActive: 10, animationStride: 1, minPixelRatio: 1, maxPixelRatio: 2.0 },
 };
 const rows = [];
 const failures = [];
@@ -51,6 +51,7 @@ for (const q of Object.keys(expected)) {
     if (stats[key] !== exp[key]) failures.push(`${q}.${key}: expected ${exp[key]}, got ${stats[key]}`);
   }
   if (stats.quality !== q) failures.push(`${q}.quality: expected ${q}, got ${stats.quality}`);
+  if (stats.pixelRatio < exp.minPixelRatio - 0.001) failures.push(`${q}.pixelRatio below floor: ${stats.pixelRatio} < ${exp.minPixelRatio}`);
   if (!(stats.pixelRatio <= exp.maxPixelRatio + 0.001)) failures.push(`${q}.pixelRatio above cap: ${stats.pixelRatio} > ${exp.maxPixelRatio}`);
   if (!stats.floorContact) failures.push(`${q}: floor contact texture missing`);
   if (stats.surfaceRoughness !== (q !== 'low')) failures.push(`${q}: unexpected surface roughness map state`);

@@ -54,9 +54,9 @@ export function classifyDeviceProfile(signals: DeviceSignals): DeviceProfile {
     return {
       tier: 'mobile',
       quality: 'medium',
-      // Disable MSAA on DPR >= 2 mobile screens to save TBDR fragment bandwidth & thermals.
-      antialias: signals.devicePixelRatio < 2,
-      reason: 'Standard mobile (thermal-safe 60fps balance)',
+      // A high screen DPR does not smooth geometry in a capped drawing buffer.
+      antialias: true,
+      reason: 'Standard mobile with edge smoothing',
     };
   }
 

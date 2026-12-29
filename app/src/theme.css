@@ -1,0 +1,220 @@
+/* A navy surround, mint selection and amber action colour. Text that needs
+   reading has a solid surface, independent of the current office camera. */
+:root {
+  --ink: #102940;
+  --ink-soft: #324e63;
+  --lagoon: #046259;
+  --mint: #8cebd4;
+  --paper: #fffdf7;
+  --cream: #fff9eb;
+  --muted: #c5daeb;
+  --muted-2: #aac5da;
+  --gold-300: #ffdc91;
+  --line: #ffffff2b;
+}
+
+.panel.glass, .shift-end-card.glass, .help-card.glass {
+  background: linear-gradient(155deg,#123753,#0a2138 65%);
+  border-color: #7297a9;
+}
+.btn-primary, .btn-primary:hover {
+  background: linear-gradient(110deg,#ffe2a1,#ffbd52);
+  color: #102339;
+  border-color: #ffdc8a;
+  box-shadow: 0 4px 12px #020e1d30;
+}
+button:focus-visible, select:focus-visible {
+  outline: 3px solid #4ddccb;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #091f32;
+}
+
+/* Let the 3D office show through beside the menu without showing through
+   the instructions. Keep the two top controls in their own row. */
+#intro {
+  align-items: center;
+  overflow: auto;
+  background: linear-gradient(90deg,#041629b3,#09203624 72%) !important;
+  padding-bottom: max(16px,env(safe-area-inset-bottom));
+}
+#intro .intro-bottom {
+  width: min(464px,calc(100% - 24px));
+  margin: auto;
+  gap: 10px;
+  padding: 24px 28px 18px;
+  border: 1px solid #6698a9;
+  border-radius: 24px;
+  background: linear-gradient(152deg,#14405a,#0b263e 44%,#081f33);
+  box-shadow: 0 18px 54px #04162966;
+}
+@media (min-width: 960px) and (min-height: 501px) {
+  #intro .intro-bottom { margin-left: clamp(24px,5vw,110px); }
+}
+.intro-screen-tools { margin-bottom: 12px; }
+.intro-brand-row { width: 100%; gap: 10px; }
+.intro-brand-row h2 { font-size: clamp(18px,5.4vw,27px); text-shadow: none; }
+.intro-tagline { color: var(--mint); margin-top: 5px; }
+.intro-campaign-row { margin-top: 5px; gap: 4px; }
+.intro-campaign-row, .intro-diff-row, .end-diff-row { background: #071c30; border-color: #456578; }
+.intro-diff-btn, .day-pill { font-size: 13px; color: #e2edf8; }
+.day-pill.is-locked { opacity: 1; color: #a5bdcf; }
+.intro-diff-btn.is-active, .day-pill.is-active {
+  background: var(--mint);
+  color: #072b35;
+  box-shadow: none;
+}
+.day-pill.is-active .day-pill-stars { color: #124848; }
+.intro-day-note, .intro-goals, .intro-next-goal, .intro-weekly, .intro-theme {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  text-shadow: none;
+  color: #e2ebf5;
+}
+.intro-goals { font-size: 14px; color: #ffdc91; }
+.intro-weekly { color: var(--mint); font-weight: 650; }
+.intro-practice-btn, .intro-actions { width: 100%; max-width: 390px; }
+.intro-practice-btn, .intro-ghost-btn {
+  color: var(--cream);
+  background: #173f58;
+  border: 1px solid #50778b;
+  border-radius: 12px;
+}
+.intro-ghost-btn:hover, .intro-practice-btn:hover { background: #235572; }
+.intro-ghost-btn { padding-inline: 6px; }
+.intro-play-btn { border-radius: 13px; font-size: 17px; }
+.intro-actions .btn-community {
+  margin: 0;
+  background: #096259;
+  border: 1px solid #5ecdba;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #f5fffc;
+}
+.intro-legal { color: #bfd3e4; font-size: 11px; }
+@media (max-width: 520px), (max-height: 740px) {
+  #intro .intro-bottom { padding: 16px 14px; gap: 8px; }
+  .intro-actions { gap: 8px; }
+  .intro-brand-row { gap: 7px; }
+  .intro-practice-btn { margin: 0; }
+}
+@media (max-width: 375px) {
+  #intro .intro-bottom { width: calc(100% - 12px); padding: 14px 9px; }
+  .intro-brand-row .brand-mark { display: none; }
+  .intro-ghost-btn { font-size: 11px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #intro .intro-bottom { width: min(810px, calc(100% - 16px)); gap: 5px 12px; padding: 9px; }
+  #intro { padding-bottom: 6px; }
+  #intro .intro-screen-tools { margin-block: 6px; }
+  #intro .intro-campaign-row { margin-top: 0; }
+  #intro .intro-actions { gap: 6px; }
+  .intro-brand-row { width: auto; }
+  .intro-brand-row h2 { font-size: 21px; }
+  .intro-actions { grid-row: 2 / 5; }
+  .intro-day-note { grid-column: 1; grid-row: 5; }
+  .intro-goals { grid-column: 2; grid-row: 5; }
+  .intro-legal { grid-column: 1 / -1; grid-row: auto; }
+  .intro-weekly, .intro-next-goal, .intro-day-note, .intro-goals { font-size: 12px; }
+  .intro-practice-btn { grid-column: 1 / -1; }
+}
+
+/* Use separate plates for the clock and the stats on narrow screens. */
+.hud-top-right, .hud-mode-readout, .hud-shift-readout, .dock-slot.glass, .shift-hud-chip {
+  background: #09243bf5;
+  border: 1px solid #93b8d16b;
+  box-shadow: 0 3px 10px #061a2b40;
+  text-shadow: none;
+}
+.hud-mode-readout, .hud-shift-readout { width: fit-content; border-radius: 15px; padding: 8px 12px; }
+.hud-clock { color: #fff3d3; font-variant-numeric: tabular-nums; }
+.hud-stat svg { filter: none; }
+@media (max-width: 520px) {
+  .hud-shift-readout { padding: 0; background: none; border: 0; box-shadow: none; }
+  .hud-clock-row, .hud-stats-row {
+    width: max-content;
+    background: #09243b;
+    padding: 6px 9px;
+    border-radius: 11px;
+  }
+  .hud-time-bar { margin: -4px 0 0 6px; width: clamp(80px, calc(100vw - 280px), 106px); }
+  .hud-stats-row { margin-top: 14px; }
+  .hud-mode-readout { padding: 6px; }
+  .hud-mode-title { font-size: 14px; }
+}
+@media (max-width: 359px) {
+  .hud-clock-row { padding-inline: 6px; }
+  .hud-time-bar { width: 55px; }
+  .hud-icon-btn { width: 35px; }
+}
+#shift-moment-toast {
+  background: #fff3d3;
+  border: 1px solid #e9b457;
+  color: #4d3409;
+  font-size: 14px;
+  font-weight: 800;
+  text-shadow: none;
+}
+#shift-moment-toast[data-quality='best'] { background: #d3f7eb; color: #06483e; border-color: #43b69d; }
+#shift-moment-toast[data-quality='poor'] { background: #ffe5de; color: #7c241f; border-color: #d77562; }
+.app:has(.coach-layer) #shift-moment-toast { visibility: hidden; }
+
+/* Opaque instruction surfaces. Set foreground on the actual text spans,
+   including incident-specific labels defined in incident.css. */
+.coach-tip, .shift-moment.glass, #shift-moment[data-incident] {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid #b0c6cb;
+  box-shadow: 0 10px 34px #03152659;
+}
+.coach-tip { width: min(302px,calc(100% - 12px)); }
+.coach-tip-title, .moment-title { color: var(--ink); font-size: 17px; }
+.coach-tip-count, .moment-badge, .staff-event .moment-badge, .moment-option-tag {
+  color: var(--lagoon);
+  font-size: 11px;
+  font-weight: 850;
+}
+.coach-tip-body, .moment-prompt, #shift-moment[data-incident] .moment-prompt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+.coach-skip, .coach-skip:hover, .coach-next.btn { padding: 7px 10px; font-size: 13px; min-height: 44px; }
+.coach-skip, .coach-skip:hover { color: #24536c; text-decoration: underline; }
+.coach-next.btn { background: var(--mint); color: var(--ink); border-color: #3bac9b; }
+.moment-option { color: var(--ink); background: #e7f1f5; border-color: #adc8d5; }
+.moment-option:hover, .moment-option:focus-visible { background: #d2f5eb; border-color: #188d7d; }
+.moment-option-label, #shift-moment[data-incident] .moment-option-label {
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 14px;
+}
+.moment-emotion { color: #674006; background: #ffedbc; border-color: #edc67e; font-size: 12px; }
+.moment-timer { background: #d8e4e9; }
+#shift-moment[data-incident] { border-top: 4px solid var(--signal); }
+#shift-moment[data-incident] .moment-badge { color: #8e3124; }
+#shift-moment[data-incident] .moment-emotion { color: #fff9eb; background: #8e3124; }
+@media (max-height: 700px) {
+  .moment-option-label, .moment-prompt, #shift-moment[data-incident] :is(.moment-option-label,.moment-prompt) {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .moment-title { font-size: 15px; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .shift-moment.glass {
+    max-height: calc(100dvh - 164px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 10px 12px;
+  }
+  .moment-option { padding: 5px 8px; }
+  .moment-options { gap: 4px; }
+}
+#quick-title { color: var(--cream); }
+#quick-guide, #paper-hint, #qms-objection { font-size: 13px; font-weight: 700; }
+#quick-guide { color: #d6e9f8; }
+#paper-hint { color: var(--mint); }
+
+/* Speech bubbles and the short instruction banner share the same lane. */
+.app:has(#shift-moment-toast:not([hidden])) .speech-layer,
+.app:has(.shift-moment:not([hidden])) #shift-moment-toast { visibility: hidden; }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { QualityPreset } from './quality';
 
 const OUTGOING_LIGHT_ANCHOR = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;';
-const STYLIZED_CACHE_KEY = 'perkeso-stylized-semi-realistic-v1';
+const STYLIZED_CACHE_KEY = 'perkeso-stylized-semi-realistic-v2';
 
 interface StylizedUniforms {
   uStylizedBandMix: { value: number };
@@ -81,7 +81,9 @@ uniform vec3 uStylizedRimColor;`,
       const inject = `
 	{
 		float stylizedLuma = dot(totalDiffuse, vec3(0.2126, 0.7152, 0.0722));
-		float stylizedBand = floor(stylizedLuma * uStylizedBands) / max(uStylizedBands, 1.0);
+		// Feather the transition to avoid contour lines on faces and fabric.
+		float level = stylizedLuma * uStylizedBands;
+		float stylizedBand = (floor(level) + smoothstep(0.55, 1.0, fract(level))) / uStylizedBands;
 		float stylizedBandAmount = uStylizedBandMix * smoothstep(0.025, 0.18, stylizedLuma);
 		float stylizedBandScale = stylizedBand / max(stylizedLuma, 0.0001);
 		totalDiffuse *= mix(1.0, min(stylizedBandScale, 1.28), clamp(stylizedBandAmount, 0.0, 1.0));

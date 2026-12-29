@@ -48,7 +48,7 @@ describe('deviceProfile', () => {
     expect(classifyDeviceProfile({ ...base, renderer: 'Adreno (TM) 610' }).quality).toBe('low');
   });
 
-  it('keeps standard/flagship mobile at medium and disables MSAA when DPR >= 2', () => {
+  it('keeps edge smoothing enabled on standard mobile at both low and high screen DPR', () => {
     const hiDpr = classifyDeviceProfile({
       software: false,
       renderer: 'Apple GPU',
@@ -59,7 +59,7 @@ describe('deviceProfile', () => {
     });
     expect(hiDpr.tier).toBe('mobile');
     expect(hiDpr.quality).toBe('medium');
-    expect(hiDpr.antialias).toBe(false);
+    expect(hiDpr.antialias).toBe(true);
 
     const lowDpr = classifyDeviceProfile({
       software: false,

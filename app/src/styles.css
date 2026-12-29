@@ -1,49 +1,20 @@
 :root {
-  /* === Palette B — Biru Muda Segar (Fasa 2, dipilih pengguna 2026-12-29) === */
-  /* Semantic color tokens — single source of truth for the light theme */
-  --color-bg: #eef4fb;
-  --color-surface: #ffffff;
-  --color-surface-2: #e3edf7;
-  --color-surface-3: #d5e3f0;
-  --color-text: #0d2240;
-  --color-text-2: #4a5f75;
-  --color-text-3: #6b7f95;
-  --color-gold: #c8860d;
-  --color-gold-hover: #a86a00;
-  --color-gold-light: #e0a83e;
-  --color-teal: #0a6e63;
-  --color-teal-light: #2a9d8f;
-  --color-coral: #d94f30;
-  --color-success: #1b5e20;
-  --color-success-bg: #e8f5e9;
-  --color-warning: #e65100;
-  --color-warning-bg: #fff3e0;
-  --color-danger: #b71c1c;
-  --color-danger-bg: #ffebee;
-  --color-border: #c5d5e8;
-  --color-glass: rgba(255, 255, 255, 0.92);
-  --color-glass-strong: rgba(255, 255, 255, 0.97);
-  --color-overlay: rgba(13, 34, 64, 0.55);
-
-  /* Legacy variable mappings — old dark-theme names now resolve to light values.
-     These keep existing CSS rules working without modification.
-     TODO: gradually migrate rules to semantic --color-* names. */
-  --navy-950: var(--color-bg);
-  --navy-900: var(--color-surface-2);
-  --navy-800: var(--color-surface);
-  --navy-700: var(--color-border);
-  --blue-500: var(--color-teal);
-  --blue-300: var(--color-text-2);
-  --gold-400: var(--color-gold);
-  --gold-300: var(--color-gold-light);
-  --gold-600: var(--color-gold-hover);
-  --cream: var(--color-text);
-  --cream-soft: var(--color-text-2);
-  --muted: var(--color-text-2);
-  --muted-2: var(--color-text-3);
-  --line: rgba(13, 34, 64, 0.12);
-  --line-gold: rgba(200, 134, 13, 0.25);
-  --glass: var(--color-glass);
+  --navy-950: #071526;
+  --navy-900: #0a1c31;
+  --navy-800: #112b48;
+  --navy-700: #183b60;
+  --blue-500: #3f7ab4;
+  --blue-300: #9fc3e2;
+  --gold-400: #e2b665;
+  --gold-300: #f0d497;
+  --gold-600: #b88945;
+  --cream: #f7f1e4;
+  --cream-soft: #e8dfce;
+  --muted: #9fb2c6;
+  --muted-2: #7f95ac;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-gold: rgba(226, 182, 101, 0.22);
+  --glass: rgba(9, 23, 41, 0.84);
   --radius-lg: 22px;
   --radius-md: 14px;
   --font: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -63,8 +34,8 @@ body {
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: #0a1a2e;
+  color: var(--cream);
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -98,8 +69,8 @@ button {
   /* Focus changes on touch can scroll a hidden-overflow root toward the offscreen drawer. */
   overflow: clip;
   touch-action: manipulation;
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: #0b1a2c;
+  color: var(--cream);
   isolation: isolate;
 }
 
@@ -861,12 +832,11 @@ body[data-tab='shift'] .shift-cam-bar {
 
 /* ------------------------------------------------------------------ glass surfaces */
 .glass {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(238, 244, 251, 0.92) 100%);
-  border: 1px solid var(--color-border);
-  box-shadow: 0 8px 32px rgba(13, 34, 64, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: linear-gradient(155deg, rgba(15, 34, 57, 0.9) 0%, rgba(8, 22, 39, 0.82) 100%);
+  border: 1px solid var(--line-gold);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   backdrop-filter: blur(18px) saturate(1.15);
   -webkit-backdrop-filter: blur(18px) saturate(1.15);
-  color: var(--color-text);
 }
 
 /* ------------------------------------------------------------------ brand */
@@ -1190,8 +1160,8 @@ body[data-tab='shift'] .shift-cam-bar {
   padding: 24px;
   overflow-y: auto;
   background:
-    radial-gradient(900px 560px at 50% 32%, rgba(197, 213, 232, 0.5) 0%, rgba(238, 244, 251, 0) 70%),
-    rgba(13, 34, 64, 0.45);
+    radial-gradient(900px 560px at 50% 32%, rgba(24, 59, 96, 0.55) 0%, rgba(3, 10, 20, 0) 70%),
+    rgba(3, 10, 20, 0.74);
   backdrop-filter: blur(7px);
   -webkit-backdrop-filter: blur(7px);
 }
@@ -1911,9 +1881,9 @@ body[data-tab='shift'] .shift-cam-bar {
   gap: 6px;
   padding: 8px 10px;
   border-radius: 10px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-2);
-  color: var(--color-text);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.055);
+  color: #e8eff6;
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
@@ -1922,7 +1892,7 @@ body[data-tab='shift'] .shift-cam-bar {
 }
 
 .btn:hover {
-  background: var(--color-surface-3);
+  background: rgba(255, 255, 255, 0.11);
 }
 
 .btn:active {
@@ -1932,14 +1902,14 @@ body[data-tab='shift'] .shift-cam-bar {
 .btn-primary {
   padding: 8px 13px 8px 11px;
   border-color: transparent;
-  background: linear-gradient(135deg, var(--color-gold-light) 0%, var(--color-gold) 100%);
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(200, 134, 13, 0.30);
+  background: linear-gradient(135deg, #eac783 0%, #cb9a4c 100%);
+  color: #12233a;
+  box-shadow: 0 6px 16px rgba(203, 154, 76, 0.24);
 }
 
 .btn-primary:hover {
   filter: brightness(1.06);
-  background: linear-gradient(135deg, var(--color-gold-light) 0%, var(--color-gold) 100%);
+  background: linear-gradient(135deg, #eac783 0%, #cb9a4c 100%);
 }
 
 .play-icon {

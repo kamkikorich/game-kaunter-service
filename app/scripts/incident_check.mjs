@@ -31,6 +31,7 @@ try {
   }, target);
   const tap = action => page.tap('[data-moment-option="' + action + '"]',{timeout:5000});
   await page.tap('#intro-shift-choice');
+  await page.tap('.coach-skip');
   await page.waitForSelector('#take-file');
   await advance(23);
   await shot('complaint');

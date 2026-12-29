@@ -7,6 +7,13 @@
 
 ---
 
+## 2026-12-29 — Readable shift instructions and smoother edges
+
+- Replaced the light theme overrides that gave answer text and button backgrounds nearly identical colours. The navy menu and HUD frame solid ivory instruction cards. The instruction banner now yields to active decisions.
+- Checked the tutorial, banner and first customer decision in Chromium at 1366×768, 390×844, 844×390 and 320×568. The narrowest portrait now fits all three answers. [Screenshots and contrast measurements](docs/visual-reference/readability/README.md)
+- Raised adaptive resolution limits, enabled antialiasing on standard phones and softened light transitions on the character materials. Budget and software profiles retain the low-cost path. No GLBs changed.
+- Passed 154 unit tests, production build, onboarding, shift, tabs, records, staff composure, incident response, mobile layout and all four renderer preset checks.
+
 ## 2026-12-29 — Distinct character designs
 
 - Recast the 17 staff and four guest prototypes with individually authored facial proportions, a broader range of hair silhouettes, selected glasses and more varied clothing.

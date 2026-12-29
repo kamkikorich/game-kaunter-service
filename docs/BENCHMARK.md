@@ -149,3 +149,14 @@ USE_GPU=1 VIEW=counters SETTLE_SIM=40 node scripts/benchmark.mjs \
 The [visual check and post-skinning measurements](visual-reference/coordinator/README.md) cover the coordinator, all four customer models and 17 staff. The lobby uses cooler reflected light and a near-neutral ceiling fill. Light count, shadow budgets and quality levels are unchanged. The four preset checks passed in Chromium with SwiftShader, including 0/3/6/10 active area lights and 0/512/1024/2048 shadow map sizes. These checks do not measure frame rate.
 
 The Khronos validator reported 0 errors and 149 existing `NODE_SKINNED_MESH_LOCAL_TRANSFORMS` warnings across the 23 unchanged GLBs. The character comparisons use the vertex positions after animation and skinning in Three.js.
+
+## Instruction contrast and rendering quality (2026-12-29)
+
+The [visual checks](visual-reference/readability/README.md) include the entrance on Low and High, counters and top on High. Chromium with SwiftShader passed the four preset checks, including shadow budgets and shared resources. Adaptive pixel ratios now span 0.65–0.9 on Low, 1–1.35 on Medium, 1–1.5 on High and 1–2 on Ultra. Standard mobile profiles request antialiasing even on high-density displays. Budget phones and software renderers still skip it.
+
+On the AMD Ryzen 7 7800X3D integrated GPU, a 10-second Busy run on High at 1440×900 and pixel ratio 1 measured 20.17 fps, 50.1 ms p95, 691 draw calls and zero browser errors. The higher resolution floor costs GPU time. Phone checks used emulated viewports and do not establish physical handset frame rates.
+
+```sh
+cd app
+APP_URL=http://127.0.0.1:4199/ USE_GPU=1 node scripts/benchmark.mjs ../renders/qa/readable/performance.json '?scenario=busy&autoplay=1&labels=0&quality=high&tab=explore&panel=0' 10
+```
