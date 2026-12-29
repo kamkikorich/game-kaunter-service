@@ -271,6 +271,11 @@ export class CharacterAnimator {
     this.currentName = name;
   }
 
+  weight(name: CharacterClip): number {
+    const action = this.actions.get(name);
+    return action?.isRunning() ? action.getEffectiveWeight() : 0;
+  }
+
   setTimeScale(scale: number): void {
     if (this.currentName) this.actions.get(this.currentName)?.setEffectiveTimeScale(scale);
   }

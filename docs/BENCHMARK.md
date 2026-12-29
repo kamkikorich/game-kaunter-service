@@ -143,3 +143,9 @@ Frame times were comparable in this sample. The live file-delivery sequence was 
 USE_GPU=1 VIEW=counters SETTLE_SIM=40 node scripts/benchmark.mjs \
   ../renders/qa/office-polish.json '?scenario=busy&autoplay=0&labels=0&quality=high' 8
 ```
+
+## Lobby scale and lighting verification (2026-12-29)
+
+The [visual check and post-skinning measurements](visual-reference/coordinator/README.md) cover the coordinator, all four customer models and 17 staff. The lobby uses cooler reflected light and a near-neutral ceiling fill. Light count, shadow budgets and quality levels are unchanged. The four preset checks passed in Chromium with SwiftShader, including 0/3/6/10 active area lights and 0/512/1024/2048 shadow map sizes. These checks do not measure frame rate.
+
+The Khronos validator reported 0 errors and 149 existing `NODE_SKINNED_MESH_LOCAL_TRANSFORMS` warnings across the 23 unchanged GLBs. The character comparisons use the vertex positions after animation and skinning in Three.js.

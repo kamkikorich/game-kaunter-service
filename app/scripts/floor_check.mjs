@@ -18,6 +18,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Kuching', isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
+  // File delivery requires an active shift. The first-run coach pauses it.
+  await page.addInitScript(() => localStorage.setItem('perkeso-sim-tutorial-v1', '1'));
   await page.goto(process.env.APP_URL || 'http://127.0.0.1:4173/');
   await page.waitForFunction(() => window.__OFFICE__?.ready, null, { timeout: 120000 });
   const shot = name => page.screenshot({ path: dir + 'floor_' + name + '.png', scale: 'css' });

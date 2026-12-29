@@ -11,6 +11,17 @@ import type { Vec2 } from './navGrid';
 import type { QueueSnapshot, TicketSnapshot, TicketState } from '../sim/queue/types';
 import { CUSTOMER_ARCHETYPES, customerArchetypeFor } from '../data/roster';
 
+// Relative to each GLB's skinned Idle height. Keep the five ticket variants
+// close to the coordinator even at opposite ends of the walking stride.
+// seatLift offsets the negative shoe minimum of SitIdle in unscaled model metres.
+type CustomerModel = typeof CUSTOMER_ARCHETYPES[number];
+const CUSTOMER_FIT: Record<CustomerModel, { scale: number; seatLift: number }> = {
+  customer_woman_a: { scale: 0.97, seatLift: 0.114 },
+  customer_man_a:   { scale: 1, seatLift: 0.152 },
+  customer_woman_b: { scale: 0.935, seatLift: 0.105 },
+  customer_man_b:   { scale: 1.06, seatLift: 0.16 },
+};
+
 const WALK_SPEED = 2.08;
 const WALK_CLIP_SPEED = 1.18;
 const ARRIVE_EPS = 0.075;
@@ -70,7 +81,7 @@ interface CustomerActor {
   id: string;
   container: THREE.Group;
   animator: CharacterAnimator;
-  archetype: string;
+  archetype: CustomerModel;
   waypoints: Vec2[];
   wpIndex: number;
   strideScale: number;
@@ -132,8 +143,7 @@ export class CustomerSystem {
   getActorWorldPosition(ticketId: string): THREE.Vector3 | null {
     const actor = this.actors.get(ticketId);
     if (!actor) return null;
-    const p = actor.container.position;
-    return new THREE.Vector3(p.x, actor.seated || actor.seating ? 1.68 : 2.15, p.z);
+    return actor.container.localToWorld(new THREE.Vector3(0, actor.seated || actor.seating ? 1.68 : 2.15, 0));
   }
 
   setWitness(witness: Witness | null): void {
@@ -170,7 +180,7 @@ export class CustomerSystem {
   private createActor(ticket: TicketSnapshot): CustomerActor | null {
     const pool = CUSTOMER_ARCHETYPES;
     let prototype = undefined;
-    let archetype = '';
+    let archetype: CustomerModel | undefined;
     for (let i = 0; i < pool.length; i += 1) {
       const candidate = customerArchetypeFor(ticket.sequence + i);
       const p = this.library.get(candidate);
@@ -180,13 +190,14 @@ export class CustomerSystem {
         break;
       }
     }
-    if (!prototype) return null;
+    if (!prototype || !archetype) return null;
     const { container, animator } = instantiateCharacter(prototype, { shadowBlob: true, blobRadius: 0.46 });
     container.name = `customer_${ticket.id}`;
     container.userData.ticketId = ticket.id;
     const spawn = this.spawnPoint(ticket);
     container.position.set(spawn.x, 0, spawn.z);
-    container.scale.setScalar(0.97 + ((ticket.sequence * 7) % 5) * 0.012);
+    const variation = 0.98 + ((ticket.sequence * 7) % 5) * 0.01;
+    container.scale.setScalar(CUSTOMER_FIT[archetype].scale * variation);
     this.scene.add(container);
     const actor: CustomerActor = {
       id: ticket.id,
@@ -932,11 +943,13 @@ export class CustomerSystem {
       },
     ];
     for (let i = 0; i < routes.length; i += 1) {
-      const prototype = this.library.get(CUSTOMER_ARCHETYPES[(i + 1) % CUSTOMER_ARCHETYPES.length]);
+      const archetype = customerArchetypeFor(i + 1);
+      const prototype = this.library.get(archetype);
       if (!prototype) continue;
       const { container, animator } = instantiateCharacter(prototype, { shadowBlob: true, blobRadius: 0.42 });
       container.name = `ambient_walker_${i}`;
       container.userData.ambient = true;
+      container.scale.setScalar(CUSTOMER_FIT[archetype].scale);
       const start = routes[i].points[0];
       container.position.set(start.x, 0, start.z);
       const next = routes[i].points[1] ?? start;
@@ -1027,6 +1040,9 @@ export class CustomerSystem {
     for (const actor of this.actors.values()) {
       const isWalking = !actor.seated && !actor.seating && actor.waypoints.length > 0 && actor.wpIndex < actor.waypoints.length;
       actor.animator.update(isWalking ? moveDt * actor.strideScale : dt, animationStride);
+      // Match both directions of the clip cross-fade, including low-quality skipped frames.
+      const lift = CUSTOMER_FIT[actor.archetype].seatLift * actor.container.scale.y;
+      actor.container.position.y = lift * actor.animator.weight('SitIdle');
     }
     this.updateAmbient(moveDt, animationStride);
     if (this.gesture) {

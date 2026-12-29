@@ -174,7 +174,7 @@ export class OfficeScene {
       this.onContextLostChange?.(false);
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.AgXToneMapping;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = this.baseExposure;
     this.renderer.shadowMap.enabled = preset.shadowMode !== 'off';
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -261,10 +261,10 @@ export class OfficeScene {
   }
 
   private setupLights(): void {
-    this.hemi = new THREE.HemisphereLight(0xdcecff, 0x877760, 0.18);
+    this.hemi = new THREE.HemisphereLight(0xdcecff, 0x92969f, 0.18);
     this.hemi.name = 'LGT_Fill_SkyAndFloor';
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff2e1, 1.45);
+    this.sun = new THREE.DirectionalLight(0xfff9f2, 1.45);
     this.sun.name = 'LGT_Key_Daylight';
     this.sun.position.set(-7, 22, 13);
     this.sun.target.position.set(0, 0, 0.6);
@@ -281,10 +281,10 @@ export class OfficeScene {
     // Soft ceiling fills positioned to mirror the Blender area-light rig.
     const defs: Array<[string, number, number, number, number, number, number, number, number, number, number?]> = [
       // x, y, z, width, height, targetX, targetY, targetZ, intensity, color
-      ['publicCenter', 0, 3.04, 5.2, 8.0, 5.2, 0, 0, 5.0, 1.45, 0xffedd8],
-      ['publicLeft', -8.0, 3.04, 4.9, 3.8, 3.8, -8.0, 0, 4.9, 1.3, 0xffe3c2],
-      ['publicRight', 8.0, 3.04, 4.9, 3.8, 3.8, 8.0, 0, 4.9, 1.3, 0xffe3c2],
-      ['counters', 0, 2.82, 2.55, 7.2, 1.25, 0, 0.9, 0.45, 4.7, 0xffdfba],
+      ['publicCenter', 0, 3.04, 5.2, 8.0, 5.2, 0, 0, 5.0, 1.45, 0xf3f9ff],
+      ['publicLeft', -8.0, 3.04, 4.9, 3.8, 3.8, -8.0, 0, 4.9, 1.3, 0xfff4e6],
+      ['publicRight', 8.0, 3.04, 4.9, 3.8, 3.8, 8.0, 0, 4.9, 1.3, 0xfff4e6],
+      ['counters', 0, 2.82, 2.55, 7.2, 1.25, 0, 0.9, 0.45, 4.7, 0xffebd4],
       ['staffCenter', 0, 3.04, -1.8, 8.4, 5.4, 0, 0, -1.8, 1.2, 0xdceaff],
       ['staffLeftWing', -9.0, 3.04, -1.7, 4.2, 5.0, -9.0, 0, -1.7, 1.25, 0xffe7cc],
       ['staffRightWing', 9.0, 3.04, -1.7, 4.2, 5.0, 9.0, 0, -1.7, 1.25, 0xffe7cc],

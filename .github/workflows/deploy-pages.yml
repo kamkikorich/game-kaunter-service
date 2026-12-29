@@ -45,14 +45,17 @@ jobs:
         run: sed -i "s|</head>|<meta name='game-revision' content='$GITHUB_SHA' /></head>|" dist/index.html
 
       - name: Configure Pages
+        if: github.repository == 'kamkikorich/game-kaunter-service'
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
+        if: github.repository == 'kamkikorich/game-kaunter-service'
         uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
 
   deploy:
+    if: github.repository == 'kamkikorich/game-kaunter-service'
     needs: build
     runs-on: ubuntu-latest
     environment:

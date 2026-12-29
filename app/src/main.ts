@@ -115,6 +115,8 @@ import {
   type TicketSnapshot,
 } from './sim/queue';
 import { staffLocation } from './scene/StaffSystem';
+// Apply the light palette after component styles.
+import './theme-light.css';
 
 declare global {
   interface Window {

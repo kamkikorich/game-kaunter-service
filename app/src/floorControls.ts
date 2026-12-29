@@ -60,7 +60,6 @@ export class FloorControls {
     this.scene.player?.reset();
     this.offer = this.previousFile = null;
     this.nextOfferAt = 0;
-    this.scene.player?.halo.material.color.setHex(0x2af1db);
     this.shown = '';
     this.papers.render(null, this.language, false);
     this.root.hidden = this.dispatch.hidden = this.take.hidden = true;
@@ -173,15 +172,15 @@ export class FloorControls {
       }
     }
     const file = game.carryingFile;
-    if (this.previousFile !== file) player.halo.material.color.setHex(file ? 0xffcf65 : 0x2af1db);
-    player.showFile(!!file);
+    if (this.previousFile !== file) player.showFile(!!file);
     this.previousFile = file;
     if (!controls) return;
     const guest = file ? snap.tickets.find(t => t.id === file) : null;
     const tag = guest ? c.held + ' ' + guest.number : c.you;
     if (this.tag.textContent !== tag) this.tag.textContent = tag;
     this.tag.classList.toggle('has-file', !!file);
-    this.head.copy(player.rig.container.position).y = innerWidth > innerHeight ? 1.79 : 2.05;
+    this.head.set(0, innerWidth > innerHeight ? 1.79 : 2.05, 0);
+    player.rig.container.localToWorld(this.head);
     const p = this.scene.project(this.head);
     if (this.tag.hidden === p.visible) this.tag.hidden = !p.visible;
     this.position(this.tag, p.x, p.y - 4);

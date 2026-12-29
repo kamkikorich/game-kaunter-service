@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { instantiateCharacter, type CharacterLibrary, type ActorRig } from './CharacterLibrary';
 import { NavGrid, type Vec2 } from './navGrid';
 import type { PublicNavPlan } from './publicNav';
@@ -14,6 +15,9 @@ export function lobbyPaths(nav: PublicNavPlan): NavGrid {
     !(Math.abs(Math.abs(x) - 2.42) < 0.45 && z < 3.18));
 }
 
+const TEAL = 0x19e4ce;
+const GOLD = 0xffb632;
+
 function ring(radius: number, color: number) {
   const mesh = new THREE.Mesh(new THREE.RingGeometry(radius - 0.05, radius, 40),
     new THREE.MeshBasicMaterial({ color, toneMapped: false, depthWrite: false }));
@@ -25,10 +29,9 @@ function ring(radius: number, color: number) {
 /** One reusable coordinator rig, separate from counter staff and queue occupants. */
 export class FloorPlayer {
   readonly rig: ActorRig;
-  readonly marker = ring(0.26, 0xffce65);
-  readonly halo = ring(0.41, 0x2af1db);
+  readonly marker = ring(0.26, GOLD);
+  readonly halo = ring(0.30, TEAL);
   private readonly paths: NavGrid;
-  private readonly hand: THREE.Object3D;
   readonly folder = new THREE.Group();
   private path: Vec2[] = [];
   destination: Destination | null = null;
@@ -37,21 +40,40 @@ export class FloorPlayer {
     this.paths = lobbyPaths(nav);
     this.rig = instantiateCharacter(library.get(COORDINATOR_ARCHETYPE)!);
     this.rig.container.name = 'floor_coordinator';
-    this.hand = this.rig.container.getObjectByName('hand_r')!;
-    const cover = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.26, 0.35),
-      new THREE.MeshStandardMaterial({color: 0xf3a629, roughness: 0.8}));
-    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.021, 0.27, 0.31),
-      new THREE.MeshStandardMaterial({color: 0xfff7e9}));
-    paper.position.y = 0.013;
-    this.folder.add(cover, paper);
-    this.rig.container.add(this.halo, this.folder);
-    scene.add(this.rig.container, this.marker);
+    // 1.522 m in Idle before scaling, 1.446 m in the queue (including hair and shoes).
+    const { container, animator } = this.rig;
+    container.scale.setScalar(0.95);
+    container.add(this.halo);
+    scene.add(container, this.marker);
     this.reset();
+
+    const cover = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.22, 0.30, 1, 0.004),
+      new THREE.MeshStandardMaterial({ color: 0xffaa24, roughness: 0.68, emissive: 0x602500 }));
+    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.23, 0.27),
+      new THREE.MeshStandardMaterial({ color: 0xfff9ed }));
+    paper.position.y = 0.011;
+    const spine = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.035, 0.30, 1, 0.003),
+      new THREE.MeshStandardMaterial({ color: 0x123e64 }));
+    spine.position.y = -0.093;
+    this.folder.add(cover, paper, spine);
+
+    // Fit the top edge between the thumb and index finger once in Idle.
+    // attach() preserves that pose and inherits the wrist's motion during Walk.
+    animator.update(0);
+    const hand = container.getObjectByName('hand_r')!;
+    const index = hand.getObjectByName('index_02_r')!;
+    const thumb = hand.getObjectByName('thumb_03_r')!;
+    index.getWorldPosition(this.folder.position);
+    this.folder.position.lerp(thumb.getWorldPosition(new THREE.Vector3()), 0.5);
+    container.worldToLocal(this.folder.position);
+    this.folder.position.add(new THREE.Vector3(-0.016, -0.127, -0.025));
+    container.add(this.folder);
+    hand.attach(this.folder);
   }
 
   reset(): void {
     this.stop();
-    this.folder.visible = false;
+    this.showFile(false);
     this.rig.container.visible = false;
     this.rig.container.position.set(-1.25, 0, 4.48);
     this.rig.container.rotation.y = 0.55;
@@ -81,11 +103,7 @@ export class FloorPlayer {
 
   showFile(visible: boolean): void {
     this.folder.visible = visible;
-    if (visible) {
-      this.hand.getWorldPosition(this.folder.position);
-      this.rig.container.worldToLocal(this.folder.position);
-      this.folder.position.y -= 0.12;
-    }
+    this.halo.material.color.setHex(visible ? GOLD : TEAL);
   }
 
   update(seconds: number): Destination | null {

@@ -1,0 +1,1554 @@
+/* ==========================================================================
+   THEME LIGHT — Palette B "Biru Muda Segar" (Fasa 2, 2026-12-29)
+   Loaded LAST so these rules override the original dark-theme CSS.
+   Strategy: targeted selector overrides, not blanket color replacement.
+   ========================================================================== */
+
+/* ── Intro / Welcome screen (strada.css overrides) ────────────────────── */
+
+.intro-splash {
+  background: linear-gradient(
+    to top,
+    rgba(238, 244, 251, 0.98) 0%,
+    rgba(238, 244, 251, 0.94) 32%,
+    rgba(238, 244, 251, 0.65) 62%,
+    rgba(238, 244, 251, 0.20) 100%
+  ) !important;
+}
+
+.intro-brand-row h2 {
+  color: var(--color-text) !important;
+  text-shadow: 0 2px 8px rgba(255, 255, 255, 0.8) !important;
+}
+
+.intro-tagline {
+  color: var(--color-gold) !important;
+}
+
+.intro-day-note,
+.intro-goals,
+.intro-next-goal,
+.intro-weekly {
+  color: var(--color-text-2) !important;
+}
+
+.intro-theme {
+  color: var(--color-teal) !important;
+}
+
+.intro-legal {
+  color: var(--color-text-3) !important;
+}
+
+/* Day pills */
+.day-pill {
+  color: var(--color-text-2) !important;
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+.day-pill.is-active {
+  background: linear-gradient(135deg, var(--color-gold-light), var(--color-gold)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(200, 134, 13, 0.35) !important;
+  border-color: var(--color-gold) !important;
+}
+
+.day-pill.is-locked {
+  opacity: 0.45 !important;
+}
+
+.day-pill-stars {
+  color: var(--color-gold) !important;
+}
+
+.day-pill.is-active .day-pill-stars {
+  color: #ffffff !important;
+}
+
+/* Difficulty buttons */
+.intro-diff-row,
+.end-diff-row {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+.intro-diff-btn {
+  color: var(--color-text-2) !important;
+}
+
+.intro-diff-btn.is-active {
+  background: var(--color-gold) !important;
+  color: #ffffff !important;
+}
+
+/* Ghost buttons (Teroka 3D, Demo Giliran, coins) */
+.intro-ghost-btn {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.intro-ghost-btn:hover {
+  background: var(--color-surface-2) !important;
+}
+
+/* Practice button */
+.intro-practice-btn {
+  color: var(--color-teal) !important;
+}
+
+/* Play button shadow */
+.intro-play-btn {
+  box-shadow: 0 6px 20px rgba(200, 134, 13, 0.35) !important;
+}
+
+/* Intro screen tools (fullscreen, career) */
+.intro-screen-tools button:not([hidden]) {
+  background: var(--color-glass) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.intro-screen-tools svg {
+  color: var(--color-text-2) !important;
+}
+
+.career-link {
+  color: var(--color-text) !important;
+}
+
+/* ── Panel & console (styles.css overrides) ───────────────────────────── */
+
+.panel {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: 0 8px 32px rgba(13, 34, 64, 0.12) !important;
+  color: var(--color-text) !important;
+}
+
+.panel-fab {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-gold) !important;
+  color: var(--color-gold) !important;
+}
+
+/* Tab bar */
+.tabbar {
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+.tab {
+  color: var(--color-text-2) !important;
+}
+
+.tab:hover {
+  color: var(--color-text) !important;
+  background: var(--color-surface-2) !important;
+}
+
+.tab.is-active {
+  color: var(--color-text) !important;
+  background: var(--color-surface-2) !important;
+  border-color: var(--color-border) !important;
+}
+
+.tab-help {
+  color: var(--color-text-2) !important;
+  border-color: var(--color-border) !important;
+}
+
+.tab-help:hover {
+  color: var(--color-text) !important;
+  background: var(--color-surface-2) !important;
+}
+
+/* Panel body text */
+.panel-body {
+  color: var(--color-text) !important;
+}
+
+.section-head {
+  color: var(--color-text) !important;
+}
+
+.section-meta {
+  color: var(--color-text-3) !important;
+}
+
+/* Note cards */
+.note-card {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text-2) !important;
+}
+
+.note-card strong {
+  color: var(--color-text) !important;
+}
+
+/* Select dropdowns */
+.select {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.select option {
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+}
+
+/* Counter cards */
+.counter-card {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.counter-label {
+  color: var(--color-text-2) !important;
+}
+
+/* Stats grid */
+.stat {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+.stat-label {
+  color: var(--color-text-3) !important;
+}
+
+.stat strong {
+  color: var(--color-text) !important;
+}
+
+.stat small {
+  color: var(--color-text-3) !important;
+}
+
+/* Ticket list */
+.ticket-list {
+  color: var(--color-text) !important;
+}
+
+/* Event list */
+.event-list {
+  color: var(--color-text-2) !important;
+}
+
+/* Roster list */
+.roster-list {
+  color: var(--color-text) !important;
+}
+
+/* Panel footer */
+.panel-foot {
+  border-top: 1px solid var(--color-border) !important;
+  color: var(--color-text-3) !important;
+}
+
+.perf-item strong {
+  color: var(--color-text-2) !important;
+}
+
+/* Footnote */
+.footnote {
+  color: var(--color-text-3) !important;
+}
+
+/* ── Shift game panel ─────────────────────────────────────────────────── */
+
+.shift-status-block {
+  color: var(--color-text) !important;
+}
+
+.shift-clock {
+  color: var(--color-text) !important;
+}
+
+.shift-phase {
+  color: var(--color-text-2) !important;
+}
+
+.shift-objectives {
+  color: var(--color-text) !important;
+}
+
+.shift-obj-name {
+  color: var(--color-text-2) !important;
+}
+
+.shift-obj-value {
+  color: var(--color-text) !important;
+}
+
+.shift-intro {
+  color: var(--color-text-2) !important;
+}
+
+.shift-intro-tag {
+  color: var(--color-gold) !important;
+}
+
+.shift-howto {
+  color: var(--color-text-2) !important;
+}
+
+.shift-howto-lead {
+  color: var(--color-text) !important;
+}
+
+.shift-howto-note {
+  color: var(--color-text-3) !important;
+}
+
+.shift-difficulty-note {
+  color: var(--color-text-3) !important;
+}
+
+.shift-record {
+  color: var(--color-text-2) !important;
+}
+
+.shift-message {
+  color: var(--color-text-2) !important;
+}
+
+.shift-queue-empty {
+  color: var(--color-text-3) !important;
+}
+
+.shift-metrics {
+  color: var(--color-text-2) !important;
+}
+
+.shift-metrics strong {
+  color: var(--color-text) !important;
+}
+
+.shift-brief summary {
+  color: var(--color-text-2) !important;
+}
+
+.shift-brief-row small {
+  color: var(--color-text-3) !important;
+}
+
+.shift-brief-row strong {
+  color: var(--color-text) !important;
+}
+
+/* Shift counter cards in panel */
+.shift-counter {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.shift-worker {
+  color: var(--color-text) !important;
+}
+
+.shift-fatigue-label {
+  color: var(--color-text-2) !important;
+}
+
+.shift-ticket-line {
+  color: var(--color-text-2) !important;
+}
+
+/* ── HUD (heads-up display) ───────────────────────────────────────────── */
+
+.game-hud {
+  color: var(--color-text) !important;
+}
+
+.hud-shift-readout {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: 0 4px 16px rgba(13, 34, 64, 0.10) !important;
+}
+
+.hud-clock {
+  color: var(--color-text) !important;
+}
+
+.hud-day-badge {
+  background: var(--color-gold) !important;
+  color: #ffffff !important;
+}
+
+.hud-stat {
+  color: var(--color-text) !important;
+}
+
+.hud-stat[data-status='ok'] {
+  color: var(--color-success) !important;
+}
+
+.hud-stat[data-status='warn'] {
+  color: var(--color-warning) !important;
+}
+
+.hud-stat[data-status='bad'] {
+  color: var(--color-danger) !important;
+}
+
+.hud-stat-gold {
+  color: var(--color-gold) !important;
+}
+
+.hud-mode-readout {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+.hud-mode-kicker {
+  color: var(--color-text-3) !important;
+}
+
+.hud-mode-title {
+  color: var(--color-text) !important;
+}
+
+.hud-icon-btn {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.hud-icon-btn:hover {
+  background: var(--color-surface-2) !important;
+}
+
+/* ── Bottom dock ──────────────────────────────────────────────────────── */
+
+.game-dock {
+  color: var(--color-text) !important;
+}
+
+.dock-pill {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: 0 4px 16px rgba(13, 34, 64, 0.10) !important;
+}
+
+.dock-chip {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.dock-chip:hover {
+  background: var(--color-surface-3) !important;
+}
+
+.dock-slot {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.ds-tag {
+  color: var(--color-gold) !important;
+}
+
+.ds-name {
+  color: var(--color-text) !important;
+}
+
+.ds-pct {
+  color: var(--color-text-2) !important;
+}
+
+.dock-prio-btn {
+  color: var(--color-text) !important;
+}
+
+.dp-label {
+  color: var(--color-text-2) !important;
+}
+
+.dp-budget {
+  color: var(--color-gold) !important;
+}
+
+/* Dock diff buttons */
+.dock-diff-btn {
+  color: var(--color-text-2) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+}
+
+.dock-diff-btn.is-active {
+  background: var(--color-gold) !important;
+  color: #ffffff !important;
+}
+
+/* ── Shift HUD chips (floating counter energy) ────────────────────────── */
+
+.shift-hud-chip {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: 0 2px 8px rgba(13, 34, 64, 0.12) !important;
+  color: var(--color-text) !important;
+}
+
+.shift-hud-name {
+  color: var(--color-text) !important;
+}
+
+.shift-hud-value {
+  color: var(--color-text) !important;
+}
+
+.shift-hud-chip[data-warn='near'] {
+  border-color: var(--color-warning) !important;
+}
+
+.shift-hud-chip[data-warn='below'] {
+  border-color: var(--color-danger) !important;
+}
+
+/* ── Overlays & modals ────────────────────────────────────────────────── */
+
+.overlay {
+  background:
+    radial-gradient(900px 560px at 50% 32%, rgba(197, 213, 232, 0.4) 0%, rgba(238, 244, 251, 0) 70%),
+    rgba(13, 34, 64, 0.40) !important;
+}
+
+.help-card,
+.intro-card,
+.shift-end-card,
+.shop-card,
+.career-card {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+  box-shadow: 0 16px 48px rgba(13, 34, 64, 0.18) !important;
+}
+
+.help-card h2,
+.help-card h3 {
+  color: var(--color-text) !important;
+}
+
+.help-card p {
+  color: var(--color-text-2) !important;
+}
+
+.overlay-close {
+  color: var(--color-text-2) !important;
+  background: var(--color-surface-2) !important;
+  border-color: var(--color-border) !important;
+}
+
+.overlay-close:hover {
+  color: var(--color-text) !important;
+  background: var(--color-surface-3) !important;
+}
+
+.overlay-head h2 {
+  color: var(--color-text) !important;
+}
+
+.intro-kicker {
+  color: var(--color-gold) !important;
+}
+
+/* ── Shift end modal ──────────────────────────────────────────────────── */
+
+.end-kicker {
+  color: var(--color-text-3) !important;
+}
+
+#end-title {
+  color: var(--color-text) !important;
+}
+
+.end-score {
+  color: var(--color-text) !important;
+}
+
+.end-goal-pill {
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text-2) !important;
+  background: var(--color-surface-2) !important;
+}
+
+.end-goal-pill[data-ok='1'] {
+  background: var(--color-success-bg) !important;
+  color: var(--color-success) !important;
+  border-color: var(--color-success) !important;
+}
+
+.end-goal-pill[data-ok='0'] {
+  background: var(--color-danger-bg) !important;
+  color: var(--color-danger) !important;
+  border-color: var(--color-danger) !important;
+}
+
+.end-sub-actions .btn {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* ── Shop modal ───────────────────────────────────────────────────────── */
+
+.shop-head h2 {
+  color: var(--color-text) !important;
+}
+
+.shop-coin-pill {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-gold) !important;
+  color: var(--color-gold) !important;
+}
+
+.shop-item {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.shop-item-title {
+  color: var(--color-text) !important;
+}
+
+.shop-item-desc {
+  color: var(--color-text-2) !important;
+}
+
+.shop-val {
+  color: var(--color-text-3) !important;
+}
+
+.shop-buy-btn {
+  background: var(--color-gold) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+.shop-buy-btn:disabled {
+  background: var(--color-surface-3) !important;
+  color: var(--color-text-3) !important;
+}
+
+.shop-note {
+  color: var(--color-text-3) !important;
+}
+
+.shop-career .career-stat-val {
+  color: var(--color-text) !important;
+}
+
+.shop-career .career-stat-lbl {
+  color: var(--color-text-3) !important;
+}
+
+/* ── Career modal ─────────────────────────────────────────────────────── */
+
+.career-card header h2 {
+  color: var(--color-text) !important;
+}
+
+#career-summary,
+#career-ranks,
+#career-board {
+  color: var(--color-text-2) !important;
+}
+
+#career-note {
+  color: var(--color-text-3) !important;
+}
+
+/* ── Shift moment cards ───────────────────────────────────────────────── */
+
+.shift-moment {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+  box-shadow: 0 12px 40px rgba(13, 34, 64, 0.18) !important;
+}
+
+.moment-badge {
+  color: var(--color-gold) !important;
+}
+
+.moment-emotion {
+  color: var(--color-text-2) !important;
+}
+
+.moment-title {
+  color: var(--color-text) !important;
+}
+
+.moment-prompt {
+  color: var(--color-text-2) !important;
+}
+
+.moment-options button {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.moment-options button:hover {
+  background: var(--color-surface-3) !important;
+}
+
+/* ── Quick task card ──────────────────────────────────────────────────── */
+
+#quick-task {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+#quick-title {
+  color: var(--color-text) !important;
+}
+
+#quick-guide {
+  color: var(--color-text-2) !important;
+}
+
+#quick-keys button {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* ── Swap / guest popovers ────────────────────────────────────────────── */
+
+.dock-swap-popover {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+  box-shadow: 0 12px 40px rgba(13, 34, 64, 0.18) !important;
+}
+
+.dsp-head {
+  color: var(--color-text) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+.dsp-close {
+  color: var(--color-text-2) !important;
+}
+
+.dsp-list button {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.dgp-btn {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.dgp-btn-sub {
+  color: var(--color-text-2) !important;
+}
+
+/* ── Call banner ──────────────────────────────────────────────────────── */
+
+.call-banner {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-gold) !important;
+  color: var(--color-text) !important;
+}
+
+/* ── Loading screen ───────────────────────────────────────────────────── */
+
+.loading {
+  background: var(--color-bg) !important;
+  color: var(--color-text) !important;
+}
+
+.loading h2 {
+  color: var(--color-text) !important;
+}
+
+.loading-kicker {
+  color: var(--color-gold) !important;
+}
+
+#load-stage {
+  color: var(--color-text-2) !important;
+}
+
+#load-pct {
+  color: var(--color-text) !important;
+}
+
+.progress {
+  background: var(--color-surface-3) !important;
+}
+
+#load-bar {
+  background: linear-gradient(90deg, var(--color-gold-light), var(--color-gold)) !important;
+}
+
+/* ── Fatal error ──────────────────────────────────────────────────────── */
+
+.fatal {
+  background: var(--color-bg) !important;
+}
+
+.fatal-card {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.fatal-card h2 {
+  color: var(--color-danger) !important;
+}
+
+#fatal-message {
+  color: var(--color-text-2) !important;
+}
+
+.loading-note {
+  color: var(--color-text-3) !important;
+}
+
+/* ── Scrollbars ───────────────────────────────────────────────────────── */
+
+.panel-body::-webkit-scrollbar-thumb {
+  background: var(--color-border) !important;
+}
+
+.panel-body::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+/* ── Selection ────────────────────────────────────────────────────────── */
+
+::selection {
+  background: rgba(200, 134, 13, 0.25) !important;
+  color: var(--color-text) !important;
+}
+
+/* ── Focus visible ────────────────────────────────────────────────────── */
+
+.tab:focus-visible,
+.tab-help:focus-visible,
+.btn:focus-visible,
+.select:focus-visible,
+.overlay-close:focus-visible {
+  outline: 2px solid var(--color-gold) !important;
+  outline-offset: 2px !important;
+}
+
+/* ── Round 2: Contrast fixes for text on 3D scene & modal details ─────── */
+
+/* Welcome screen: strengthen bottom gradient for text readability */
+.intro-splash {
+  background: linear-gradient(
+    to top,
+    rgba(238, 244, 251, 1.0) 0%,
+    rgba(238, 244, 251, 0.98) 25%,
+    rgba(238, 244, 251, 0.88) 45%,
+    rgba(238, 244, 251, 0.55) 65%,
+    rgba(238, 244, 251, 0.15) 100%
+  ) !important;
+}
+
+/* Welcome body text — add subtle light backdrop via text-shadow */
+.intro-day-note,
+.intro-goals,
+.intro-next-goal,
+.intro-weekly,
+.intro-legal {
+  text-shadow: 0 1px 4px rgba(238, 244, 251, 0.95), 0 0 8px rgba(238, 244, 251, 0.8) !important;
+}
+
+.intro-day-note {
+  color: var(--color-text) !important;
+  font-weight: 600 !important;
+}
+
+.intro-goals {
+  color: var(--color-text) !important;
+  font-weight: 600 !important;
+}
+
+.intro-next-goal {
+  color: var(--color-text-2) !important;
+}
+
+.intro-weekly {
+  color: var(--color-teal) !important;
+  font-weight: 600 !important;
+}
+
+.intro-legal {
+  color: var(--color-text-2) !important;
+}
+
+.intro-practice-btn {
+  color: var(--color-teal) !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 4px rgba(238, 244, 251, 0.95) !important;
+}
+
+.intro-theme {
+  color: var(--color-teal) !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 4px rgba(238, 244, 251, 0.95) !important;
+}
+
+/* Daily pill */
+.daily-pill {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* ── Result modal: career badge & reward rows ─────────────────────────── */
+
+/* Career badge — was dark navy pill with dark text */
+#end-career,
+.career-link {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+#end-career small,
+.career-link small {
+  color: var(--color-text-2) !important;
+}
+
+#end-career.promoted {
+  background: var(--color-success-bg) !important;
+  border-color: var(--color-success) !important;
+  color: var(--color-success) !important;
+}
+
+/* Reward row chips */
+.end-reward-row {
+  color: var(--color-text) !important;
+}
+
+.end-reward-row > * {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* Goals detail text */
+.end-goals {
+  color: var(--color-text-2) !important;
+}
+
+/* Perfect shift message */
+#end-goals + p,
+.end-medals + p {
+  color: var(--color-text-2) !important;
+}
+
+/* Medal chips */
+.end-medals > * {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-gold) !important;
+  color: var(--color-gold) !important;
+}
+
+/* Star display */
+.end-stars {
+  color: var(--color-gold) !important;
+}
+
+.end-stars .is-empty {
+  color: var(--color-border) !important;
+}
+
+/* Home button on result modal */
+#end-home {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* ── HUD stat icons — ensure visible on light glass ───────────────────── */
+
+.hud-stat svg {
+  color: inherit !important;
+}
+
+/* ── Counter chips in 3D view ─────────────────────────────────────────── */
+
+.shift-hud-chip .shift-hud-track {
+  background: var(--color-surface-3) !important;
+}
+
+/* ── Dock counter slots ───────────────────────────────────────────────── */
+
+.dock-counter-btn .ds-bar {
+  background: var(--color-surface-3) !important;
+}
+
+.dock-prio-btn .dp-bar {
+  background: var(--color-surface-3) !important;
+}
+
+/* ── Panel footer perf stats ──────────────────────────────────────────── */
+
+.panel-foot {
+  background: var(--color-surface-2) !important;
+}
+
+.perf-item {
+  color: var(--color-text-2) !important;
+}
+
+.perf-item strong {
+  color: var(--color-text) !important;
+}
+
+.perf-gpu {
+  color: var(--color-text-3) !important;
+}
+
+/* ── Tab pulse & count badges ─────────────────────────────────────────── */
+
+.tab-pulse {
+  background: var(--color-coral) !important;
+}
+
+.tab-count {
+  background: var(--color-surface-3) !important;
+  color: var(--color-text-2) !important;
+}
+
+/* ── Language toggle ──────────────────────────────────────────────────── */
+
+.lang-toggle-btn {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* ── Sheet bar (mobile) ───────────────────────────────────────────────── */
+
+.sheet-bar {
+  background: var(--color-surface-2) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.drawer-title {
+  color: var(--color-text) !important;
+}
+
+.sheet-minimize {
+  color: var(--color-text-2) !important;
+}
+
+/* ── Round 3: Mobile portrait gradient & Community Hub ────────────────── */
+
+/* Mobile portrait: content is at TOP (justify-content: flex-start),
+   so gradient must be light at TOP, transparent at BOTTOM. */
+@media (max-width: 768px) and (orientation: portrait) {
+  .intro-splash {
+    background: linear-gradient(
+      to bottom,
+      rgba(238, 244, 251, 0.98) 0%,
+      rgba(238, 244, 251, 0.95) 30%,
+      rgba(238, 244, 251, 0.85) 55%,
+      rgba(238, 244, 251, 0.50) 75%,
+      rgba(238, 244, 251, 0.15) 100%
+    ) !important;
+  }
+}
+
+/* Mobile landscape: content fills width, keep bottom-heavy gradient */
+@media (max-width: 768px) and (orientation: landscape) {
+  .intro-splash {
+    background: linear-gradient(
+      to top,
+      rgba(238, 244, 251, 1.0) 0%,
+      rgba(238, 244, 251, 0.97) 30%,
+      rgba(238, 244, 251, 0.85) 55%,
+      rgba(238, 244, 251, 0.40) 80%,
+      rgba(238, 244, 251, 0.10) 100%
+    ) !important;
+  }
+}
+
+/* ── Community Hub (hub.css overrides) ────────────────────────────────── */
+
+.pc-dialog {
+  background: var(--color-bg) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-dialog::backdrop {
+  background: rgba(13, 34, 64, 0.45) !important;
+}
+
+.pc-bar {
+  background: var(--color-surface) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-bar strong {
+  color: var(--color-text) !important;
+}
+
+.pc-bar strong span {
+  color: var(--color-gold) !important;
+}
+
+.pc-bar button {
+  color: var(--color-text-2) !important;
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+.pc-scroll {
+  background: var(--color-bg) !important;
+}
+
+.pc-sheet {
+  color: var(--color-text) !important;
+}
+
+.pc-sheet h2 {
+  color: var(--color-text) !important;
+}
+
+.pc-sheet h3 {
+  color: var(--color-text) !important;
+}
+
+.pc-sheet p {
+  color: var(--color-text-2) !important;
+}
+
+.pc-sub {
+  color: var(--color-text-3) !important;
+}
+
+/* Valley hero card */
+.pc-valley {
+  background: linear-gradient(135deg, var(--color-teal) 0%, var(--color-surface-2) 100%) !important;
+  border: 1px solid var(--color-border) !important;
+  color: #ffffff !important;
+}
+
+.pc-valley h2 {
+  color: #ffffff !important;
+}
+
+.pc-valley .pc-sub {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Gold CTA button */
+.pc-gold {
+  background: linear-gradient(135deg, var(--color-gold-light), var(--color-gold)) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+/* Stats row */
+.pc-stats {
+  color: var(--color-text-2) !important;
+}
+
+.pc-stats span {
+  color: var(--color-text-2) !important;
+}
+
+/* Row buttons (Pasukan, Panduan) */
+.pc-row button {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-row button:hover {
+  background: var(--color-surface-2) !important;
+}
+
+/* Wide button (Kisah Keningau) */
+.pc-wide {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* Section headers */
+.pc-section h3 {
+  color: var(--color-text) !important;
+}
+
+.pc-section small {
+  color: var(--color-text-3) !important;
+}
+
+/* Chapter cards */
+.pc-chapter {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-chapter b {
+  color: var(--color-text) !important;
+}
+
+.pc-chapter p {
+  color: var(--color-text-2) !important;
+}
+
+.pc-chapter small {
+  color: var(--color-text-3) !important;
+}
+
+/* Day grid buttons */
+.pc-days button {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-days button:hover {
+  background: var(--color-surface-3) !important;
+}
+
+.pc-days button.pc-gold {
+  background: linear-gradient(135deg, var(--color-gold-light), var(--color-gold)) !important;
+  color: #ffffff !important;
+  border-color: var(--color-gold) !important;
+}
+
+.pc-days button.pc-earned {
+  background: var(--color-success-bg) !important;
+  border-color: var(--color-success) !important;
+  color: var(--color-success) !important;
+}
+
+.pc-days button small {
+  color: inherit !important;
+}
+
+/* Guide / knowledge details */
+.pc-sheet details {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-sheet details summary {
+  color: var(--color-text) !important;
+}
+
+.pc-sheet details p {
+  color: var(--color-text-2) !important;
+}
+
+.pc-sheet details small {
+  color: var(--color-text-3) !important;
+}
+
+.pc-sheet details a {
+  color: var(--color-teal) !important;
+}
+
+/* Journal cards */
+.jr-card {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.jr-card b {
+  color: var(--color-text) !important;
+}
+
+.jr-card small {
+  color: var(--color-text-3) !important;
+}
+
+.jr-card p {
+  color: var(--color-text-2) !important;
+}
+
+.jr-card blockquote {
+  color: var(--color-text-2) !important;
+  border-left-color: var(--color-gold) !important;
+}
+
+.jr-locked {
+  opacity: 0.55 !important;
+}
+
+/* Dialogue choices */
+.pc-choices button {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-choices button:hover {
+  background: var(--color-surface-2) !important;
+  border-color: var(--color-gold) !important;
+}
+
+/* Blockquotes in dialogue */
+.pc-sheet blockquote {
+  background: var(--color-surface-2) !important;
+  border-left: 3px solid var(--color-gold) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-sheet blockquote b {
+  color: var(--color-gold) !important;
+}
+
+/* Hint text */
+.pc-hint {
+  background: var(--color-warning-bg) !important;
+  border: 1px solid var(--color-warning) !important;
+  color: var(--color-warning) !important;
+}
+
+/* Select dropdowns in briefing */
+.pc-sheet select {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.pc-sheet label {
+  color: var(--color-text-2) !important;
+}
+
+/* Staff moment blockquote */
+.staff-moment {
+  background: var(--color-surface-2) !important;
+  border-left: 3px solid var(--color-teal) !important;
+  color: var(--color-text-2) !important;
+}
+
+/* Back button */
+[data-back] {
+  color: var(--color-text-2) !important;
+}
+
+/* Close button */
+[data-close] {
+  color: var(--color-text-2) !important;
+}
+
+/* ── Round 4: Mobile portrait — near-solid background ─────────────────── */
+/* The content is too tall for a gradient to cover. Use near-solid bg. */
+@media (max-width: 768px) and (orientation: portrait) {
+  .intro-splash {
+    background: linear-gradient(
+      to bottom,
+      rgba(238, 244, 251, 0.88) 0%,
+      rgba(238, 244, 251, 0.97) 15%,
+      rgba(238, 244, 251, 0.99) 30%,
+      rgba(238, 244, 251, 1.0) 50%,
+      rgba(238, 244, 251, 1.0) 100%
+    ) !important;
+  }
+}
+
+@media (max-width: 768px) and (orientation: landscape) {
+  .intro-splash {
+    background: linear-gradient(
+      to top,
+      rgba(238, 244, 251, 1.0) 0%,
+      rgba(238, 244, 251, 0.99) 40%,
+      rgba(238, 244, 251, 0.92) 65%,
+      rgba(238, 244, 251, 0.55) 85%,
+      rgba(238, 244, 251, 0.20) 100%
+    ) !important;
+  }
+}
+
+/* ── Round 5: Fix .intro-bottom's own dark gradient (the real culprit) ── */
+
+.intro-bottom {
+  background: linear-gradient(
+    0deg,
+    rgba(238, 244, 251, 1.0) 0%,
+    rgba(238, 244, 251, 0.98) 40%,
+    rgba(238, 244, 251, 0.92) 70%,
+    rgba(238, 244, 251, 0.75) 90%,
+    rgba(238, 244, 251, 0.0) 100%
+  ) !important;
+}
+
+/* Campaign row (day pills container) — was dark rgba(8, 20, 36, 0.72) */
+.intro-campaign-row {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 999px !important;
+  padding: 4px !important;
+}
+
+/* Practice button — was old gold tint */
+.intro-practice-btn {
+  background: var(--color-warning-bg) !important;
+  border: 1px solid var(--color-gold) !important;
+  color: var(--color-gold-hover) !important;
+}
+
+/* Community button — was dark teal gradient */
+.btn-community {
+  background: linear-gradient(135deg, var(--color-teal-light), var(--color-teal)) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+/* Fullscreen help tooltip — was dark */
+#intro-fs-help {
+  background: var(--color-glass-strong) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* Intro theme badge — was teal tint on dark */
+.intro-theme {
+  background: var(--color-success-bg) !important;
+  border: 1px solid var(--color-teal) !important;
+  color: var(--color-teal) !important;
+  border-radius: 8px !important;
+  padding: 4px 10px !important;
+}
+
+/* ── P1-2: Locked community day buttons ───────────────────────────────── */
+
+.pc-days button.pc-locked {
+  opacity: 0.55 !important;
+  background: var(--color-surface-2) !important;
+  border: 1px dashed var(--color-border) !important;
+  color: var(--color-text-3) !important;
+  cursor: pointer !important; /* still clickable for practice */
+  position: relative !important;
+}
+
+.pc-days button.pc-locked:hover {
+  opacity: 0.8 !important;
+  border-color: var(--color-gold) !important;
+}
+
+.pc-lock-icon {
+  display: block !important;
+  font-size: 0.65rem !important;
+  line-height: 1 !important;
+  margin-bottom: 1px !important;
+  opacity: 0.7 !important;
+}
+
+/* ── P2-3: Fix landscape media queries & overflow ─────────────────────── */
+/* strada.css uses (orientation: landscape) and (max-height: 500px) which
+   our earlier max-width: 768px query missed (844px wide landscape). */
+
+/* Override strada.css dark gradient in landscape media query */
+@media (orientation: landscape) and (max-height: 500px) {
+  .intro-splash {
+    background: linear-gradient(
+      to top,
+      rgba(238, 244, 251, 1.0) 0%,
+      rgba(238, 244, 251, 0.98) 40%,
+      rgba(238, 244, 251, 0.88) 70%,
+      rgba(238, 244, 251, 0.45) 100%
+    ) !important;
+  }
+
+  /* Make intro scrollable when content exceeds viewport height */
+  .intro-splash {
+    overflow-y: auto !important;
+    justify-content: flex-start !important;
+  }
+
+  .intro-bottom {
+    background: none !important;
+    min-height: min-content !important;
+    padding-top: max(8px, env(safe-area-inset-top)) !important;
+    padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* Override strada.css portrait dark gradient on .intro-bottom */
+@media (orientation: portrait) {
+  .intro-bottom {
+    background: linear-gradient(
+      0deg,
+      rgba(238, 244, 251, 1.0) 0%,
+      rgba(238, 244, 251, 0.98) 40%,
+      rgba(238, 244, 251, 0.90) 70%,
+      rgba(238, 244, 251, 0.70) 90%,
+      rgba(238, 244, 251, 0.0) 100%
+    ) !important;
+  }
+}
+
+/* Very short landscape (e.g. 844x390): compact layout */
+@media (orientation: landscape) and (max-height: 420px) {
+  .intro-bottom {
+    gap: 4px 14px !important;
+    padding-top: 4px !important;
+    padding-bottom: max(6px, env(safe-area-inset-bottom)) !important;
+  }
+  .intro-brand-row h2 {
+    font-size: 20px !important;
+  }
+  .intro-tagline {
+    font-size: 10px !important;
+  }
+  .intro-day-note,
+  .intro-goals,
+  .intro-next-goal,
+  .intro-weekly {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+  }
+  .intro-practice-btn {
+    min-height: 32px !important;
+    font-size: 11px !important;
+  }
+  .intro-play-btn {
+    min-height: 42px !important;
+    font-size: 14px !important;
+  }
+  .intro-ghost-btn {
+    min-height: 32px !important;
+    font-size: 11px !important;
+  }
+  .btn-community {
+    min-height: 36px !important;
+    font-size: 12px !important;
+  }
+  .day-pill {
+    min-width: 36px !important;
+    min-height: 34px !important;
+  }
+  .intro-diff-btn {
+    min-height: 30px !important;
+    font-size: 11px !important;
+  }
+  .daily-pill {
+    min-height: 26px !important;
+    font-size: 11px !important;
+  }
+  .intro-legal {
+    font-size: 10px !important;
+  }
+}
