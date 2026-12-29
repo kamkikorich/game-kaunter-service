@@ -43,7 +43,7 @@ const tut = await page.evaluate(() => ({
 }));
 check(tut.coach && /1 \/ 6/.test(tut.count), `auto tutorial did not start: ${JSON.stringify(tut)}`);
 check(tut.phase === 'running' && tut.paused === true, 'tutorial should pause the running shift');
-await page.evaluate(() => document.querySelector('.coach-skip')?.click());
+await page.tap('.coach-skip', { timeout: 10000 });
 await page.waitForFunction(() => !document.querySelector('.coach-layer') && window.__OFFICE__.getStats().paused === false, null, { timeout: 10000 });
 
 // Drive a long tick without swapping: staff reach breaking point and the card must open.

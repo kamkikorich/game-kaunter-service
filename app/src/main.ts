@@ -3175,11 +3175,11 @@ function markTutorialSeen(): void {
   }
 }
 
-function endTutorial(root: HTMLElement): void {
+function endTutorial(root: HTMLElement, wasCollapsed: boolean): void {
   tutorialActive = false;
   root.remove();
   document.querySelectorAll('.coach-target').forEach((el) => el.classList.remove('coach-target'));
-  if (isMobileLayout()) setSheetExpanded(false);
+  if (wasCollapsed) setPanelCollapsed(true);
   if (shiftGame?.phase === 'running' && paused) {
     paused = false;
     updatePlayUi();
@@ -3204,7 +3204,9 @@ function startTutorial(): void {
   const pane = document.getElementById('pane-shift');
   if (!pane || tutorialActive) return;
   tutorialActive = true;
-  if (isMobileLayout()) setSheetExpanded(true);
+  // The coach lives inside the drawer. Reveal it while the first shift is paused.
+  const wasCollapsed = panelCollapsed;
+  setPanelCollapsed(false);
   const root = document.createElement('div');
   root.className = 'coach-layer';
   pane.appendChild(root);
@@ -3213,7 +3215,7 @@ function startTutorial(): void {
   const showStep = (): void => {
     if (index >= TUTORIAL_STEPS.length) {
       markTutorialSeen();
-      endTutorial(root);
+      endTutorial(root, wasCollapsed);
       return;
     }
     const step = TUTORIAL_STEPS[index];
@@ -3271,7 +3273,7 @@ function startTutorial(): void {
     tip.querySelector('.coach-skip')?.addEventListener('click', () => {
       sounds.play('click');
       markTutorialSeen();
-      endTutorial(root);
+      endTutorial(root, wasCollapsed);
     });
   };
   showStep();
